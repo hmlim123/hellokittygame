@@ -115,6 +115,11 @@ export function TogetherActivities() {
     !!moment &&
     moment.action !== "cancel" &&
     elapsed < togetherDuration(moment.action);
+  const picnicToast = picnic && busy && moment?.action === "highfive";
+  useEffect(() => {
+    if ((picnic || bakingOpen || picnicToast) && options.current)
+      options.current.open = false;
+  }, [picnic, bakingOpen, picnicToast]);
   const disabled = status !== "online";
   useEffect(() => {
     if (

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useVisitsStore, villagePartner } from "../game/visits";
 import { useVillageMotion } from "../game/village-motion";
 import { useGameStore } from "../game/store";
@@ -29,8 +29,12 @@ export function VillageSocial() {
   const hasPartner = useVisitsStore((s) => !!s.role && s.players.some((player) => player.id !== s.role));
   const ready = useGameStore((s) => s.sceneReady);
   const error = useVisitsStore((s) => s.error);
+  const atFood = useVillageMotion((s) => !!s.picnic || !!s.baking);
   const [chatOpen, setChatOpen] = useState(false);
   const [message, setMessage] = useState("");
+  useEffect(() => {
+    if (atFood) setChatOpen(false);
+  }, [atFood]);
   if (!hasPartner || !["online", "reconnecting"].includes(status)) return null;
   const disabled = status !== "online";
   function gesture(kind: "wave" | "softHappy") {

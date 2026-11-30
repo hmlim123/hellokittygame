@@ -531,9 +531,15 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                             window.picnicToastSeen = true;
                     }).observe(canvas, { attributes: true, attributeFilter: ['data-host-picnic', 'data-guest-picnic'] });
                 }""")
+            for page in [host,guest]:
+                page.bring_to_front()
+                page.get_by_text('Activities',exact=True).tap()
+                assert page.locator('details.together-options[open]').count()==1
             guest.get_by_role('button',name='Cheers',exact=True).tap()
             for page in [host,guest]:
                 page.wait_for_function('window.picnicToastSeen === true',timeout=15000)
+                page.locator('details.together-options[open]').wait_for(state='detached')
+                assert page.locator('.notification.village-notice:visible').count()==0
             host.bring_to_front()
             host.screenshot(path=str(results/'accounts-tea-together.png'))
             host.get_by_role('button',name='Leave the table',exact=True).tap()
