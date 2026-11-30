@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Dialog } from "./Dialog";
 import { useGameStore } from "../game/store";
 import { useVisitsStore, parseVisitLink } from "../game/visits";
-import { useVillageMotion, walkToVillageCompanion } from "../game/village-motion";
+import { openVillageBaking, useVillageMotion, walkToVillageCompanion } from "../game/village-motion";
 import { VILLAGE_PICNIC } from "../game/village";
 
 export function WalkToPicnic({ inVillage = false }: { inVillage?: boolean }) {
   const status = useVisitsStore((s) => s.status);
   const ready = useGameStore((s) => s.sceneReady);
-  const seated = useVillageMotion((s) => s.picnic);
+  const seated = useVillageMotion((s) => !!s.picnic);
   if (!inVillage && (status !== "online" || seated)) return null;
   return (
     <button
@@ -78,6 +78,7 @@ export function VisitsPanel() {
     busy = state.status === "connecting",
     other = state.players.find((p) => p.id !== state.role);
   const accounts = useAccounts();
+  const villageReady = useGameStore((s) => s.mode === "village" && s.sceneReady);
   const connectedServer = state.invitation?.server || state.server;
   useEffect(() => {
     if (connectedServer) void useAccounts.getState().inspect(connectedServer);
@@ -122,6 +123,12 @@ export function VisitsPanel() {
       )}
       {connectedServer && accounts.privateAccounts === true && (
         <AccountAccess server={connectedServer} active={active} />
+      )}
+      {!active && !busy && villageReady && accounts.session && (
+        <button className="visit-navigation" onClick={() => {
+          close();
+          openVillageBaking("practice");
+        }}>Practice baking</button>
       )}
       {connectedServer && accounts.privateAccounts === null && !active && (
         <p role="status">

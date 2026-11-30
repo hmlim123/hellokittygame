@@ -47,6 +47,7 @@ export function VillageSocial() {
           Smile
         </button>
         <button
+          className="village-chat-button"
           aria-expanded={chatOpen}
           onClick={() => {
             useVillageMotion.getState().stop();

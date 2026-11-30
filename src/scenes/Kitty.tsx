@@ -54,6 +54,7 @@ interface KittyProps {
   performance?: { id: number; kind: Gesture };
   locomotion?: RefObject<{ speed: number }>;
   villageRole?: VisitPlayer["id"];
+  practiceBaking?: boolean;
   benchRole?: VisitPlayer["id"];
   picnicRole?: VisitPlayer["id"];
   photoPose?: import("./PhotoCorner").PhotoPose;
@@ -77,6 +78,7 @@ export function Kitty({
   homeGrip,
   heroRef,
   villageRole,
+  practiceBaking,
   benchRole,
   picnicRole,
 }: KittyProps) {
@@ -496,7 +498,7 @@ export function Kitty({
         </Suspense>
       ) : villageRole && (
         <Suspense fallback={null}>
-          <VillagePerformance hero={hero} role={villageRole} style={equipment?.plush || "classic"} />
+          <VillagePerformance hero={hero} role={villageRole} practice={practiceBaking} style={equipment?.plush || "classic"} />
         </Suspense>
       )}
     </primitive>

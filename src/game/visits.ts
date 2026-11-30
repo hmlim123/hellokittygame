@@ -1,3 +1,4 @@
+import { useCafeWorkshop } from "./cafe-workshop";
 import { VisitMovementCadence } from "./visit-movement-cadence";
 import { VisitClock, visitTime } from "./visit-clock";
 import { beginGuestSession, endGuestSession } from "./guest-session";
@@ -324,9 +325,9 @@ function connect(server: string, hello: object) {
               : g.mode === "room"
                 ? "home"
                 : "story",
-          holding: motion.picnic
+          holding: motion.picnic === "visit"
             ? "cup"
-            : g.cozy.cookie.packed || performance.now() < motion.givingUntil
+            : !motion.baking && (g.cozy.cookie.packed || performance.now() < motion.givingUntil)
               ? "parcel"
               : null,
           tool: g.effect?.kind === "water" ? "watering" : null,
@@ -412,13 +413,12 @@ function connect(server: string, hello: object) {
           ? previous.villageMarket
           : m.villageMarket
         : null;
+      const together: TogetherMoment | null = m.together &&
+        Number.isSafeInteger(m.together.id) && Number.isFinite(m.together.at) ? m.together : null;
+      if ((together?.action === "stir" || together?.action === "present") && typeof m.roomId === "string")
+        useCafeWorkshop.getState().syncHandoff(m.roomId, together.action, together.at);
       useVisitsStore.setState({
-        together:
-          m.together &&
-          Number.isSafeInteger(m.together.id) &&
-          Number.isFinite(m.together.at)
-            ? m.together
-            : null,
+        together,
         togetherAvailable: m.togetherAvailable === true,
         clockOffset: clock.sample(m.serverNow, visitTime()),
         players: m.players,
@@ -483,7 +483,7 @@ function connect(server: string, hello: object) {
       stopTransport();
       rememberTicket(null);
       restorePersonalSave();
-      useVillageMotion.setState({ guestVisit: false, picnic: false, baking: false });
+      useVillageMotion.setState({ guestVisit: false, picnic: null, baking: null });
       useVisitsStore.setState({
         status: "ended",
         players: [],
@@ -534,7 +534,7 @@ function connect(server: string, hello: object) {
     } else {
       rememberTicket(null);
       restorePersonalSave();
-      useVillageMotion.setState({ guestVisit: false, picnic: false, baking: false });
+      useVillageMotion.setState({ guestVisit: false, picnic: null, baking: null });
       useVisitsStore.setState({
         status: "ended",
         players: [],
@@ -745,7 +745,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   },
   leave() {
     restorePersonalSave();
-    useVillageMotion.setState({ guestVisit: false, picnic: false, baking: false });
+    useVillageMotion.setState({ guestVisit: false, picnic: null, baking: null });
     transmit({ type: get().role === "host" ? "end" : "leave" });
     stopTransport();
     rememberTicket(null);

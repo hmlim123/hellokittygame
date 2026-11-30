@@ -1,5 +1,5 @@
 import { Melody } from "./Melody";
-import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { useEffect, useMemo, useRef, useState, Suspense, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrthographicCamera, RoundedBox } from "@react-three/drei";
 import {
@@ -37,6 +37,9 @@ import { VisitAvatars } from "./VisitAvatars";
 import { useVisitsStore, villagePartner } from "../game/visits";
 import { GroundShadow } from "./GroundShadow";
 import { VillageSpeech } from "./VillageSpeech";
+import { CafeCookies, CafeWorktop } from "./CafeWorktop";
+import { useAccounts } from "../game/accounts";
+import { useCafeWorkshop } from "../game/cafe-workshop";
 import { VillageLanterns } from "./VillageLanterns";
 import { VillageClueRibbons } from "./VillageClueRibbons";
 import { TEA_BENCH, teaBenchSeat } from "../../shared/bench-tea.mjs";
@@ -410,10 +413,23 @@ function Watering() {
     </group>
   );
 }
+function PicnicPlacement({ children }: { children: ReactNode }) {
+  const group = useRef<THREE.Group>(null);
+  const elapsed = useRef(0);
+  const reduced = useReducedMotion();
+  useFrame((_, dt) => {
+    if (!group.current) return;
+    elapsed.current += dt;
+    group.current.scale.setScalar(reduced ? 1 : THREE.MathUtils.smoothstep(elapsed.current, 0, 0.52) * 0.42 + 0.58);
+  });
+  return <group ref={group}>{children}</group>;
+}
 function PicnicTable() {
   const slots = useVisitsStore((s) => s.picnic),
-    inVisit = useVisitsStore((s) => s.status === "online" || s.status === "reconnecting"),
-    placed = inVisit ? slots : [true, true, true];
+    inVisit = useVisitsStore((s) => !!s.role),
+    practice = useVillageMotion((s) => s.picnic === "practice"),
+    practiceSlots = useCafeWorkshop((s) => s.practiceSlots),
+    placed = !inVisit || practice ? practiceSlots : slots;
   return (
     <group
       position={[-5.5, 0, 5.8]}
@@ -424,42 +440,38 @@ function PicnicTable() {
         }
       }}
     >
-      <RoundedBox args={[2.7, 0.14, 1.5]} radius={0.15} position={[0, 0.82, 0]}>
+      <RoundedBox args={[2.7, 0.14, 1.5]} radius={0.15} position={[0, 0.54, 0]}>
         <meshStandardMaterial color="#e6b9bb" />
       </RoundedBox>
       {[-0.85, 0.85].map((x) => (
-        <mesh key={x} position={[x, 0.4, 0]}>
-          <boxGeometry args={[0.14, 0.8, 0.8]} />
+        <mesh key={x} position={[x, 0.26, 0]}>
+          <boxGeometry args={[0.14, 0.53, 0.8]} />
           <meshStandardMaterial color="#c5a58c" />
         </mesh>
       ))}
-      {placed[0] && (
-        <RoundedBox
-          args={[2.58, 0.025, 1.38]}
-          radius={0.08}
-          position={[0, 0.91, 0]}
-        >
-          <meshStandardMaterial color="#fff1d8" />
-        </RoundedBox>
-      )}
-      {placed[1] && (
-        <group position={[0, 0.94, 0]}>
+      {placed[0] && <group position={[0, 0.63, 0]}>
+        <PicnicPlacement>
           <mesh>
-            <cylinderGeometry args={[0.36, 0.36, 0.035, 20]} />
-            <meshStandardMaterial color="#faf8ed" />
+            <boxGeometry args={[2.58, 0.026, 1.38]} />
+            <meshStandardMaterial color="#fff1d8" />
           </mesh>
-          {[-0.14, 0, 0.14].map((x, i) => (
-            <Blob
-              key={i}
-              at={[x, 0.06, i === 1 ? 0.12 : -0.1]}
-              scale={[0.13, 0.045, 0.13]}
-              color="#d4aa7d"
-            />
-          ))}
-        </group>
-      )}
-      {placed[2] && <Toy name="Cup" position={[-0.75, 0.95, 0]} scale={0.65} />}
-      <Toy name="Flowers" position={[0.7, 0.95, 0]} scale={0.38} />
+        </PicnicPlacement>
+      </group>}
+      {placed[1] && <group position={[0, 0.713, 0.18]}>
+        <PicnicPlacement>
+          <RoundedBox args={[1.34, 0.05, 0.51]} radius={0.024}>
+            <meshStandardMaterial color="#ad718e" />
+          </RoundedBox>
+          <group position={[0, 0.033, 0]}><CafeCookies /></group>
+        </PicnicPlacement>
+      </group>}
+      {placed[2] && <group position={[0, 0.67, -0.4]}>
+        <PicnicPlacement>
+          <Toy name="Cup" position={[-0.78, 0, 0]} scale={0.72} />
+          <Toy name="Cup" position={[0.78, 0, 0]} scale={0.72} />
+        </PicnicPlacement>
+      </group>}
+      <Toy name="Flowers" position={[0.08, 0.67, 0.53]} scale={0.38} />
       {[-0.95, 0.95].map((x, i) => (
         <RoundedBox key={x} args={[0.72, 0.15, 0.64]} radius={0.07} position={[x, 0.075, -1.6]}>
           <meshStandardMaterial color={i ? "#c8add6" : "#eab5c1"} />
@@ -470,22 +482,21 @@ function PicnicTable() {
 }
 
 function BakingCounter() {
-  const visible = useVisitsStore((s) => !!s.role && s.togetherAvailable);
-  if (!visible) return null;
+  const together = useVisitsStore((s) => !!s.role && s.togetherAvailable);
   return (
-    <group position={[VILLAGE_BAKING.x, 0, VILLAGE_BAKING.z]} onClick={(event) => {
+    <group position={[VILLAGE_BAKING.x, 0, VILLAGE_BAKING.z - 0.23]} onClick={(event) => {
       if (event.delta >= 8) return;
       event.stopPropagation();
-      openVillageBaking();
+      if (useVillageMotion.getState().baking) return;
+      openVillageBaking(together ? "shared" : "practice");
     }}>
-      <RoundedBox args={[2.65, 0.15, 0.72]} radius={0.065} position={[0, 0.83, 0]}>
-        <meshStandardMaterial color="#e4baa1" />
+      <RoundedBox args={[2.96, 0.13, 0.77]} radius={0.06} position={[0, 0.56, 0]}>
+        <meshStandardMaterial color="#deb08a" />
       </RoundedBox>
-      <RoundedBox args={[2.42, 0.71, 0.57]} radius={0.075} position={[0, 0.39, 0]}>
-        <meshStandardMaterial color="#edced2" />
+      <RoundedBox args={[2.64, 0.48, 0.6]} radius={0.075} position={[0, 0.25, 0]}>
+        <meshStandardMaterial color="#e9bfc8" />
       </RoundedBox>
-      <Toy name="Cup" position={[-0.72, 0.94, 0]} scale={0.5} />
-      <Blob at={[0.65, 0.93, 0.03]} scale={[0.2, 0.065, 0.18]} color="#c99772" />
+      <CafeWorktop />
     </group>
   );
 }
@@ -655,11 +666,14 @@ function Player() {
   const baking = useVillageMotion((s) => s.baking);
   const sharedRole = useVisitsStore(s => s.togetherAvailable &&
     s.players.some(p => p.id !== s.role && p.connected) ? s.role : null);
+  const performRole = baking === "practice" ? ownRole ?? "host" : sharedRole;
+  const signedCharacter = useAccounts((s) => s.session?.profile.character);
   const equipment = useGameStore((s) => s.equipment),
     packed = useGameStore((s) => !!s.cozy.cookie.packed),
     effect = useGameStore((s) => s.effect),
     picnic = useVillageMotion((s) => s.picnic),
     giving = useVillageMotion((s) => s.givingUntil);
+  const character = baking === "practice" || picnic === "practice" ? signedCharacter ?? playerCharacter : playerCharacter;
   useEffect(() => {
     if (!giving) return;
     const timer = setTimeout(
@@ -676,8 +690,8 @@ function Player() {
       path: [],
       pending: null,
       input: { x: 0, z: 0 },
-      picnic: false,
-      baking: false,
+      picnic: null,
+      baking: null,
     });
     return () => {
       const m = useVillageMotion.getState();
@@ -772,7 +786,7 @@ function Player() {
     if (game.panel || game.dialogue || seated || seatedRole)
       locomotion.current.speed = 0;
     const p = latest.current;
-    const bakingSpot = ownRole && baking ? villageBakingSpot(ownRole) : null;
+    const bakingSpot = baking ? villageBakingSpot(ownRole ?? "host") : null;
     const atCounter = bakingSpot && !motion.path.length &&
       Math.hypot(p.x - bakingSpot.x, p.z - bakingSpot.z) <= 0.25;
     if (atCounter && locomotion.current.speed < 0.05) yaw.current = 0;
@@ -813,28 +827,32 @@ function Player() {
       togetherElapsed(moment, visit.clockOffset) < togetherDuration("photo")
       ? villagePartner(visit)
       : undefined;
+    const focusFood = !photoPartner && !seatedRole && (seated || atCounter);
     const target = photoPartner
       ? new THREE.Vector3((p.x + photoPartner.x) / 2, 0.9, (p.z + photoPartner.z) / 2)
       : seatedRole
         ? new THREE.Vector3(TEA_BENCH.x, 1.02, TEA_BENCH.z + 0.12)
-        : motion.picnic
-          ? new THREE.Vector3(VILLAGE_PICNIC.x, 0.9, VILLAGE_PICNIC.z + 0.4)
+        : seated
+          ? new THREE.Vector3(VILLAGE_PICNIC.x, 1.02, VILLAGE_PICNIC.z + 0.66)
           : atCounter
-            ? new THREE.Vector3(VILLAGE_BAKING.x, 0.95, VILLAGE_BAKING.z - 0.48)
-          : new THREE.Vector3(p.x, 0.9, p.z);
+            ? new THREE.Vector3(VILLAGE_BAKING.x, 0.96, VILLAGE_BAKING.z - 0.69)
+            : new THREE.Vector3(p.x, 0.9, p.z);
     follow.current.lerp(
       target,
       reduced ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 8),
     );
-    camera.position.copy(follow.current).add(new THREE.Vector3(0, 7.2, 10.2));
+    camera.position.copy(follow.current).add(new THREE.Vector3(
+      focusFood ? 1.4 : 0, focusFood ? 7.8 : 7.2, 10.2,
+    ));
     camera.lookAt(follow.current);
     const cam = camera as THREE.OrthographicCamera,
-      zoom = Math.min(size.width / 5, (size.height - 110) / 5.4);
+      zoom = focusFood ? Math.min(size.width / 3.78, size.height / 3.8)
+        : Math.min(size.width / 5, (size.height - 110) / 5.4);
     if (Math.abs(cam.zoom - zoom) > 0.01) {
       cam.zoom = zoom;
       cam.updateProjectionMatrix();
     }
-    if (playerCharacter !== "melody")
+    if (character !== "melody")
       gl.domElement.dataset.playerCharacter = "kitty";
     gl.domElement.dataset.village = "true";
     gl.domElement.dataset.villageX = String(p.x);
@@ -856,23 +874,23 @@ function Player() {
       <GroundShadow />
       <group ref={anchor} rotation={[0, spawn.yaw, 0]}>
         <Suspense fallback={null}>
-          {playerCharacter === "melody" ? (
-            <Melody locomotion={locomotion} holdingCup={picnic || !!seatedRole}
-              villageRole={sharedRole || undefined} benchRole={seatedRole}
+          {character === "melody" ? (
+            <Melody locomotion={locomotion} holdingCup={!!picnic || !!seatedRole}
+              villageRole={performRole || undefined} practiceBaking={baking === "practice"} benchRole={seatedRole}
               picnicRole={picnic && !onRoute && !seatedRole ? ownRole ?? "host" : undefined} />
           ) : (
             <Kitty
               equipment={
-                effect?.kind === "water"
+                !baking && effect?.kind === "water"
                   ? { ...equipment, item: "watering" }
-                  : packed || giving || seatedRole || picnic
+                  : baking || packed || giving || seatedRole || picnic
                     ? { ...equipment, item: "none" }
                     : equipment
               }
-              holding={picnic || seatedRole ? "cup" : packed || giving ? "parcel" : undefined}
+              holding={picnic || seatedRole ? "cup" : !baking && (packed || giving) ? "parcel" : undefined}
               animate
               scale={0.78}
-              villageRole={sharedRole || undefined}
+              villageRole={performRole || undefined} practiceBaking={baking === "practice"}
               benchRole={seatedRole}
               picnicRole={picnic && !onRoute && !seatedRole ? ownRole ?? "host" : undefined}
               locomotion={locomotion}

@@ -579,7 +579,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             host.get_by_role('button',name='Bake together',exact=True).tap()
             host_baking=host.get_by_role('region',name='Bake together at the café',exact=True)
             host_baking.get_by_text('Waiting for your partner at the counter.',exact=True).wait_for(timeout=60000)
-            assert host_baking.get_by_role('button',name='Nancy mixes',exact=True).is_disabled()
+            assert host_baking.get_by_role('button',name='Add flour',exact=True).is_disabled()
             guest.bring_to_front()
             guest.get_by_role('button',name='Join at the café',exact=True).tap()
             guest_baking=guest.get_by_role('region',name='Bake together at the café',exact=True)
@@ -589,18 +589,34 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 assert page.locator('#world canvas').is_visible()
                 assert page.locator('canvas').count()==1
             host.bring_to_front()
-            host_baking.get_by_role('button',name='Nancy mixes',exact=True).click(timeout=60000)
+            assert guest_baking.get_by_role('button',name='Add flour',exact=True).count()==0
+            for step in ['Add flour', 'Add butter', 'Stir the dough', 'Stir the dough', 'Stir the dough']:
+                host_baking.get_by_role('button',name=step,exact=True).click(timeout=60000)
+            host_baking.get_by_text('The dough is smooth.',exact=True).wait_for()
+            host_baking.get_by_role('button',name='Pass the dough to Melody',exact=True).click()
             guest.bring_to_front()
-            guest.wait_for_function("document.querySelector('#world canvas').dataset.hostTogether === 'stir'",timeout=15000)
-            guest_baking.get_by_role('button',name='Melody decorates',exact=True).click(timeout=20000)
+            guest_baking.get_by_text('Nancy is mixing the dough.',exact=True).wait_for(timeout=15000)
+            guest.wait_for_function("""document.querySelector('#world canvas').dataset.hostTogether === 'stir'
+                && Number(document.querySelector('#world canvas').dataset.hostTogetherPhase) > 0.5""", timeout=15000)
+            guest_baking.get_by_text('Melody’s turn to decorate.',exact=True).wait_for(timeout=20000)
+            for step in ['Cut a heart','Cut a star','Cut a flower','Rose','Lemon','Lavender']:
+                guest_baking.get_by_role('button',name=step,exact=True).click()
+            guest_baking.get_by_role('button',name='Pass the tray to Nancy',exact=True).click()
             host.bring_to_front()
-            host.wait_for_function("document.querySelector('#world canvas').dataset.guestTogether === 'decorate'",timeout=15000)
+            host_baking.get_by_text('Melody is finishing the cookie tray.',exact=True).wait_for(timeout=15000)
+            host.wait_for_function("""document.querySelector('#world canvas').dataset.guestTogether === 'decorate'
+                && Number(document.querySelector('#world canvas').dataset.guestTogetherPhase) > 0.5""", timeout=15000)
+            host_baking.get_by_role('button',name='Slide the tray into the oven',exact=True).click(timeout=20000)
+            tray = host_baking.get_by_role('button',name='Take the tray out',exact=True)
+            tray.wait_for()
+            assert tray.is_disabled()
+            tray.click(timeout=15000)
             host_baking.get_by_role('button',name='Bring cookies to the picnic',exact=True).click(timeout=20000)
             host_baking.get_by_text('Your cookies are on the picnic table.',exact=True).wait_for()
             assert host_baking.get_by_role('button',name='Walk to the picnic',exact=True).is_enabled()
             for workbench in [guest_baking,host_baking]:
                 workbench.get_by_role('button',name='Leave the counter',exact=True).tap()
-            print('PASS both players walk to the café, mix and decorate with the Blender avatars, and serve cookies in one scene',flush=True)
+            print('PASS the café recipe, both visible partner animations, the warm oven, and the shared picnic tray',flush=True)
             host.get_by_text('Activities',exact=True).tap()
             host.get_by_text('A photo together',exact=True).tap()
             host.get_by_label('Our pose',exact=True).select_option('lean')

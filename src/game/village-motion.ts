@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { useEffect } from "react";
 import { useGameStore } from "./store";
+import { useCafeWorkshop } from "./cafe-workshop";
 import { useVisitsStore, type VisitPlayer } from "./visits";
 import {
   VILLAGE_ACTIONS,
@@ -21,8 +22,8 @@ interface VillageMotion {
   input: VillagePoint;
   path: VillagePoint[];
   pending: string | null;
-  picnic: boolean;
-  baking: boolean;
+  picnic: "visit" | "practice" | null;
+  baking: "shared" | "practice" | null;
   givingUntil: number;
   guestName: string;
   guestVisit: boolean;
@@ -61,8 +62,8 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
   input: { x: 0, z: 0 },
   path: [],
   pending: null,
-  picnic: false,
-  baking: false,
+  picnic: null,
+  baking: null,
   relocate: null,
   givingUntil: 0,
   guestName: "Your friend",
@@ -73,7 +74,7 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
       input: length > 1 ? { x: x / length, z: z / length } : { x, z },
       path: [],
       pending: null,
-      baking: false,
+      baking: null,
     });
   },
   stop() {
@@ -92,22 +93,24 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
     const destination =
       action === "momo" || action === "pip"
         ? villageApproach({ ...p, id: action })
-        : action === "picnic"
+        : (action === "picnic" || action === "practice-picnic")
           ? villagePicnicSeat(get().guestVisit)
           : p;
     const path = villagePath(get().position, destination);
     if (!path.length) return false;
-    set({ input: { x: 0, z: 0 }, path, pending: action || null, picnic: false, baking: false });
+    set({ input: { x: 0, z: 0 }, path, pending: action || null, picnic: null, baking: null });
     return true;
   },
 }));
 
-export function openVillageBaking() {
+export function openVillageBaking(mode: "shared" | "practice" = "shared") {
   const visit = useVisitsStore.getState();
-  if (visit.status !== "online" || !visit.role || !visit.togetherAvailable ||
-      visit.benchTea?.seated.host || visit.benchTea?.seated.guest) return;
-  if (useVillageMotion.getState().walkTo(villageBakingSpot(visit.role)))
-    useVillageMotion.setState({ baking: true });
+  if (visit.benchTea?.seated.host || visit.benchTea?.seated.guest) return;
+  if (mode === "shared" && (visit.status !== "online" || !visit.role || !visit.togetherAvailable)) return;
+  if (useVillageMotion.getState().walkTo(villageBakingSpot(visit.role ?? "host"))) {
+    useCafeWorkshop.getState().begin(mode === "practice" ? mode : `visit:${visit.roomId}`);
+    useVillageMotion.setState({ baking: mode });
+  }
 }
 
 export function walkToVillageCompanion({ x, z }: VillagePoint) {
@@ -140,6 +143,8 @@ export function actInVillage(id?: string) {
   )
     return;
   const near = nearbyVillageAction(motion.position);
+  const practicePicnic = id === "practice-picnic" || !useVisitsStore.getState().role;
+  if (id === "practice-picnic") id = "picnic";
   if (
     !near ||
     (id &&
@@ -212,10 +217,11 @@ export function actInVillage(id?: string) {
   else if (action === "picnic") {
     const seat = villagePicnicSeat(motion.guestVisit);
     if (Math.hypot(motion.position.x - seat.x, motion.position.z - seat.z) > 0.2) {
-      motion.walkTo(VILLAGE_PICNIC, "picnic");
+      motion.walkTo(VILLAGE_PICNIC, practicePicnic ? "practice-picnic" : "picnic");
       return;
     }
-    useVillageMotion.setState({ picnic: true });
+    if (practicePicnic) useCafeWorkshop.getState().begin("practice");
+    useVillageMotion.setState({ picnic: practicePicnic ? "practice" : "visit" });
     s.react("softHappy");
   }
 }
@@ -247,7 +253,8 @@ export function useVillageInput() {
         !s.viewOnly &&
         !s.panel &&
         !s.dialogue &&
-        !useVillageMotion.getState().picnic
+        !useVillageMotion.getState().picnic &&
+        !useVillageMotion.getState().baking
       );
     };
     const clear = () => {
