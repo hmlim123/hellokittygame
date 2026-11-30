@@ -115,6 +115,22 @@ counter. Nancy mixes, Melody decorates, and Nancy presents the cookies. Both can
 then walk to the picnic and see the cookies on the table. The existing Worker
 messages preserve shared progress and the visit’s separate personal saves.
 
+## Café workshop and picnic
+
+The café now frames both players' paws and the worktop on the same village
+canvas. Nancy adds flour and butter, stirs the dough, and hands it to My Melody.
+Melody cuts a heart, star and flower, matches each with its icing, and passes
+the tray back. Nancy warms the tray in the oven and serves it at the picnic.
+The bowl, icing, oven and finished tray show the result of each action. Both
+browsers see the shared handoffs and the active character's timed performance.
+Small preparation steps are local to the player doing that job. The Worker
+continues to store the shared recipe turn and picnic progress.
+
+Practice baking is reachable from the village and from the signed-in waiting
+screen. One player can complete every step and set a practice picnic without
+spending their gifts or changing the shared table. The original solo recipe
+book and photo keepsakes still use the ordinary village and room flows.
+
 ## Clue trail and Petal Match · November 24, 2026
 
 The draft adds two replayable activities to the private village. In the clue

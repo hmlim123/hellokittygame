@@ -57,7 +57,7 @@ export function TogetherActivities() {
     [notice, setNotice] = useState("");
   const rainSound = useGameStore((s) => s.cozy.rainSound);
   const benchOccupied = useVisitsStore((s) => !!(s.benchTea?.seated.host || s.benchTea?.seated.guest));
-  const picnic = useVillageMotion((s) => s.picnic);
+  const picnic = useVillageMotion((s) => !!s.picnic);
   const bakingOpen = useVillageMotion((s) => s.baking);
   const partnerBaking = useVisitsStore((s) => {
     const partner = villagePartner(s);

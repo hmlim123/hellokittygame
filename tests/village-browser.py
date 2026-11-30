@@ -134,6 +134,30 @@ with sync_playwright() as p:
         canvas = phone.evaluate('stopVillageCanvasWatch()')
         assert canvas == {'writes': [], 'sameCanvas': True}, (width, height, canvas)
         phone.screenshot(path=f'/tmp/kitty-village-touch-{width}.png', full_page=True)
+        if width == 320:
+            game_save = phone.evaluate("JSON.parse(localStorage.getItem('kitty-nancy-cozy-v1')).cookie")
+            phone.get_by_role('button',name='Practice baking',exact=True).tap()
+            cafe = phone.get_by_role('region',name='Bake together at the café',exact=True)
+            cafe.get_by_text('Prepare the dough.',exact=True).wait_for(timeout=50000)
+            original_canvas = phone.locator('#world canvas').element_handle()
+            for step in ['Add flour','Add butter','Stir the dough','Stir the dough','Stir the dough','Pass the dough']:
+                cafe.get_by_role('button',name=step,exact=True).tap()
+            cafe.get_by_text('Cut and ice three cookies.',exact=True).wait_for()
+            for step in ['Cut a heart','Cut a star','Cut a flower','Lemon','Rose','Lemon','Lavender','Pass the tray']:
+                cafe.get_by_role('button',name=step,exact=True).tap()
+            cafe.get_by_text('Bake the tray of cookies.',exact=True).wait_for()
+            for step in ['Slide the tray into the oven','Take the tray out','Bring cookies to the picnic']:
+                cafe.get_by_role('button',name=step,exact=True).tap()
+            cafe.get_by_role('button',name='Walk to the picnic',exact=True).tap()
+            picnic = phone.get_by_role('region',name='At the picnic table',exact=True)
+            picnic.get_by_role('button',name='✓ Bring the cookies',exact=True).wait_for(timeout=50000)
+            for step in ['Lay the cloth','Pour the tea','Raise your cup']:
+                picnic.get_by_role('button',name=step,exact=True).tap()
+            picnic.get_by_text('Taking a sip of tea.',exact=True).wait_for()
+            assert phone.locator('dialog[open]').count()==0
+            assert original_canvas.evaluate("(canvas) => canvas === document.querySelector('#world canvas')")
+            assert phone.evaluate("JSON.parse(localStorage.getItem('kitty-nancy-cozy-v1')).cookie") == game_save
+            print('PASS solo workshop, icing retry, warm oven and practice picnic in one canvas at 320px',flush=True)
         phone.close()
     assert not errors, errors
     print('PASS 320px, 390px and landscape touch, diagonal steering, release/blur stops and menus, with no back buffer writes while scrolling or walking; physical Safari untested', flush=True)

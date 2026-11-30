@@ -3,6 +3,10 @@ import { useGLTF } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { assetUrl } from "../game/assets";
+import { CAFE_ACTIONS, isCafeAction, useCafeWorkshop } from "../game/cafe-workshop";
+import { visitTime } from "../game/visit-clock";
+import { atVillageBakingSpot, useVillageMotion, villageBakingSpot } from "../game/village-motion";
+import { CafeCookies } from "./CafeWorktop";
 import { useVisitsStore, type VisitPlayer } from "../game/visits";
 import { togetherDuration, togetherElapsed } from "../game/village-together";
 import { useReducedMotion } from "./use-reduced-motion";
@@ -11,10 +15,12 @@ export function VillagePerformance({
   hero,
   role,
   style,
+  practice = false,
 }: {
   hero: THREE.Group;
   role: VisitPlayer["id"];
   style: string;
+  practice?: boolean;
 }) {
   const library = useGLTF(assetUrl(`assets/together-motion/${style}.glb`));
   const reduced = useReducedMotion();
@@ -26,9 +32,10 @@ export function VillagePerformance({
   const prop = useRef("");
   const position = useMemo(() => new THREE.Vector3(), []);
   const rotation = useMemo(() => new THREE.Quaternion(), []);
-  const mixing = propAction === "stir" && host;
-  const decorating = propAction === "decorate" && !host;
-  const presenting = propAction === "present" && host;
+  const mixing = propAction === "stir";
+  const cutting = propAction === "cut";
+  const decorating = propAction === "decorate";
+  const presenting = propAction === "present";
   const rig = hero.userData.blender;
   const model = rig.model as THREE.Group;
   const animation = useMemo(() => {
@@ -87,17 +94,34 @@ export function VillagePerformance({
     const visit = useVisitsStore.getState();
     const moment = visit.together;
     const partner = visit.players.find((player) => player.id !== role);
-    const kind = moment?.action;
-    const elapsed = moment ? togetherElapsed(moment, visit.clockOffset) : -1;
-    const active =
-      kind &&
-      kind !== "cancel" &&
-      partner?.connected &&
-      (!partner.area || partner.area === "village") &&
-      elapsed >= 0 &&
-      elapsed < togetherDuration(kind);
-    const baking = kind === "stir" || kind === "decorate" || kind === "present";
-    const nextProp = active && baking ? kind : "";
+    const workshop = useCafeWorkshop.getState();
+    const own = useVillageMotion.getState();
+    const replay = practice ? workshop.rehearsal : moment;
+    const cafeKind = replay?.action;
+    const cafeElapsed = practice
+      ? replay ? (visitTime() - replay.at) / 1000 : Infinity
+      : moment ? togetherElapsed(moment, visit.clockOffset) : Infinity;
+    const player = visit.players.find((p) => p.id === role);
+    const spot = villageBakingSpot(role);
+    const atCounter = practice
+      ? own.baking === "practice" && !own.path.length &&
+        Math.hypot(own.position.x - spot.x, own.position.z - spot.z) <= 0.3
+      : !!player && atVillageBakingSpot(player);
+    const shared = !practice && partner?.connected && (!partner.area || partner.area === "village");
+    const cafePerformance = atCounter && isCafeAction(cafeKind) && cafeElapsed >= 0 &&
+      cafeElapsed < CAFE_ACTIONS[cafeKind].seconds &&
+      (practice || (shared && CAFE_ACTIONS[cafeKind].actor === role));
+    const preview = workshop.motion;
+    const previewElapsed = preview ? (visitTime() - preview.at) / 1000 : Infinity;
+    const localPreview = atCounter && !!preview && previewElapsed < 1.15 &&
+      (practice || (visit.role === role && own.baking === "shared" && CAFE_ACTIONS[preview.action].actor === role));
+    const cafe = cafePerformance ? cafeKind : localPreview ? preview.action : undefined;
+    const kind = cafe ?? (!practice && !isCafeAction(moment?.action) ? moment?.action : undefined);
+    const elapsed = cafePerformance ? cafeElapsed
+      : localPreview ? 1 + previewElapsed : cafeElapsed;
+    const active = cafe || (shared && kind && kind !== "cancel" && elapsed >= 0 &&
+      elapsed < togetherDuration(kind));
+    const nextProp = !cafePerformance && cafe === "decorate" && workshop.draft.iced === 0 ? "cut" : cafe ?? "";
     if (prop.current !== nextProp) {
       prop.current = nextProp;
       setPropAction(nextProp);
@@ -119,11 +143,11 @@ export function VillagePerformance({
         ? host
           ? "togetherHighfiveR"
           : "togetherHighfiveL"
-        : kind === "stir" && host
+        : kind === "stir"
           ? "togetherStir"
-          : kind === "decorate" && !host
+          : kind === "decorate"
             ? "togetherDecorate"
-            : kind === "present" && host
+            : kind === "present"
               ? "togetherPresent"
               : "togetherWave";
     const action = !active
@@ -151,22 +175,24 @@ export function VillagePerformance({
         : elapsed;
     action.paused = true;
     action.time = reduced
-      ? dance || kind === "wave"
-        ? duration * 0.33
-        : duration - 0.001
+      ? cafe
+        ? duration * 0.43
+        : dance || kind === "wave"
+          ? duration * 0.33
+          : duration - 0.001
       : photo
-        ? moment.pose === "wave"
+        ? moment?.pose === "wave"
           ? 1
           : duration - 0.001
         : Math.min(time, duration - 0.001);
     animation.mixer.update(0);
     canvas.dataset[attribute] = dance ? "dance" : kind;
-    if (dance) canvas.dataset[`${attribute}Phase`] = String(elapsed);
+    if (dance || cafe) canvas.dataset[`${attribute}Phase`] = String(elapsed);
     else delete canvas.dataset[`${attribute}Phase`];
     hero.rotation.set(
       0,
       0,
-      photo && moment.pose === "lean" ? (host ? -0.08 : 0.08) : 0,
+      photo && moment?.pose === "lean" ? (host ? -0.08 : 0.08) : 0,
     );
     if (
       hero.parent &&
@@ -187,9 +213,7 @@ export function VillagePerformance({
       const turn = direction - Math.atan2(position.x, position.z);
       hero.rotation.y = Math.atan2(Math.sin(turn), Math.cos(turn)) * amount;
     }
-    const occupied =
-      ((kind === "stir" || kind === "present") && host) ||
-      (kind === "decorate" && !host);
+    const occupied = !!cafe;
     if (occupied && !reduced) {
       const progress = time / duration;
       const envelope =
@@ -204,23 +228,6 @@ export function VillagePerformance({
   });
   return (
     <>
-      {(mixing || decorating) && (
-        <group position={[0.24, melody ? 0.43 : 0.48, melody ? 0.21 : 0.4]}>
-          <mesh position={[0, -0.12, 0]}>
-            <cylinderGeometry args={[0.27, 0.3, 0.07, 24]} />
-            <meshStandardMaterial color="#cda58b" />
-          </mesh>
-          <mesh>
-            <sphereGeometry
-              args={[0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]}
-            />
-            <meshStandardMaterial
-              color={mixing ? "#ead0a0" : "#edbbce"}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
-        </group>
-      )}
       {mixing &&
         createPortal(
           <mesh position={[0, -0.07, 0]}>
@@ -229,11 +236,19 @@ export function VillagePerformance({
           </mesh>,
           grip,
         )}
+      {cutting &&
+        createPortal(
+          <mesh position={[0, 0.04, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.087, 0.023, 9, 18]} />
+            <meshStandardMaterial color="#a48cba" />
+          </mesh>,
+          grip,
+        )}
       {decorating &&
         createPortal(
-          <mesh position={[0, -0.04, 0]}>
-            <coneGeometry args={[0.065, 0.19, 16]} />
-            <meshStandardMaterial color="#e8a9c5" />
+          <mesh position={[0, 0.04, 0]} rotation={[Math.PI, 0, 0]}>
+            <coneGeometry args={[0.095, 0.28, 16]} />
+            <meshStandardMaterial color="#bd558d" />
           </mesh>,
           grip,
         )}
@@ -244,16 +259,9 @@ export function VillagePerformance({
               <boxGeometry args={[0.45, 0.035, 0.27]} />
               <meshStandardMaterial color="#f2c4d2" />
             </mesh>
-            {[-0.13, 0, 0.13].map((x) => (
-              <mesh
-                key={x}
-                position={[x, 0.035, 0]}
-                rotation={[-Math.PI / 2, 0, 0]}
-              >
-                <cylinderGeometry args={[0.055, 0.055, 0.025, 16]} />
-                <meshStandardMaterial color="#d7aa76" />
-              </mesh>
-            ))}
+            <group position={[0, 0.022, 0]} scale={0.36}>
+              <CafeCookies />
+            </group>
           </group>,
           grip,
         )}

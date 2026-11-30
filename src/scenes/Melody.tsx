@@ -42,6 +42,7 @@ export function Melody({
   remote = false,
   holdingCup = false,
   villageRole,
+  practiceBaking,
   benchRole,
   picnicRole,
 }: {
@@ -50,6 +51,7 @@ export function Melody({
   remote?: boolean;
   holdingCup?: boolean;
   villageRole?: VisitPlayer["id"];
+  practiceBaking?: boolean;
   benchRole?: VisitPlayer["id"];
   picnicRole?: VisitPlayer["id"];
 }) {
@@ -95,7 +97,7 @@ export function Melody({
       {holdingCup && <MelodyCup hero={hero} />}
       {seatRole ? <VillageBenchPose hero={hero} role={seatRole} picnic={!!picnicRole} style="melody" /> : villageRole && (
         <Suspense fallback={null}>
-          <VillagePerformance hero={hero} role={villageRole} style="melody" />
+          <VillagePerformance hero={hero} role={villageRole} practice={practiceBaking} style="melody" />
         </Suspense>
       )}
     </primitive>

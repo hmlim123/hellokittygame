@@ -3,6 +3,7 @@ import { useGameStore } from "../game/store";
 import {
   actInVillage,
   nearbyVillageAction,
+  openVillageBaking,
   useVillageInput,
   useVillageMotion,
   walkToVillageCompanion,
@@ -63,12 +64,13 @@ export function VillageGuide() {
 export function VillageControls() {
   useVillageInput();
   const partner = useVisitsStore((s) => s.status === "online" ? villagePartner(s) : undefined);
+  const canBakeTogether = useVisitsStore((s) => s.togetherAvailable);
   const benchSeated = useVisitsStore((s) => !!s.role && !!s.benchTea?.seated[s.role]);
   const p = useVillageMotion((s) => s.position),
     near = nearbyVillageAction(p),
     ready = useGameStore((s) => s.sceneReady),
     open = useGameStore((s) => s.openPanel),
-    picnic = useVillageMotion((s) => s.picnic),
+    picnic = useVillageMotion((s) => !!s.picnic),
     baking = useVillageMotion((s) => s.baking),
     packed = useGameStore((s) => !!s.cozy.cookie.packed),
     v = useGameStore((s) => s.cozy.village),
@@ -113,6 +115,9 @@ export function VillageControls() {
               <span aria-hidden="true">♡</span>
             </button>
             <div className="village-small-actions">
+              {(!partner || !canBakeTogether) && <button disabled={!ready} onClick={() => openVillageBaking("practice")}>
+                Practice baking
+              </button>}
               <button disabled={!ready} onClick={() => open("village")}>
                 Places & memories
               </button>
