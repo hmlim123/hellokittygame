@@ -38,6 +38,9 @@ import { useVisitsStore, villagePartner } from "../game/visits";
 import { GroundShadow } from "./GroundShadow";
 import { VillageSpeech } from "./VillageSpeech";
 import { CafeCookies, CafeWorktop } from "./CafeWorktop";
+import { albumComposition, albumShoot, markOption, useVillageAlbum } from "../game/village-album";
+import { visitTime } from "../game/visit-clock";
+import { VillageAlbumSet } from "./VillageAlbumSet";
 import { useAccounts } from "../game/accounts";
 import { useCafeWorkshop } from "../game/cafe-workshop";
 import { VillageLanterns } from "./VillageLanterns";
@@ -666,14 +669,15 @@ function Player() {
   const baking = useVillageMotion((s) => s.baking);
   const sharedRole = useVisitsStore(s => s.togetherAvailable &&
     s.players.some(p => p.id !== s.role && p.connected) ? s.role : null);
-  const performRole = baking === "practice" ? ownRole ?? "host" : sharedRole;
+  const albumPractice = useVillageAlbum((s) => s.active?.mode === "practice");
+  const performRole = baking === "practice" || albumPractice ? ownRole ?? "host" : sharedRole;
   const signedCharacter = useAccounts((s) => s.session?.profile.character);
   const equipment = useGameStore((s) => s.equipment),
     packed = useGameStore((s) => !!s.cozy.cookie.packed),
     effect = useGameStore((s) => s.effect),
     picnic = useVillageMotion((s) => s.picnic),
     giving = useVillageMotion((s) => s.givingUntil);
-  const character = baking === "practice" || picnic === "practice" ? signedCharacter ?? playerCharacter : playerCharacter;
+  const character = baking === "practice" || picnic === "practice" || albumPractice ? signedCharacter ?? playerCharacter : playerCharacter;
   useEffect(() => {
     if (!giving) return;
     const timer = setTimeout(
@@ -722,6 +726,9 @@ function Player() {
     const visit = useVisitsStore.getState();
     const moment = visit.together;
     const elapsed = moment && visit.role ? togetherElapsed(moment, visit.clockOffset) : Infinity;
+    const album = useVillageAlbum.getState().active;
+    const soloShutter = album?.mode === "practice" && album.shutterAt !== null &&
+      visitTime() < album.shutterAt + togetherDuration("photo") * 1000;
     if (visit.role && visit.benchTea?.seated[visit.role] && !m.path.length) {
       locomotion.current.speed = 0;
       return;
@@ -738,6 +745,7 @@ function Player() {
       return;
     }
     if (
+      soloShutter ||
       (moment?.action === "celebrate" && elapsed >= 0 && elapsed < 3) ||
       (moment?.action === "photo" && elapsed < togetherDuration("photo") && villagePartner(visit)) ||
       !state.sceneReady ||
@@ -789,6 +797,14 @@ function Player() {
     const bakingSpot = baking ? villageBakingSpot(ownRole ?? "host") : null;
     const atCounter = bakingSpot && !motion.path.length &&
       Math.hypot(p.x - bakingSpot.x, p.z - bakingSpot.z) <= 0.25;
+    const album = useVillageAlbum.getState().active;
+    const shot = album && albumShoot(album.scene);
+    const albumAtMark = shot && !motion.path.length && (
+      markOption(p, shot, album?.mode === "practice" ? false : ownRole === shot.dresser) !== null ||
+      (album?.mode === "practice" && markOption(p, shot, true) !== null)
+    );
+    if (shot && albumAtMark && locomotion.current.speed < 0.05)
+      yaw.current = shot.side > 0 ? 0 : Math.PI;
     if (atCounter && locomotion.current.speed < 0.05) yaw.current = 0;
     villageRender.x = p.x;
     villageRender.z = p.z;
@@ -827,27 +843,35 @@ function Player() {
       togetherElapsed(moment, visit.clockOffset) < togetherDuration("photo")
       ? villagePartner(visit)
       : undefined;
+    const composition = shot && albumAtMark && (album?.mode === "practice"
+      ? { frame: album.practiceFrame }
+      : albumComposition(visit.players, shot));
     const focusFood = !photoPartner && !seatedRole && (seated || atCounter);
-    const target = photoPartner
-      ? new THREE.Vector3((p.x + photoPartner.x) / 2, 0.9, (p.z + photoPartner.z) / 2)
-      : seatedRole
-        ? new THREE.Vector3(TEA_BENCH.x, 1.02, TEA_BENCH.z + 0.12)
-        : seated
-          ? new THREE.Vector3(VILLAGE_PICNIC.x, 1.02, VILLAGE_PICNIC.z + 0.66)
-          : atCounter
-            ? new THREE.Vector3(VILLAGE_BAKING.x, 0.96, VILLAGE_BAKING.z - 0.69)
-            : new THREE.Vector3(p.x, 0.9, p.z);
+    const target = shot && albumAtMark
+      ? new THREE.Vector3(shot.x, 0.95, shot.z - shot.side * 0.1)
+      : photoPartner
+        ? new THREE.Vector3((p.x + photoPartner.x) / 2, 0.9, (p.z + photoPartner.z) / 2)
+        : seatedRole
+          ? new THREE.Vector3(TEA_BENCH.x, 1.02, TEA_BENCH.z + 0.12)
+          : seated
+            ? new THREE.Vector3(VILLAGE_PICNIC.x, 1.02, VILLAGE_PICNIC.z + 0.66)
+            : atCounter
+              ? new THREE.Vector3(VILLAGE_BAKING.x, 0.96, VILLAGE_BAKING.z - 0.69)
+              : new THREE.Vector3(p.x, 0.9, p.z);
     follow.current.lerp(
       target,
       reduced ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 8),
     );
-    camera.position.copy(follow.current).add(new THREE.Vector3(
-      focusFood ? 1.4 : 0, focusFood ? 7.8 : 7.2, 10.2,
-    ));
+    camera.position.copy(follow.current).add(shot && albumAtMark
+      ? new THREE.Vector3(0.3, 5.4, 9 * shot.side)
+      : new THREE.Vector3(focusFood ? 1.4 : 0, focusFood ? 7.8 : 7.2, 10.2));
     camera.lookAt(follow.current);
-    const cam = camera as THREE.OrthographicCamera,
-      zoom = focusFood ? Math.min(size.width / 3.78, size.height / 3.8)
-        : Math.min(size.width / 5, (size.height - 110) / 5.4);
+    const cam = camera as THREE.OrthographicCamera;
+    const zoom = composition
+      ? Math.min(size.width / (composition.frame === 1 ? 5.4 : 4.1),
+          size.height / (composition.frame === 1 ? 3.95 : 3.25))
+      : focusFood ? Math.min(size.width / 3.78, size.height / 3.8)
+      : Math.min(size.width / 5, (size.height - 110) / 5.4);
     if (Math.abs(cam.zoom - zoom) > 0.01) {
       cam.zoom = zoom;
       cam.updateProjectionMatrix();
@@ -876,7 +900,7 @@ function Player() {
         <Suspense fallback={null}>
           {character === "melody" ? (
             <Melody locomotion={locomotion} holdingCup={!!picnic || !!seatedRole}
-              villageRole={performRole || undefined} practiceBaking={baking === "practice"} benchRole={seatedRole}
+              villageRole={performRole || undefined} practiceBaking={baking === "practice"} practiceAlbum={albumPractice} benchRole={seatedRole}
               picnicRole={picnic && !onRoute && !seatedRole ? ownRole ?? "host" : undefined} />
           ) : (
             <Kitty
@@ -890,7 +914,7 @@ function Player() {
               holding={picnic || seatedRole ? "cup" : !baking && (packed || giving) ? "parcel" : undefined}
               animate
               scale={0.78}
-              villageRole={performRole || undefined} practiceBaking={baking === "practice"}
+              villageRole={performRole || undefined} practiceBaking={baking === "practice"} practiceAlbum={albumPractice}
               benchRole={seatedRole}
               picnicRole={picnic && !onRoute && !seatedRole ? ownRole ?? "host" : undefined}
               locomotion={locomotion}
@@ -959,7 +983,9 @@ function VillagePhotoCapture() {
 }
 
 export function VillageScene() {
-  const weather = useVisitsStore(s => s.role ? s.together?.weather : null);
+  const liveWeather = useVisitsStore(s => s.role ? s.together?.weather : null);
+  const lanternShoot = useVillageAlbum(s => s.active?.scene === "lanterns");
+  const weather = lanternShoot ? "sunset" : liveWeather;
   const sky = weather === "sunset" ? "#edc4c7" : weather === "rain" ? "#cdd7e5" : "#e9eddd";
   return (
     <>
@@ -977,6 +1003,7 @@ export function VillageScene() {
       />
       <Landscape />
       <VillageLanterns />
+      <VillageAlbumSet />
       <VillageClueRibbons />
       <Player />
       <Destination />

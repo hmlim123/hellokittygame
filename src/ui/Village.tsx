@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ThumbControl } from "./ThumbControl";
 import { useGameStore } from "../game/store";
 import {
@@ -16,6 +17,9 @@ import {
   VILLAGE_KEEPSAKES,
   type VillageSpot,
 } from "../game/village";
+import { PhotoAlbum } from "./PhotoAlbum";
+import { useVillageAlbum } from "../game/village-album";
+import { openVillageAlbum } from "../game/village-album-entry";
 import { Dialog } from "./Dialog";
 import { VillageBaking, VillagePicnic } from "./VillageFood";
 import { BenchTeaControls } from "./BenchTea";
@@ -63,6 +67,8 @@ export function VillageGuide() {
 }
 export function VillageControls() {
   useVillageInput();
+  const album = useVillageAlbum((s) => !!s.active);
+  useEffect(() => () => useVillageAlbum.getState().close(), []);
   const partner = useVisitsStore((s) => s.status === "online" ? villagePartner(s) : undefined);
   const canBakeTogether = useVisitsStore((s) => s.togetherAvailable);
   const benchSeated = useVisitsStore((s) => !!s.role && !!s.benchTea?.seated[s.role]);
@@ -79,7 +85,7 @@ export function VillageControls() {
     deliver = !partner && packed && near?.id !== "momo" && near?.id !== "pip";
   return (
     <>
-      {benchSeated ? <BenchTeaControls /> : picnic ? <VillagePicnic /> : baking ? <VillageBaking /> : (
+      {benchSeated ? <BenchTeaControls /> : picnic ? <VillagePicnic /> : baking ? <VillageBaking /> : album ? <PhotoAlbum /> : (
         <div className="village-controls">
           <div className="village-steer">
             <ThumbControl mode="village" />
@@ -118,6 +124,8 @@ export function VillageControls() {
               {(!partner || !canBakeTogether) && <button disabled={!ready} onClick={() => openVillageBaking("practice")}>
                 Practice baking
               </button>}
+              {(!partner || !canBakeTogether) && <button className="album-practice-entry" disabled={!ready}
+                onClick={() => openVillageAlbum("practice")}>Practice photo album</button>}
               <button disabled={!ready} onClick={() => open("village")}>
                 Places & memories
               </button>
@@ -128,7 +136,7 @@ export function VillageControls() {
           </div>
         </div>
       )}
-      {!picnic && !baking && <p className="village-input-note">
+      {!picnic && !baking && !album && <p className="village-input-note">
         Tap a place to walk there · Arrow keys / WASD also work
       </p>}
     </>

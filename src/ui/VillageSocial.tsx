@@ -3,6 +3,8 @@ import { useVisitsStore, villagePartner } from "../game/visits";
 import { useVillageMotion } from "../game/village-motion";
 import { useGameStore } from "../game/store";
 import { VILLAGE_PLACES } from "../game/village";
+import { albumShoot, partnerAlbumShoot, useVillageAlbum } from "../game/village-album";
+import { openVillageAlbum } from "../game/village-album-entry";
 import { TogetherActivities } from "./TogetherActivities";
 import { WalkToPicnic } from "./Visits";
 
@@ -29,12 +31,14 @@ export function VillageSocial() {
   const hasPartner = useVisitsStore((s) => !!s.role && s.players.some((player) => player.id !== s.role));
   const ready = useGameStore((s) => s.sceneReady);
   const error = useVisitsStore((s) => s.error);
+  const albumOpen = useVillageAlbum((s) => !!s.active);
+  const partnerShoot = useVisitsStore((s) => partnerAlbumShoot(villagePartner(s)));
   const atFood = useVillageMotion((s) => !!s.picnic || !!s.baking);
   const [chatOpen, setChatOpen] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
-    if (atFood) setChatOpen(false);
-  }, [atFood]);
+    if (atFood || albumOpen) setChatOpen(false);
+  }, [atFood, albumOpen]);
   if (!hasPartner || !["online", "reconnecting"].includes(status)) return null;
   const disabled = status !== "online";
   function gesture(kind: "wave" | "softHappy") {
@@ -71,6 +75,10 @@ export function VillageSocial() {
           Garden
         </button>
       </div>
+      {partnerShoot && !albumOpen && !atFood && <button className="album-join"
+        disabled={disabled || !ready} onClick={() => openVillageAlbum("shared", partnerShoot)}>
+        Join {albumShoot(partnerShoot).title.toLowerCase()}
+      </button>}
       <TogetherActivities />
       <GardenProgress />
       {chatOpen && (

@@ -1,0 +1,163 @@
+.scene-container:has(.village-album) {
+  --album-stage-height: clamp(230px, 43svh, 430px);
+}
+.scene-container:has(.village-album) > .stage.village {
+  height: var(--album-stage-height);
+}
+.scene-container:has(.village-album) > :is(.scene-label, .notification.village-notice),
+.scene-container:has(.village-album) .stage :is(.village-garden-label, .village-friend-label, .village-landmark),
+.scene-container:has(.village-album) .village-social > :is(.together-activities, .garden-progress),
+.scene-container:has(.village-album) .village-social > .village-social-buttons > button:not(.village-chat-button) {
+  display: none;
+}
+.scene-container:has(.village-album) > :is(.village-social, .scene-tools) {
+  top: 10px;
+  bottom: auto;
+}
+.village-album {
+  display: grid;
+  gap: 10px;
+  padding: 12px clamp(10px, 3vw, 24px) 17px;
+  background: #fffbf5;
+  border-top: 1px solid #e9d9d1;
+  color: #5f4753;
+  text-align: left;
+}
+.village-album :is(h2, p, fieldset) { margin: 0; }
+.village-album h2 { font: 1.35rem Georgia, serif; }
+.village-album p { font-size: 0.85rem; line-height: 1.4; }
+.village-album button { min-height: 44px; padding: 7px 10px; font-size: 0.84rem; }
+.album-heading, .album-tools, .album-crew, .album-review {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.album-heading { justify-content: space-between; }
+.album-view-caption {
+  position: absolute;
+  top: calc(var(--album-stage-height) - 44px);
+  left: 50%;
+  z-index: 8;
+  transform: translateX(-50%);
+  border: 1px solid #e3c0d4;
+  border-radius: 18px;
+  padding: 7px 14px;
+  pointer-events: none;
+  background: #fff8f3;
+  color: #674354;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.album-follow { justify-self: start; }
+.album-heading p { color: #75596a; font-size: 0.75rem; }
+.album-shoots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.album-shoots button {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  background: #fff8f4;
+  font-size: 0.77rem;
+  line-height: 1.2;
+}
+.album-shoots small { font-size: 0.69rem; color: #6c5462; }
+.village-album button[aria-pressed="true"] {
+  border-color: #996a87;
+  background: #efdfeb;
+  color: #614052;
+}
+.album-status { font-weight: 700; color: #674354; }
+.album-crew span { color: #705463; font-size: 0.77rem; }
+.village-album .album-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.album-choices legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 700;
+  font-size: 0.76rem;
+}
+.album-tools { align-items: end; }
+.album-tools label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.album-tools :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  border: 1px solid #dfc4d4;
+  border-radius: 12px;
+  padding: 7px 8px;
+  background: #fffaf7;
+  color: #553d49;
+  font-size: 1rem;
+}
+.album-review {
+  gap: 9px;
+  padding: 8px;
+  border: 1px solid #e6d5d5;
+  border-radius: 12px;
+  background: #f9eee8;
+}
+.album-review img {
+  width: 80px;
+  height: 65px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.album-review-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.album-review-actions a { display: inline-grid; align-items: center; min-height: 44px; font-size: 0.81rem; }
+.album-review strong, .album-cover strong { font: 1rem Georgia, serif; }
+.album-finish {
+  padding: 9px;
+  border: 1px solid #e3c8d9;
+  border-radius: 12px;
+}
+.album-finish summary { min-height: 36px; cursor: pointer; font-weight: 700; }
+.album-finish .album-tools { margin-top: 10px; }
+.album-cover {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  max-width: 280px;
+  padding: 9px;
+  border-radius: 8px;
+  text-align: center;
+}
+.album-cover img {
+  width: 100%;
+  max-height: 148px;
+  object-fit: contain;
+  border-radius: 5px;
+}
+@media (max-width: 640px) {
+  .village-small-actions:has(.album-practice-entry) { flex-wrap: wrap; }
+  .village-small-actions .album-practice-entry { flex-basis: 100%; order: 1; }
+  .album-shoots button { padding-inline: 6px; }
+  .album-heading { gap: 4px; }
+  .album-heading h2 { font-size: 1.16rem; }
+  .album-heading button { font-size: 0.74rem; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .scene-container:has(.village-album) { --album-stage-height: max(210px, 59svh); }
+}

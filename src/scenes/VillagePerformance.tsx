@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { assetUrl } from "../game/assets";
 import { CAFE_ACTIONS, isCafeAction, useCafeWorkshop } from "../game/cafe-workshop";
+import { useVillageAlbum } from "../game/village-album";
 import { visitTime } from "../game/visit-clock";
 import { atVillageBakingSpot, useVillageMotion, villageBakingSpot } from "../game/village-motion";
 import { CafeCookies } from "./CafeWorktop";
@@ -16,11 +17,13 @@ export function VillagePerformance({
   role,
   style,
   practice = false,
+  practiceAlbum = false,
 }: {
   hero: THREE.Group;
   role: VisitPlayer["id"];
   style: string;
   practice?: boolean;
+  practiceAlbum?: boolean;
 }) {
   const library = useGLTF(assetUrl(`assets/together-motion/${style}.glb`));
   const reduced = useReducedMotion();
@@ -116,10 +119,13 @@ export function VillagePerformance({
     const localPreview = atCounter && !!preview && previewElapsed < 1.15 &&
       (practice || (visit.role === role && own.baking === "shared" && CAFE_ACTIONS[preview.action].actor === role));
     const cafe = cafePerformance ? cafeKind : localPreview ? preview.action : undefined;
-    const kind = cafe ?? (!practice && !isCafeAction(moment?.action) ? moment?.action : undefined);
-    const elapsed = cafePerformance ? cafeElapsed
-      : localPreview ? 1 + previewElapsed : cafeElapsed;
-    const active = cafe || (shared && kind && kind !== "cancel" && elapsed >= 0 &&
+    const album = practiceAlbum ? useVillageAlbum.getState().active : null;
+    const soloPhoto = album?.mode === "practice" && album.shutterAt !== null;
+    const kind = soloPhoto ? "photo" : cafe ?? (!practice && !practiceAlbum && !isCafeAction(moment?.action) ? moment?.action : undefined);
+    const elapsed = soloPhoto ? (visitTime() - album.shutterAt!) / 1000
+      : cafePerformance ? cafeElapsed : localPreview ? 1 + previewElapsed : cafeElapsed;
+    const photoPose = soloPhoto ? album.pose : moment?.pose;
+    const active = cafe || ((shared || soloPhoto) && kind && kind !== "cancel" && elapsed >= 0 &&
       elapsed < togetherDuration(kind));
     const nextProp = !cafePerformance && cafe === "decorate" && workshop.draft.iced === 0 ? "cut" : cafe ?? "";
     if (prop.current !== nextProp) {
@@ -181,7 +187,7 @@ export function VillagePerformance({
           ? duration * 0.33
           : duration - 0.001
       : photo
-        ? moment?.pose === "wave"
+        ? photoPose === "wave"
           ? 1
           : duration - 0.001
         : Math.min(time, duration - 0.001);
@@ -192,7 +198,7 @@ export function VillagePerformance({
     hero.rotation.set(
       0,
       0,
-      photo && moment?.pose === "lean" ? (host ? -0.08 : 0.08) : 0,
+      photo && photoPose === "lean" ? (host ? -0.08 : 0.08) : 0,
     );
     if (
       hero.parent &&

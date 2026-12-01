@@ -1,3 +1,4 @@
+import { openVillageAlbum } from "../game/village-album-entry";
 import { AccountAccess } from "./AccountAccess";
 import { useAccounts } from "../game/accounts";
 import { useEffect, useRef, useState } from "react";
@@ -125,10 +126,16 @@ export function VisitsPanel() {
         <AccountAccess server={connectedServer} active={active} />
       )}
       {!active && !busy && villageReady && accounts.session && (
-        <button className="visit-navigation" onClick={() => {
-          close();
-          openVillageBaking("practice");
-        }}>Practice baking</button>
+        <div className="visit-emotes">
+          <button className="visit-navigation" onClick={() => {
+            close();
+            openVillageBaking("practice");
+          }}>Practice baking</button>
+          <button className="visit-navigation" onClick={() => {
+            close();
+            openVillageAlbum("practice");
+          }}>Practice photo album</button>
+        </div>
       )}
       {connectedServer && accounts.privateAccounts === null && !active && (
         <p role="status">
