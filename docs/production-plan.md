@@ -131,6 +131,20 @@ screen. One player can complete every step and set a practice picnic without
 spending their gifts or changing the shared table. The original solo recipe
 book and photo keepsakes still use the ordinary village and room flows.
 
+## Village photo album
+
+Nancy and My Melody can make a three-photo album in the garden, at the café,
+and in the plaza at sunset. One player chooses a visible setup, and the other
+chooses the framing and pose. Standing on the marked spots lets the camera
+show the same setup and framing to both players. The jobs swap between shoots,
+and the existing shared shutter times each photograph on both screens.
+
+A shoot can be reviewed, downloaded, or retaken. Each player can choose a
+cover, title, and palette for their copy, then download the three photographs
+in one PNG. Nancy can keep the album on her wall. Practice uses the same
+shoots with one player, and photo drafts survive a refresh in the same browser
+tab. The album uses the existing visit service and the village renderer.
+
 ## Clue trail and Petal Match · November 24, 2026
 
 The draft adds two replayable activities to the private village. In the clue

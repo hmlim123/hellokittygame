@@ -1,5 +1,5 @@
 """Two independent phone-sized logins use the actual Kitty/Melody Blender models."""
-import json, os, socket, subprocess, tempfile, time
+import json, os, re, socket, subprocess, tempfile, time
 from pathlib import Path
 from urllib.parse import urlsplit, quote
 from urllib.request import urlopen
@@ -266,6 +266,84 @@ def play_market(host, guest, ready, back, results):
 
 ROOT=Path(__file__).resolve().parent.parent
 BASE=os.environ.get('KITTY_BASE_URL','http://127.0.0.1:8081').rstrip('/')
+def play_photo_album(host, guest, ready, back, results):
+    def panel(page):
+        return page.get_by_role('region', name='Village photo album', exact=True)
+
+    def open_album(page):
+        page.bring_to_front()
+        page.get_by_text('Activities', exact=True).tap()
+        page.get_by_role('button', name='Village photo album', exact=True).tap()
+
+    def draft(page):
+        return page.evaluate("JSON.parse(sessionStorage.getItem('kitty-village-album-v1:shared')).draft")
+
+    open_album(host)
+    host_shoot = panel(host)
+    host_shoot.get_by_role('button', name='Garden bouquet', exact=True).tap()
+    guest.bring_to_front()
+    guest.get_by_role('button', name='Join garden portrait', exact=True).tap(timeout=55000)
+
+    scenes = [
+        ('garden', 'Garden portrait', 'Garden bouquet', 'Close portrait', host, guest, 'wave'),
+        ('cafe', 'Café afternoon', 'Tea for two', 'Wide village', guest, host, 'lean'),
+        ('lanterns', 'Lantern evening', 'Lavender lanterns', 'Close portrait', host, guest, 'still'),
+    ]
+    for index, (shot_id, title, setup, frame, dresser, photographer, pose) in enumerate(scenes):
+        if index:
+            for page in (host, guest):
+                page.bring_to_front()
+                panel(page).get_by_role('group', name='Choose a shoot', exact=True).get_by_role('button', name=re.compile(title)).tap()
+            dresser.bring_to_front()
+            panel(dresser).get_by_role('button', name=setup, exact=True).tap()
+        assert panel(dresser).get_by_role('button', name='Take album photo', exact=True).count() == 0
+        photographer.bring_to_front()
+        shutter = panel(photographer).get_by_role('button', name='Take album photo', exact=True)
+        assert shutter.is_disabled()
+        panel(photographer).get_by_role('button', name=frame, exact=True).tap()
+        panel(photographer).get_by_label('Pose',exact=True).select_option(pose)
+        panel(photographer).get_by_text('The scene is ready to photograph.', exact=True).wait_for(timeout=60000)
+        shutter.tap(timeout=25000)
+        for page in (host, guest):
+            panel(page).get_by_text(f'{title} is in the album. You can retake it.', exact=True).wait_for(timeout=25000)
+            assert page.locator('dialog[open]').count()==0
+        host_frame, guest_frame = draft(host)['shots'][shot_id], draft(guest)['shots'][shot_id]
+        assert (host_frame['at'],host_frame['setup'],host_frame['frame'],host_frame['pose']) == (
+            guest_frame['at'],guest_frame['setup'],guest_frame['frame'],guest_frame['pose'])
+        assert host_frame['pose']==pose
+        assert host_frame['image'].startswith('data:image/jpeg;base64,')
+        if index == 0:
+            guest.reload(); ready(guest)
+            guest.get_by_text('Nancy is visiting with you. ♡',exact=True).wait_for(timeout=30000)
+            back(guest)
+            open_album(guest)
+            assert draft(guest)['shots']['garden']==guest_frame
+            print('PASS two synchronized album frames and a guest refresh preserves the first shot',flush=True)
+
+    assert guest.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    assert len(draft(host)['shots'])==len(draft(guest)['shots'])==3
+    assert panel(guest).get_by_role('button',name='Keep album on Nancy’s wall',exact=True).count()==0
+    host.bring_to_front()
+    panel(host).get_by_label('Album title',exact=True).fill('Three stops with you')
+    panel(host).get_by_label('Cover photo',exact=True).select_option('lanterns')
+    panel(host).get_by_label('Cover color',exact=True).select_option('Sage')
+    panel(host).get_by_role('button',name='Keep album on Nancy’s wall',exact=True).tap()
+    panel(host).get_by_text('Kept on Nancy’s wall.',exact=True).wait_for()
+    assert host.evaluate("""JSON.parse(localStorage.getItem('kitty-nancy-cozy-v1')).postcards
+        .some(p=>p.place==='Three stops with you'&&p.id.startsWith('village-album-'))""")
+    for page in [host, guest]:
+        page.bring_to_front()
+        with page.expect_download() as download:
+            panel(page).get_by_role('button',name='Download photo album',exact=True).tap()
+        from PIL import Image
+        with Image.open(download.value.path()) as receipt:
+            assert receipt.format=='PNG' and receipt.size==(1200,1460)
+        if page==host:
+            download.value.save_as(str(results/'village-album.png'))
+        panel(page).get_by_role('button',name='Leave album',exact=True).tap()
+    print('PASS all three photo shoots, swapped roles, both PNG downloads and an album on Nancy’s wall',flush=True)
+
+
 with socket.socket() as probe:
     probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
 SERVICE=f'http://127.0.0.1:{port}'
@@ -760,6 +838,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             play_minigames(host, guest, ready, back, results)
             play_bench_tea(host, guest, ready, back, results)
             play_market(host, guest, ready, back, results)
+            play_photo_album(host, guest, ready, back, results)
             guest.keyboard.down('ArrowRight')
             guest.wait_for_function("Number(document.querySelector('#world canvas').dataset.villageSpeed)>.5",timeout=20000)
             guest.keyboard.up('ArrowRight')

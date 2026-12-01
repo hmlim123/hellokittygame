@@ -9,6 +9,8 @@ import { ClueTrail, ClueTrailRoute } from "./ClueTrail";
 import { PetalMatch } from "./PetalMatch";
 import { BenchTea } from "./BenchTea";
 import { VillageMarket } from "./VillageMarket";
+import { useVillageAlbum } from "../game/village-album";
+import { openVillageAlbum } from "../game/village-album-entry";
 import { useGameStore } from "../game/store";
 import { visitTime } from "../game/visit-clock";
 import { inVillagePhotoRange } from "../../shared/village-world.mjs";
@@ -58,6 +60,7 @@ export function TogetherActivities() {
   const rainSound = useGameStore((s) => s.cozy.rainSound);
   const benchOccupied = useVisitsStore((s) => !!(s.benchTea?.seated.host || s.benchTea?.seated.guest));
   const picnic = useVillageMotion((s) => !!s.picnic);
+  const albumOpen = useVillageAlbum((s) => !!s.active);
   const bakingOpen = useVillageMotion((s) => s.baking);
   const partnerBaking = useVisitsStore((s) => {
     const partner = villagePartner(s);
@@ -117,12 +120,13 @@ export function TogetherActivities() {
     elapsed < togetherDuration(moment.action);
   const picnicToast = picnic && busy && moment?.action === "highfive";
   useEffect(() => {
-    if ((picnic || bakingOpen || picnicToast) && options.current)
+    if ((picnic || bakingOpen || picnicToast || albumOpen) && options.current)
       options.current.open = false;
-  }, [picnic, bakingOpen, picnicToast]);
+  }, [picnic, bakingOpen, picnicToast, albumOpen]);
   const disabled = status !== "online";
   useEffect(() => {
     if (
+      albumOpen ||
       moment?.action !== "photo" ||
       !roomId ||
       elapsed < 3 ||
@@ -160,7 +164,7 @@ export function TogetherActivities() {
       }
     }
     void capture();
-  }, [moment, elapsed, role, roomId]);
+  }, [albumOpen, moment, elapsed, role, roomId]);
   const action = (kind: string) => {
     useVillageMotion.getState().stop();
     togetherAction(kind, pose);
@@ -297,6 +301,9 @@ export function TogetherActivities() {
                 </button>
               </div>
               <button disabled={disabled || benchOccupied || !sceneReady} onClick={goBake}>Bake together</button>
+              <button disabled={disabled || !sceneReady || benchOccupied} onClick={() => openVillageAlbum("shared")}>
+                Village photo album
+              </button>
               <details>
                 <summary>A photo together</summary>
                 {!nearForPhoto && photoPartner && (
