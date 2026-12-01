@@ -5,6 +5,8 @@ import {
   nearbyHomeAction,
   arriveHomeAction,
 } from "../game/home-motion";
+import { useHomeVisit } from "../game/home-visit";
+import { useVisitsStore } from "../game/visits";
 import { useGameStore } from "../game/store";
 export function HomeControls() {
   const m = useHomeMotion(),
@@ -119,6 +121,8 @@ export function HomeControls() {
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);
+  const guest = useVisitsStore((s) => s.role === "guest");
+  const shared = useHomeVisit((s) => !!s.arrival);
   if (blocked || !ready) return null;
   const near = nearbyHomeAction(m.position),
     moving = m.path.length > 0,
@@ -138,7 +142,7 @@ export function HomeControls() {
       <div className="home-context">
         {m.camera === "overview" ? (
           <button className="primary" onClick={() => m.setCamera("follow")}>
-            Back to Kitty ♡
+            Back to {guest ? "Melody" : "Kitty"} ♡
           </button>
         ) : m.phase !== "idle" ? (
           <>
@@ -163,14 +167,14 @@ export function HomeControls() {
             onClick={() => {
               if (moving) m.stop();
               else if (near) arriveHomeAction(near.id);
-              else m.visit("seat");
+              else m.visit(guest ? "exit" : "seat");
             }}
           >
-            {moving ? "Stop here" : (near?.label ?? "A little tea ☕")}
+            {moving ? "Stop here" : (near?.label ?? (guest ? "Go out to the village" : "A little tea ☕"))}
           </button>
         )}
       </div>
-      {m.message && (
+      {m.message && !(shared && m.message.startsWith("Tap the floor")) && (
         <p className="home-feedback" role="status">
           {m.message}
         </p>

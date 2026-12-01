@@ -1,0 +1,195 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { RoomSound } from "../../dist/sound.js";
+import type { Story } from "./types";
+import { useHomeMotion } from "./home-motion";
+import { useVillageMotion } from "./village-motion";
+
+export const AUDIO_CHANNELS = [
+  { id: "music", label: "Background music" },
+  { id: "effects", label: "Sound effects" },
+  { id: "voice", label: "Spoken dialogue" },
+] as const;
+type Channel = typeof AUDIO_CHANNELS[number]["id"];
+export type AudioOptions = Record<Channel, boolean>;
+type Area = "room" | "village" | "adventure";
+type Cue = "door" | "shutter" | "stir" | "oven" | "cheers";
+
+const soundEvent = "kitty-activity-sound";
+const storageKey = "kitty-audio-options-v1";
+const midi = (note: number) => 440 * 2 ** ((note - 69) / 12);
+
+// Original short melodies and their bass lines. The scene chooses the score.
+const SCORE = {
+  room: {
+    melody: [72, 76, 79, 76, 74, 77, 81, 77, 72, 76, 79, 84, 81, 77, 76, 72,
+      69, 72, 76, 72, 67, 71, 74, 71, 72, 76, 79, 76, 77, 74, 71, 72],
+    bass: [48, 53, 48, 53, 45, 43, 48, 43],
+  },
+  village: {
+    melody: [67, 71, 74, 76, 74, 72, 69, 72, 71, 74, 79, 76, 74, 69, 72, 74,
+      76, 72, 79, 81, 79, 76, 74, 72, 71, 74, 76, 74, 69, 72, 71, 67],
+    bass: [43, 48, 43, 50, 48, 48, 43, 50],
+  },
+  adventure: {
+    melody: [69, 72, 76, 81, 79, 76, 74, 71, 69, 72, 76, 72, 67, 71, 74, 76,
+      77, 74, 69, 74, 76, 72, 67, 72, 71, 74, 79, 74, 72, 71, 67, 69],
+    bass: [45, 43, 45, 43, 41, 48, 43, 45],
+  },
+};
+
+function readOptions(): AudioOptions {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(storageKey) || "null"); } catch {}
+  return { music: saved?.music !== false, effects: saved?.effects !== false, voice: saved?.voice !== false };
+}
+
+export function playActivitySound(cue: Cue) {
+  window.dispatchEvent(new CustomEvent<Cue>(soundEvent, { detail: cue }));
+}
+
+export class CozyAudio extends RoomSound {
+  area: Area = "room";
+  options: AudioOptions = readOptions();
+
+  setArea(area: Area) {
+    if (this.area === area) return;
+    this.area = area;
+    this.step = 0;
+  }
+
+  override musicNote() {
+    if (document.hidden || !this.options.music) return;
+    const { melody, bass } = SCORE[this.area];
+    const beat = this.step++ % melody.length;
+    this.note(midi(melody[beat]), this.area === "room" ? 0.012 : 0.015, 1.06);
+    if (beat % 4 === 0) {
+      const root = bass[Math.floor(beat / 4)];
+      this.note(midi(root), 0.009, 1.95);
+      this.note(midi(root + 19), 0.005, 1.44, 0.21);
+    }
+    if (this.area === "village" && beat % 4 === 2)
+      this.note(midi(melody[(beat + 1) % melody.length] - 12), 0.006, 0.48, 0.31);
+  }
+
+  override footstep() {
+    if (this.options.effects) super.footstep();
+  }
+
+  override chime(kind: string) {
+    if (this.options.effects) super.chime(kind);
+  }
+
+  cue(cue: Cue) {
+    if (!this.options.effects || document.hidden) return;
+    if (cue === "door") {
+      this.note(587, 0.024, 0.32);
+      this.note(784, 0.018, 0.46, 0.10);
+    } else if (cue === "shutter") {
+      this.note(155, 0.021, 0.053);
+      this.note(310, 0.013, 0.064, 0.048);
+      this.note(1047, 0.012, 0.21, 0.11);
+    } else if (cue === "stir") {
+      this.note(210, 0.014, 0.085);
+      this.note(172, 0.010, 0.11, 0.095);
+    } else if (cue === "oven") {
+      this.note(659, 0.023, 0.57);
+      this.note(880, 0.018, 0.7, 0.12);
+    } else if (cue === "cheers") {
+      this.note(1319, 0.018, 0.62);
+      this.note(1760, 0.010, 0.44, 0.05);
+    }
+  }
+
+  speak(dialogue: Story) {
+    if (!this.enabled || !this.options.voice || document.hidden ||
+        !globalThis.speechSynthesis || !globalThis.SpeechSynthesisUtterance) return;
+    try {
+      const speech = globalThis.speechSynthesis;
+      const line = new SpeechSynthesisUtterance(dialogue.text);
+      line.lang = "en-US";
+      line.rate = 0.94;
+      line.pitch = dialogue.speaker === "Momo" ? 1.13 : dialogue.speaker === "Pip" ? 0.97 : 1.04;
+      line.volume = 0.85;
+      const voices = speech.getVoices();
+      const english = voices.filter((voice) => voice.localService && voice.lang.toLowerCase().startsWith("en"));
+      const choice = english.find((v) => v.default) ?? english[0];
+      if (choice) line.voice = choice;
+      speech.cancel();
+      speech.speak(line);
+    } catch {}
+  }
+
+  quietVoice() { globalThis.speechSynthesis?.cancel(); }
+
+  override stop() {
+    super.stop();
+    this.quietVoice();
+  }
+}
+
+export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) {
+  const sound = useMemo(() => new CozyAudio(), []);
+  const [enabled, setEnabled] = useState(false);
+  const [options, setOptions] = useState(() => sound.options);
+  const lastArea = useRef(area);
+
+  useEffect(() => {
+    sound.setArea(area);
+    if (lastArea.current !== area && (area === "room" || lastArea.current === "room"))
+      sound.cue("door");
+    lastArea.current = area;
+  }, [sound, area]);
+  useEffect(() => {
+    sound.setRain(rain && options.effects);
+  }, [sound, rain, options.effects, enabled]);
+  useEffect(() => {
+    if (dialogue && enabled && options.voice) sound.speak(dialogue);
+    else sound.quietVoice();
+    return () => sound.quietVoice();
+  }, [sound, dialogue, enabled, options.voice]);
+  useEffect(() => {
+    const play = (event: Event) => sound.cue((event as CustomEvent<Cue>).detail);
+    const visible = () => {
+      if (document.hidden) {
+        sound.suspend();
+        sound.quietVoice();
+      } else sound.resume();
+    };
+    let lastStep = 0;
+    const step = (speed: number) => {
+      const now = performance.now();
+      if (speed > 0.8 && now - lastStep > 340) {
+        lastStep = now;
+        sound.footstep();
+      }
+    };
+    const home = useHomeMotion.subscribe((state) => {
+      if (sound.area === "room") step(state.speed);
+    });
+    const village = useVillageMotion.subscribe((state) => {
+      if (sound.area === "village") step(state.speed);
+    });
+    window.addEventListener(soundEvent, play);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      home();
+      village();
+      sound.stop();
+      window.removeEventListener(soundEvent, play);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [sound]);
+
+  function toggle(wanted: boolean) {
+    if (sound.enabled !== wanted) void sound.toggle().then(setEnabled);
+  }
+
+  function update(channel: Channel, wanted: boolean) {
+    const next = { ...sound.options, [channel]: wanted };
+    sound.options = next;
+    setOptions(next);
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
+  }
+
+  return { sound, enabled, options, toggle, update };
+}

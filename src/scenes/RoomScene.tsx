@@ -1,3 +1,5 @@
+import { HomeGuest } from "./HomeGuest";
+import { useVisitsStore } from "../game/visits";
 import { HomePlayer } from "./HomePlayer";
 import { HomeCamera } from "./HomeCamera";
 import { useHomeMotion } from "../game/home-motion";
@@ -226,6 +228,18 @@ function HomeDestination() {
     </mesh>
   ) : null;
 }
+function PersonalDecor() {
+  const visiting = useVisitsStore((s) => s.role === "guest");
+  if (visiting) return null;
+  return <>
+    <Shelf />
+    <Souvenirs />
+    <KeepsakeWall />
+    <CozyCorner />
+    <VillageHome />
+  </>;
+}
+
 export function RoomScene() {
   const homeCamera = useHomeMotion((s) => s.camera),
     arrival = useGameStore((s) => s.arrival);
@@ -356,11 +370,8 @@ export function RoomScene() {
         ))}
       </RigidBody>
       <HomeDetails />
-      <Shelf />
-      <Souvenirs />
-      <KeepsakeWall />
-      <CozyCorner />
-      <VillageHome />
+      <PersonalDecor />
+      <HomeGuest />
       <Arrival />
       {mission ? (
         <>

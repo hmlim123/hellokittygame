@@ -11,6 +11,11 @@ import {
 } from "@react-three/rapier";
 import * as THREE from "three";
 import { Kitty, useKittyTouch, useReducedMotion } from "./Kitty";
+import { Melody } from "./Melody";
+import { VillageSpeech } from "./VillageSpeech";
+import { SceneHtml as Html } from "./SceneHtml";
+import { useVisitsStore } from "../game/visits";
+import { useHomeVisit } from "../game/home-visit";
 import { Toy } from "./GameToys";
 import { GroundShadow } from "./GroundShadow";
 import { assetUrl } from "../game/assets";
@@ -36,6 +41,12 @@ import { InputClock } from "./input-clock";
 import { studioAnchor } from "./studio-layout";
 const floorHeight = homeFloorHeight;
 export function HomePlayer() {
+  const visitRole = useVisitsStore((s) => s.role);
+  const sharedHome = useHomeVisit((s) => !!s.arrival);
+  const ownCharacter = useVisitsStore((s) => s.players.find((p) => p.id === s.role)?.character);
+  const wasGuest = useRef(false);
+  if (sharedHome && visitRole === "guest") wasGuest.current = true;
+  const melody = sharedHome && visitRole === "guest" && ownCharacter === "melody";
   const equipment = useGameStore((s) => s.equipment),
     id = useGameStore((s) => s.room.selected),
     style = equipment.plush || "classic",
@@ -50,7 +61,7 @@ export function HomePlayer() {
     reduced = useReducedMotion(),
     touch = useKittyTouch();
   const spawn = useMemo(() => {
-    const saved = useGameStore.getState().cozy.home;
+    const saved = useHomeVisit.getState().arrival ?? useGameStore.getState().cozy.home;
     return homeWalkable(saved.x, saved.z) ? saved : { ...HOME_SPAWN, yaw: 0 };
   }, []);
   const body = useRef<RapierRigidBody>(null),
@@ -94,6 +105,7 @@ export function HomePlayer() {
   useEffect(() => {
     useHomeMotion.setState({
       position: { x: spawn.x, z: spawn.z },
+      relocate: null,
       visual: { x: spawn.x, z: spawn.z },
       yaw: spawn.yaw,
       speed: 0,
@@ -108,7 +120,7 @@ export function HomePlayer() {
     return () => {
       const p = latest.current,
         m = useHomeMotion.getState();
-      useGameStore.getState().saveHomePosition(p.x, p.z, m.yaw);
+      if (!wasGuest.current) useGameStore.getState().saveHomePosition(p.x, p.z, m.yaw);
       m.stop();
       useHomeMotion.setState({
         phase: "idle",
@@ -138,6 +150,15 @@ export function HomePlayer() {
       s = useGameStore.getState(),
       m = useHomeMotion.getState();
     if (!p || !controller.current) return;
+    if (m.relocate) {
+      const pose = m.relocate, next = { x: pose.x, y: floorHeight(pose), z: pose.z };
+      body.current!.setTranslation(next, true);
+      body.current!.setNextKinematicTranslation(next);
+      latest.current = pose;
+      yawGoal.current = pose.yaw;
+      useHomeMotion.setState({ relocate: null, position: pose, yaw: pose.yaw });
+      return;
+    }
     if (
       !s.sceneReady ||
       s.panel ||
@@ -347,7 +368,7 @@ export function HomePlayer() {
       arrived.current = null;
       yawGoal.current =
         HOME_ACTIONS.find((a) => a.id === id)?.yaw ?? yawGoal.current;
-      s.saveHomePosition(p.x, p.z, m.yaw);
+      if (!wasGuest.current) s.saveHomePosition(p.x, p.z, m.yaw);
       arriveHomeAction(id as Parameters<typeof arriveHomeAction>[0]);
     }
     publish.current += dt;
@@ -363,9 +384,10 @@ export function HomePlayer() {
       publish.current = 0;
     }
     if (save.current > 0.5 && m.phase === "idle") {
-      s.saveHomePosition(p.x, p.z, m.yaw);
+      if (!wasGuest.current) s.saveHomePosition(p.x, p.z, m.yaw);
       save.current = 0;
     }
+    gl.domElement.dataset.homeCharacter = melody ? "melody" : "kitty";
     gl.domElement.dataset.homeX = String(p.x);
     gl.domElement.dataset.homeZ = String(p.z);
     gl.domElement.dataset.homeSpeed = String(locomotion.current.speed);
@@ -389,11 +411,11 @@ export function HomePlayer() {
         <CapsuleCollider args={[0.34, 0.28]} position={[0, 0.65, 0]} />
         <group ref={anchor} rotation={[0, spawn.yaw, 0]}>
           <GroundShadow size={[1.25, 0.85]} />
-          <Kitty
+          {melody ? <Melody locomotion={locomotion} /> : <Kitty
             id={id}
             equipment={clip ? { ...equipment, item: "none" } : equipment}
             animate
-            interactive={phase === "idle"}
+            interactive={phase === "idle" && visitRole !== "guest"}
             onTouch={(part) => {
               useHomeMotion.getState().stop();
               useHomeMotion.setState({ yaw: 0 });
@@ -405,7 +427,10 @@ export function HomePlayer() {
             homeClip={clip}
             homeGrip={["picking", "sipping", "putting"].includes(phase) || held}
             heroRef={hero}
-          />
+          />}
+          {sharedHome && visitRole && <Html center position={[0, 1.9, 0]} zIndexRange={[6, 0]}>
+            <VillageSpeech role={visitRole} />
+          </Html>}
         </group>
       </RigidBody>
       <group

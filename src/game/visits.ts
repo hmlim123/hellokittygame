@@ -1,3 +1,6 @@
+import { useHomeMotion } from "./home-motion";
+import { homePath } from "./home-world";
+import { useHomeVisit, packHousePose, unpackHousePose, VILLAGE_HOME_DOOR } from "./home-visit";
 import { useCafeWorkshop } from "./cafe-workshop";
 import { VisitMovementCadence } from "./visit-movement-cadence";
 import { VisitClock, visitTime } from "./visit-clock";
@@ -187,6 +190,11 @@ const transmit = (value: object) => {
 function restorePersonalSave() {
   endGuestSession((original) => useGameStore.setState(original));
 }
+function finishHomeVisit() {
+  if (useHomeVisit.getState().arrival && useVisitsStore.getState().role === "guest")
+    useGameStore.getState().enterVillage();
+  useHomeVisit.setState({ arrival: null });
+}
 function stopTransport() {
   generation++;
   clearTimeout(timer);
@@ -287,13 +295,22 @@ function connect(server: string, hello: object) {
       const game = useGameStore.getState();
       if (m.role === "guest") beginGuestSession(game);
       else restorePersonalSave();
-      if (!rejoining) game.enterVillage();
-      if (m.role === "host")
-        game.saveVillagePosition(m.you.x, m.you.z, m.you.yaw);
+      const homePose = m.you.area === "home" ? unpackHousePose(m.you) : null;
+      const outside = homePose ? { x: VILLAGE_HOME_DOOR.x, z: VILLAGE_HOME_DOOR.z, yaw: 0 } : m.you;
+      if (homePose) {
+        useHomeVisit.setState({ arrival: homePose });
+        if (game.mode === "room" && game.sceneReady) useHomeMotion.setState({ relocate: homePose });
+        else game.setMode("room");
+      } else if (!rejoining) {
+        useHomeVisit.setState({ arrival: null });
+        game.enterVillage();
+      }
+      if (m.role === "host" || homePose)
+        game.saveVillagePosition(outside.x, outside.z, outside.yaw);
       useVillageMotion.setState({
-        position: { x: m.you.x, z: m.you.z },
-        yaw: m.you.yaw,
-        relocate: { x: m.you.x, z: m.you.z, yaw: m.you.yaw },
+        position: { x: outside.x, z: outside.z },
+        yaw: outside.yaw,
+        relocate: { x: outside.x, z: outside.z, yaw: outside.yaw },
         guestVisit: m.role === "guest",
         guestName:
           typeof m.you.name === "string"
@@ -301,12 +318,12 @@ function connect(server: string, hello: object) {
             : "Your friend",
         input: { x: 0, z: 0 },
         path:
-          rejoining && previousMotion.path.length
-            ? villagePath(m.you, previousMotion.path.at(-1)!)
+          !homePose && rejoining && previousMotion.path.length
+            ? villagePath(outside, previousMotion.path.at(-1)!)
             : [],
-        pending: rejoining ? previousMotion.pending : null,
+        pending: !homePose && rejoining ? previousMotion.pending : null,
       });
-      if (!rejoining) game.openPanel("visits");
+      if (!rejoining && !homePose) game.openPanel("visits");
       if (location.hash.startsWith("#visit="))
         history.replaceState({}, "", location.pathname + location.search);
       const traffic = new VisitMovementCadence(m.you);
@@ -314,27 +331,24 @@ function connect(server: string, hello: object) {
         if (epoch !== generation) return;
         const motion = useVillageMotion.getState(),
           g = useGameStore.getState();
+        const atHome = g.mode === "room" && useHomeVisit.getState().arrival;
+        const home = useHomeMotion.getState();
+        const pose = atHome ? packHousePose(g.sceneReady ? { ...home.position, yaw: home.yaw } : atHome)
+          : { ...motion.position, yaw: motion.yaw };
         const packet = {
           type: "move",
-          x: motion.position.x,
-          z: motion.position.z,
-          yaw: motion.yaw,
-          area:
-            g.mode === "village"
-              ? "village"
-              : g.mode === "room"
-                ? "home"
-                : "story",
-          holding: motion.picnic === "visit"
+          ...pose,
+          area: g.mode === "village" ? "village" : g.mode === "room" ? "home" : "story",
+          holding: g.mode === "village" && motion.picnic === "visit"
             ? "cup"
-            : !motion.baking && (g.cozy.cookie.packed || performance.now() < motion.givingUntil)
+            : g.mode === "village" && !motion.baking && (g.cozy.cookie.packed || performance.now() < motion.givingUntil)
               ? "parcel"
               : null,
-          tool: g.effect?.kind === "water" ? "watering" : null,
+          tool: g.mode === "village" && g.effect?.kind === "water" ? "watering" : null,
         };
         // A final stop is sent immediately, even when the final position did not
         // change. Idle players need only a quiet keepalive, allowing hibernation.
-        const key = JSON.stringify([packet, motion.speed > 0.05]);
+        const key = JSON.stringify([packet, (atHome ? home.speed : motion.speed) > 0.05]);
         if (!traffic.shouldSend(key, packet, performance.now())) return;
         transmit(packet);
       }, 100);
@@ -465,6 +479,15 @@ function connect(server: string, hello: object) {
         useGameStore.getState().react("softHappy", "You found both ribbons together. ♡");
       }
     } else if (m.type === "correction" && villageWalkable(m.x, m.z)) {
+      if (useGameStore.getState().mode === "room" && useHomeVisit.getState().arrival) {
+        const pose = unpackHousePose(m);
+        if (pose) {
+          const home = useHomeMotion.getState(), destination = home.path.at(-1);
+          const path = destination ? homePath(pose, destination) : [];
+          useHomeMotion.setState({ relocate: pose, path, pending: path.length ? home.pending : null });
+        }
+        return;
+      }
       // A server correction settles the position, but a tapped destination
       // should still be reached. Replan from the accepted position instead of
       // silently cancelling the walk when packets straddle an obstacle corner.
@@ -482,6 +505,7 @@ function connect(server: string, hello: object) {
     else if (m.type === "ended") {
       stopTransport();
       rememberTicket(null);
+      finishHomeVisit();
       restorePersonalSave();
       useVillageMotion.setState({ guestVisit: false, picnic: null, baking: null });
       useVisitsStore.setState({
@@ -533,6 +557,7 @@ function connect(server: string, hello: object) {
       );
     } else {
       rememberTicket(null);
+      finishHomeVisit();
       restorePersonalSave();
       useVillageMotion.setState({ guestVisit: false, picnic: null, baking: null });
       useVisitsStore.setState({
@@ -744,6 +769,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
     });
   },
   leave() {
+    finishHomeVisit();
     restorePersonalSave();
     useVillageMotion.setState({ guestVisit: false, picnic: null, baking: null });
     transmit({ type: get().role === "host" ? "end" : "leave" });
@@ -873,7 +899,7 @@ export function useVisitLifecycle() {
           index: Math.round((s.effect.at[0] - 4) / 2),
         });
       if (
-        s.mode === "village" &&
+        (s.mode === "village" || (s.mode === "room" && useHomeVisit.getState().arrival)) &&
         s.gesture.id !== prev.gesture.id &&
         [
           "wave",

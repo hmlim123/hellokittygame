@@ -1,5 +1,7 @@
 import type { Gesture } from "./types";
 import { create } from "zustand";
+import { isGuestSession } from "./guest-session";
+import { useHomeVisit, type HousePose } from "./home-visit";
 import { useGameStore } from "./store";
 import {
   HOME_ACTIONS,
@@ -32,6 +34,7 @@ export type HomeQueue =
   | { type: "pet" };
 interface HomeMotion {
   position: HomePoint;
+  relocate: HousePose | null;
   visual: HomePoint;
   yaw: number;
   speed: number;
@@ -58,6 +61,7 @@ interface HomeMotion {
 export const homeRender = { x: HOME_SPAWN.x, z: HOME_SPAWN.z };
 export const useHomeMotion = create<HomeMotion>((set, get) => ({
   position: { ...HOME_SPAWN },
+  relocate: null,
   visual: { ...HOME_SPAWN },
   yaw: 0,
   speed: 0,
@@ -123,6 +127,7 @@ export const useHomeMotion = create<HomeMotion>((set, get) => ({
     return true;
   },
   visit(action) {
+    if (!canUseHomeAction(action)) return false;
     const target = HOME_ACTIONS.find((a) => a.id === action);
     return target ? get().walkTo(target, action) : false;
   },
@@ -191,15 +196,20 @@ export function homeGesture(kind: "wave" | "dance") {
     useGameStore.getState().react(kind);
   }
 }
+function canUseHomeAction(action: HomeAction) {
+  return action === "exit" || !isGuestSession();
+}
+
 export function nearbyHomeAction(p: HomePoint) {
   return HOME_ACTIONS.map((a) => ({
     ...a,
     distance: Math.hypot(a.x - p.x, a.z - p.z),
   }))
-    .filter((a) => a.distance < 1.05)
+    .filter((a) => a.distance < 1.05 && canUseHomeAction(a.id))
     .sort((a, b) => a.distance - b.distance)[0];
 }
 export function arriveHomeAction(id: HomeAction) {
+  if (!canUseHomeAction(id)) return;
   const s = useGameStore.getState(),
     m = useHomeMotion.getState();
   m.stop();
@@ -215,7 +225,10 @@ export function arriveHomeAction(id: HomeAction) {
   else if (id === "wardrobe") s.openPanel("inventory");
   else if (id === "letter") s.openPanel("letter");
   else if (id === "relax") s.openPanel("together");
-  else if (id === "exit") s.enterVillage();
+  else if (id === "exit") {
+    useHomeVisit.setState({ arrival: null });
+    s.enterVillage();
+  }
   else if (id === "sleep") {
     s.setNight(!s.room.night);
     s.react(

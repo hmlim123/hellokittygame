@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { useEffect } from "react";
 import { useGameStore } from "./store";
+import { houseArrival, useHomeVisit, VILLAGE_HOME_DOOR } from "./home-visit";
 import { useCafeWorkshop } from "./cafe-workshop";
 import { useVisitsStore, type VisitPlayer } from "./visits";
 import {
@@ -123,6 +124,10 @@ export function walkToVillageCompanion({ x, z }: VillagePoint) {
   return !!target && useVillageMotion.getState().walkTo(target);
 }
 
+export function walkToKittyHouse() {
+  return useVillageMotion.getState().walkTo(VILLAGE_HOME_DOOR, "home");
+}
+
 export function nearbyVillageAction(position: VillagePoint) {
   return VILLAGE_ACTIONS.map((o) => ({
     ...o,
@@ -190,11 +195,10 @@ export function actInVillage(id?: string) {
     return;
   }
   if (action === "home") {
-    if (motion.guestVisit) {
-      s.react(
-        "wave",
-        "A little wave at Nancy’s doorstep. Her room stays her own cozy space; your visit together continues in the village. ♡",
-      );
+    const visit = useVisitsStore.getState();
+    if (visit.role && (visit.status === "online" || visit.status === "reconnecting")) {
+      useHomeVisit.setState({ arrival: houseArrival(visit.role) });
+      s.setMode("room");
       return;
     }
     s.setMode("room");

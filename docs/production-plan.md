@@ -145,6 +145,20 @@ in one PNG. Nancy can keep the album on her wall. Practice uses the same
 shoots with one player, and photo drafts survive a refresh in the same browser
 tab. The album uses the existing visit service and the village renderer.
 
+## House visits and game audio
+
+Kitty and My Melody can enter the house through the village door during a
+private visit. Both can walk around the same room layout, wave, dance, chat,
+and go back outside. The existing visit service carries their positions.
+Melody can explore the house while Nancy’s letter, keepsakes, furnishings,
+and room settings stay in Nancy’s own save.
+
+Sound can play an original score for each area, spoken game dialogue, and
+effects such as footsteps, the photo shutter, and the oven chime. Each player
+chooses music, effects, and narration in Game settings. Spoken dialogue uses
+the browser’s available voices. Live player speech through each character is
+a later feature requested by the user.
+
 ## Clue trail and Petal Match · November 24, 2026
 
 The draft adds two replayable activities to the private village. In the clue
