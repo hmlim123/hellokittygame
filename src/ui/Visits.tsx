@@ -1,3 +1,4 @@
+import { VisitVoice } from "./VisitVoice";
 import { openVillageAlbum } from "../game/village-album-entry";
 import { AccountAccess } from "./AccountAccess";
 import { useAccounts } from "../game/accounts";
@@ -241,6 +242,7 @@ export function VisitsPanel() {
               </span>
             ))}
           </div>
+          <VisitVoice />
           <WalkToPicnic />
           <div
             className="visit-chat"

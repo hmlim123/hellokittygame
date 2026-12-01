@@ -193,5 +193,12 @@ this flag to enable **Meet together**. Room snapshots enable shared reactions,
 baking, weather, and photos. Postcard Walk, Lantern Evening, Village Clue Trail,
 Petal Match, Bench Tea, and Little Village Market appear when the Worker sends
 the state for each activity.
+Private voice calls appear after both players enter a signed-in visit and the
+server advertises `voiceAvailable: true` on the visit socket. The updated
+`/health` endpoint also reports that capability. Voice requires microphone
+permission and a secure game address. Audio is encrypted between the browsers
+using WebRTC, with no recording or TURN service. Players can try another
+network if a local firewall blocks the direct connection.
+
 Older services keep their existing activities available.
 A successful GitHub Pages deployment publishes only the client, not this Worker.

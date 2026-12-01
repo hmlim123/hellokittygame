@@ -344,6 +344,120 @@ def play_photo_album(host, guest, ready, back, results):
     print('PASS all three photo shoots, swapped roles, both PNG downloads and an album on Nancy’s wall',flush=True)
 
 
+VOICE_STATS = """() => {
+    const mic = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    window.voiceTracks = [];
+    navigator.mediaDevices.getUserMedia = async options => {
+        const stream = await mic(options);
+        window.voiceTracks.push(...stream.getAudioTracks());
+        return stream;
+    };
+    const Peer = window.RTCPeerConnection;
+    window.voicePeers = [];
+    window.voiceEvents = [];
+    window.RTCPeerConnection = class extends Peer {
+        constructor(...args) {
+            super(...args);
+            window.voicePeers.push(this);
+            for (const type of ["connectionstatechange", "icegatheringstatechange", "iceconnectionstatechange"]) {
+                this.addEventListener(type, () => {
+                    window.voiceEvents.push([type, this.connectionState, this.iceGatheringState, this.iceConnectionState]);
+                });
+            }
+            this.addEventListener("icecandidateerror", e => window.voiceEvents.push(["ICE error", e.errorCode]));
+            this.addEventListener("icecandidate", e => window.voiceEvents.push(["ICE candidate", e.candidate?.type]));
+        }
+    };
+    window.hasVoiceMedia = async () => {
+        const peer = window.voicePeers.at(-1);
+        if (!peer || peer.connectionState !== "connected") return false;
+        const stats = [...(await peer.getStats()).values()];
+        const heard = stats.some(s =>
+            s.type === "inbound-rtp" && s.kind === "audio" && s.bytesReceived > 0 && s.totalAudioEnergy > 0);
+        const spoke = stats.some(s =>
+            s.type === "outbound-rtp" && s.kind === "audio" && s.bytesSent > 0);
+        return heard && spoke && document.querySelector("audio[autoplay]")?.paused === false;
+    };
+}"""
+
+
+def play_voice_call(host, guest, ready):
+    def button(page, name):
+        return page.get_by_role('region', name='Private voice call').get_by_role('button', name=name, exact=True)
+
+    def connected(page):
+        page.get_by_text('Voice connected', exact=True).wait_for(timeout=40000)
+        page.wait_for_function("window.hasVoiceMedia()", timeout=15000)
+
+    def call(page, friend):
+        page.bring_to_front()
+        button(page, 'Call ' + friend).tap()
+
+    for page in [host, guest]:
+        page.evaluate(VOICE_STATS)
+
+    # Declining leaves the receiving microphone untouched.
+    call(host, 'My Melody')
+    guest.bring_to_front()
+    button(guest, 'Decline').tap()
+    host.get_by_text('Your friend passed on the call.', exact=True).wait_for()
+    host.wait_for_function("window.voiceTracks.every(track => track.readyState === 'ended')")
+    assert guest.evaluate("window.voiceTracks.length") == 0
+
+    print('PASS declining a call leaves the receiving microphone off', flush=True)
+    call(guest, 'Nancy')
+    host.bring_to_front()
+    button(host, 'Accept call').tap()
+    try:
+        for page in [host, guest]:
+            connected(page)
+    except Exception:
+        for page in [host, guest]:
+            events = page.evaluate("window.voiceEvents")
+            status = page.get_by_role('region', name='Private voice call').inner_text(timeout=2000)
+            print('Voice status', status, events, flush=True)
+        raise
+    print('PASS decrypted WebRTC audio reached both browsers', flush=True)
+    guest.bring_to_front()
+    button(guest, 'Mute mic').tap()
+    guest.wait_for_function("!window.voiceTracks.at(-1).enabled")
+    assert button(guest, 'Unmute mic').get_attribute('aria-pressed') == 'true'
+    button(guest, 'Unmute mic').tap()
+    guest.wait_for_function("window.voiceTracks.at(-1).enabled")
+
+    # Navigation keeps the same connection, even when players are in different
+    # areas briefly. Refresh closes both mic sessions.
+    for page, name in [(host, '← Her room'), (guest, 'Visit Kitty’s house')]:
+        page.bring_to_front()
+        page.get_by_role('button', name=name, exact=True).tap()
+        page.wait_for_function("document.querySelector('main').dataset.mode === 'room'")
+        connected(page)
+        assert page.evaluate("window.voicePeers.length") == 1
+        page.get_by_role('button',name='Visit the village',exact=True).wait_for(timeout=45000)
+
+    print('PASS mute and room navigation without replacing the call', flush=True)
+    guest.bring_to_front()
+    guest.reload()
+    host.wait_for_function("window.voiceTracks.every(track => track.readyState === 'ended')", timeout=15000)
+    guest.get_by_role('button',name='Visit the village',exact=True).wait_for(timeout=60000)
+    for page in [guest, host]:
+        page.bring_to_front()
+        page.get_by_role('button',name='Visit the village',exact=True).tap()
+        ready(page)
+
+    guest.evaluate(VOICE_STATS)
+    call(host, 'My Melody')
+    guest.bring_to_front()
+    button(guest, 'Accept call').tap()
+    for page in [host, guest]:
+        connected(page)
+    guest.bring_to_front()
+    button(guest, 'Leave call').tap()
+    for page in [guest, host]:
+        page.wait_for_function("window.voiceTracks.every(track => track.readyState === 'ended')")
+    print('PASS two-way microphone audio, decline, mute, house navigation, refresh and hang-up', flush=True)
+
+
 def play_house_visit(host, guest, ready, results):
     def inside(page, character):
         page.wait_for_function("character => document.querySelector('#stage canvas')?.dataset.homeCharacter === character"
@@ -408,7 +522,8 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             time.sleep(.1)
         with sync_playwright() as p:
             launch=dict(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,
-                args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+                args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
+                      '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
             host_browser=p.chromium.launch(**launch)
             guest_browser=p.chromium.launch(**launch)
             host_context=host_browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)
@@ -420,12 +535,16 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                     try:
                         message=json.loads(payload)
                         if message.get('type')=='move':sent.append((time.monotonic(),message))
+                        if os.environ.get('KITTY_VOICE_ONLY') and message.get('type') == 'voice':
+                            print('Voice sent', 'host' if page == host else 'guest', message.get('kind'), flush=True)
                     except (TypeError,ValueError):pass
                 ws.on('framesent',record)
                 def receive(payload):
                     try:
                         message=json.loads(payload)
                         if message.get('type')=='correction':corrections.append(message)
+                        if os.environ.get('KITTY_VOICE_ONLY') and message.get('type') == 'voice':
+                            print('Voice received', 'host' if page == host else 'guest', message.get('kind'), flush=True)
                         moment=message.get('together')
                         if moment or message['type']=='error':
                             together_received.append(moment or message)
@@ -516,6 +635,9 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             idle_start=time.monotonic();host.wait_for_timeout(2100)
             assert len([row for row in sent if row[0]>=idle_start])<=2,'Idle avatars must not send ten packets per second'
             print('PASS idle connection traffic stays quiet while movement and final stops remain immediate',flush=True)
+            if os.environ.get('KITTY_VOICE_ONLY'):
+                play_voice_call(host, guest, ready)
+                raise SystemExit(0)
             # Walk over after measuring the quiet connection.
             visits(guest)
             guest.get_by_role('button',name='Walk to Nancy ↗',exact=True).click()
@@ -884,6 +1006,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             play_bench_tea(host, guest, ready, back, results)
             play_market(host, guest, ready, back, results)
             play_photo_album(host, guest, ready, back, results)
+            play_voice_call(host, guest, ready)
             play_house_visit(host, guest, ready, results)
             guest.keyboard.down('ArrowRight')
             guest.wait_for_function("Number(document.querySelector('#world canvas').dataset.villageSpeed)>.5",timeout=20000)

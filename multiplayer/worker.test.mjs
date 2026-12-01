@@ -1,6 +1,7 @@
 import { WebSocket } from "ws";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -185,6 +186,34 @@ test("login tokens cannot swap avatars, reuse the other role’s ticket or add a
     state.players.find((p) => p.profile === "melody").character,
     "melody",
   );
+});
+test("private voice signals reach only the invited peer and never appear in gameplay state", async (t) => {
+  const { request, guest, host, guestTicket } = await pair(t);
+  assert.equal(guestTicket.voiceAvailable, true);
+  assert.equal((await request("/health")).body.voiceAvailable, true);
+  const callId = randomUUID();
+  const invitation = { type: "voice", kind: "invite", callId };
+  host.send({ ...invitation, ignored: "this does not get relayed" });
+  assert.deepEqual(await guest.until((m) => m.type === "voice"), invitation);
+
+  // Invalid sessions and additional media are skipped. A legitimate audio
+  // description can exceed the size of an ordinary gameplay message.
+  host.send({ ...invitation, callId: "invalid" });
+  host.send({ ...invitation, kind: "offer", sdp: "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n" });
+  const offer = {
+    ...invitation,
+    kind: "offer",
+    sdp: "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n" + "a=ice-options:trickle\r\n".repeat(220),
+  };
+  host.send(offer);
+  assert.deepEqual(await guest.until((m) => m.kind === "offer"), offer);
+  const decline = { ...invitation, kind: "decline" };
+  guest.send(decline);
+  assert.deepEqual(await host.until((m) => m.type === "voice"), decline);
+  assert.deepEqual(guest.messages.filter((m) => m.type === "voice"), [invitation, offer]);
+  for (const state of guest.messages.filter((m) => m.type === "state")) {
+    assert.ok(!JSON.stringify(state).includes(callId));
+  }
 });
 test("the same authoritative rules synchronize motion, plain chat, gestures and reject teleporting", async (t) => {
   const s = await pair(t);

@@ -2209,7 +2209,7 @@ main[data-view-only="true"] {
   padding: 0;
   max-width: none;
 }
-main[data-view-only="true"] > :not(.room-card):not(.restore-interface) {
+main[data-view-only="true"] > :not(.room-card):not(.restore-interface):not(.visit-voice[data-call-active="true"]) {
   display: none !important;
 }
 main[data-view-only="true"] .room-card {

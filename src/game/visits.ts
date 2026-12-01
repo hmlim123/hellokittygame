@@ -1,3 +1,4 @@
+import { receiveVoiceSignal, stopVoiceCall, useVoiceCall, type VoiceSignal } from "./voice-call";
 import { useHomeMotion } from "./home-motion";
 import { homePath } from "./home-world";
 import { useHomeVisit, packHousePose, unpackHousePose, VILLAGE_HOME_DOOR } from "./home-visit";
@@ -62,6 +63,7 @@ export interface TogetherMoment {
 interface Visits {
   together: TogetherMoment | null;
   togetherAvailable: boolean;
+  voiceAvailable: boolean;
   clockOffset: number;
   meet(): Promise<void>;
   togetherAction(action: string, pose?: string): void;
@@ -195,7 +197,11 @@ function finishHomeVisit() {
     useGameStore.getState().enterVillage();
   useHomeVisit.setState({ arrival: null });
 }
+export function sendVisitVoice(signal: VoiceSignal) {
+  transmit(signal);
+}
 function stopTransport() {
+  stopVoiceCall();
   generation++;
   clearTimeout(timer);
   clearInterval(movement);
@@ -279,11 +285,13 @@ function connect(server: string, hello: object) {
       const previous = useVisitsStore.getState();
       const rejoining = previous.status === "reconnecting" &&
         previous.roomId === m.roomId && previous.role === m.role && previous.server === server;
+      if (!rejoining) useVoiceCall.setState({ notice: "" });
       useVisitsStore.setState({
         status: "online",
         server,
         role: m.role,
         roomId: m.roomId,
+        voiceAvailable: m.voiceAvailable === true,
         ...(rejoining ? {} : { clueTrail: null, petalMatch: null, benchTea: null, villageMarket: null }),
         error: "",
         link:
@@ -352,6 +360,10 @@ function connect(server: string, hello: object) {
         if (!traffic.shouldSend(key, packet, performance.now())) return;
         transmit(packet);
       }, 100);
+    } else if (m.type === "voice") {
+      const { role, voiceAvailable, status } = useVisitsStore.getState();
+      if (role && voiceAvailable && status === "online")
+        void receiveVoiceSignal(m, { role, send: sendVisitVoice });
     } else if (m.type === "state") {
       if (
         !Array.isArray(m.players) ||
@@ -540,6 +552,7 @@ function connect(server: string, hello: object) {
     }
     clearTimeout(handshake);
     if (epoch !== generation) return;
+    stopVoiceCall();
     clearInterval(movement);
     if (ticket && ![1000, 1008].includes(event.code) && retries < 7) {
       useVisitsStore.setState({ status: "reconnecting" });
@@ -578,6 +591,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   status: "idle",
   together: null,
   togetherAvailable: false,
+  voiceAvailable: false,
   clockOffset: 0,
   server: savedServer(),
   role: null,
@@ -913,7 +927,16 @@ export function useVisitLifecycle() {
       )
         transmit({ type: "gesture", kind: s.gesture.kind });
     });
-    return off;
+    addEventListener("pagehide", stopVoiceCall);
+    const offPresence = useVisitsStore.subscribe((state, previous) => {
+      if (state.role && previous.players.some((p) => p.id !== state.role && p.connected) &&
+        !state.players.some((p) => p.id !== state.role && p.connected)) stopVoiceCall();
+    });
+    return () => {
+      off();
+      offPresence();
+      removeEventListener("pagehide", stopVoiceCall);
+    };
   }, []);
 }
 

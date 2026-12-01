@@ -1,3 +1,4 @@
+import { visitVoiceSignal } from "./visit-voice.mjs";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   VILLAGE_ACTIONS,
@@ -70,7 +71,12 @@ export function applyVisitAction({
   ws,
   endRoom,
 }) {
-  if (m.type === "together") {
+  if (m.type === "voice") {
+    const peer = player === room.host ? room.guest : room.host;
+    if (room.host?.profile !== "nancy" || room.guest?.profile !== "melody" || !peer?.socket) return;
+    const signal = visitVoiceSignal(m);
+    if (signal) send(peer.socket, signal);
+  } else if (m.type === "together") {
     const both =
       room.host?.socket?.readyState === 1 &&
       room.guest?.socket?.readyState === 1;
