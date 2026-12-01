@@ -382,6 +382,8 @@ export default function App() {
   const visitRole = useVisitsStore((s) => s.role);
   const guestVisit = visitRole === "guest";
   const sharedHome = useHomeVisit((s) => !!s.arrival);
+  const melody = useVisitsStore((s) => s.players.some((p) => p.id === "guest" && p.character === "melody"));
+  const privateVisitControls = guestVisit && (sharedHome || melody);
   const homeCameraMode = useHomeMotion((s) => s.camera);
   useVisitLifecycle();
   useNavigation();
@@ -492,9 +494,9 @@ export default function App() {
       <header>
         <button
           className="brand"
-          onClick={() => (guestVisit ? open("visits") : enterHouse())}
+          onClick={() => (privateVisitControls ? open("visits") : enterHouse())}
           aria-label={
-            guestVisit ? "Our private visit" : "Hello Kitty home"
+            privateVisitControls ? "Our private visit" : "Hello Kitty home"
           }
         >
           <span className="brand-bow">🎀</span>
@@ -514,9 +516,9 @@ export default function App() {
           <button
             id="openWardrobe"
             disabled={!ready || !!mission}
-            onClick={() => open(guestVisit ? "visits" : "inventory")}
+            onClick={() => open(privateVisitControls ? "visits" : "inventory")}
           >
-            {guestVisit ? "Our visit ♡" : "Inventory ♡"}
+            {privateVisitControls ? "Our visit ♡" : "Inventory ♡"}
           </button>
         </div>
       </header>
