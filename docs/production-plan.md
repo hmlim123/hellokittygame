@@ -156,8 +156,21 @@ and room settings stay in Nancy’s own save.
 Sound can play an original score for each area, spoken game dialogue, and
 effects such as footsteps, the photo shutter, and the oven chime. Each player
 chooses music, effects, and narration in Game settings. Spoken dialogue uses
-the browser’s available voices. Live player speech through each character is
-a later feature requested by the user.
+the browser’s available voices.
+
+## Private voice calls
+
+Nancy and My Melody can call from their signed-in visit, including during walks
+and house visits. One player starts the call, and the other accepts and grants
+microphone permission. The call controls show who is speaking and let either
+player mute or hang up. A speaking indicator lights up beside the avatar, and
+the soundtrack plays more quietly during the call.
+
+The visit service passes temporary connection instructions between the two
+players. WebRTC carries the encrypted audio directly between their browsers.
+No audio is recorded or stored by the game. Setup uses the existing SQLite
+Worker and a public STUN server, with no voice subscription or media relay.
+Networks that block direct WebRTC connections may need a different connection.
 
 ## Clue trail and Petal Match · November 24, 2026
 

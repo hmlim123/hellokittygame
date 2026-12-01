@@ -1,3 +1,4 @@
+import { MAX_VISIT_MESSAGE_BYTES, MAX_VOICE_MESSAGE_BYTES } from "../shared/visit-voice.mjs";
 import { newLanternEvening, normalizeLanternEvening } from "../shared/lantern-evening.mjs";
 import { newPostcardWalk, normalizePostcardWalk } from "../shared/postcard-walk.mjs";
 import { clueTrailView, newClueTrail, restoreClueTrail } from "../shared/clue-trail.mjs";
@@ -217,7 +218,7 @@ export function createVisitService({
         {
           ok: true,
           protocol: 1,
-          ...(accounts ? { privateAccounts: true } : {}),
+          ...(accounts ? { privateAccounts: true, voiceAvailable: true } : {}),
         },
         allowed.has(origin) ? origin : null,
       );
@@ -406,7 +407,7 @@ export function createVisitService({
   });
   const wss = new WebSocketServer({
     noServer: true,
-    maxPayload: 4096,
+    maxPayload: MAX_VOICE_MESSAGE_BYTES,
     perMessageDeflate: false,
   });
   server.requestTimeout = 15000;
@@ -458,6 +459,10 @@ export function createVisitService({
       }
       if (!m || typeof m !== "object" || Array.isArray(m)) {
         ws.close(1008, "Invalid message.");
+        return;
+      }
+      if (bytes.length > MAX_VISIT_MESSAGE_BYTES && (m.type !== "voice" || !player?.profile)) {
+        ws.close(1009, "That message is too large.");
         return;
       }
       if (accounts) {
@@ -569,6 +574,7 @@ export function createVisitService({
           roomId: room.id,
           token: secret,
           role: player.id,
+          voiceAvailable: !!player.profile,
           ...(player.id === "host" ? { invite: room.invite } : {}),
           you: publicActor(player),
         });

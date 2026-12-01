@@ -3,6 +3,7 @@ import { RoomSound } from "../../dist/sound.js";
 import type { Story } from "./types";
 import { useHomeMotion } from "./home-motion";
 import { useVillageMotion } from "./village-motion";
+import { useVoiceCall } from "./voice-call";
 
 export const AUDIO_CHANNELS = [
   { id: "music", label: "Background music" },
@@ -61,14 +62,15 @@ export class CozyAudio extends RoomSound {
     if (document.hidden || !this.options.music) return;
     const { melody, bass } = SCORE[this.area];
     const beat = this.step++ % melody.length;
-    this.note(midi(melody[beat]), this.area === "room" ? 0.012 : 0.015, 1.06);
+    const level = useVoiceCall.getState().phase === "connected" ? 0.3 : 1;
+    this.note(midi(melody[beat]), level * (this.area === "room" ? 0.012 : 0.015), 1.06);
     if (beat % 4 === 0) {
       const root = bass[Math.floor(beat / 4)];
-      this.note(midi(root), 0.009, 1.95);
-      this.note(midi(root + 19), 0.005, 1.44, 0.21);
+      this.note(midi(root), level * 0.009, 1.95);
+      this.note(midi(root + 19), level * 0.005, 1.44, 0.21);
     }
     if (this.area === "village" && beat % 4 === 2)
-      this.note(midi(melody[(beat + 1) % melody.length] - 12), 0.006, 0.48, 0.31);
+      this.note(midi(melody[(beat + 1) % melody.length] - 12), level * 0.006, 0.48, 0.31);
   }
 
   override footstep() {
@@ -169,11 +171,16 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
     const village = useVillageMotion.subscribe((state) => {
       if (sound.area === "village") step(state.speed);
     });
+    const voice = useVoiceCall.subscribe((state, previous) => {
+      if (state.phase === "incoming" && previous.phase !== "incoming" && !document.hidden)
+        sound.chime("arrival");
+    });
     window.addEventListener(soundEvent, play);
     document.addEventListener("visibilitychange", visible);
     return () => {
       home();
       village();
+      voice();
       sound.stop();
       window.removeEventListener(soundEvent, play);
       document.removeEventListener("visibilitychange", visible);

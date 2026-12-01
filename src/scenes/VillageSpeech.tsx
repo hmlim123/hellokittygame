@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useVoiceCall } from "../game/voice-call";
 import { useVisitsStore, type VisitPlayer } from "../game/visits";
 
 export function VillageSpeech({
@@ -8,6 +9,9 @@ export function VillageSpeech({
   role: VisitPlayer["id"];
   name?: string;
 }) {
+  const own = useVisitsStore((s) => s.role === role);
+  const speaking = useVoiceCall((s) => s.phase === "connected" && (own ? s.localSpeaking : s.peerSpeaking));
+  const voice = speaking ? <i className="visitor-voice" aria-label="Speaking" /> : null;
   const line = useVisitsStore((s) =>
     s.chat.filter((message) => message.role === role).at(-1),
   );
@@ -28,7 +32,7 @@ export function VillageSpeech({
           {speech}
         </span>
       )}
-      {name && <span className={`visitor-name ${role}`}>{name} ♡</span>}
+      {name ? <span className={`visitor-name ${role}`}>{voice}{name} ♡</span> : voice}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { VisitVoice } from "./ui/VisitVoice";
 import { HomeVisitControls } from "./ui/HomeVisitControls";
 import { useHomeVisit } from "./game/home-visit";
 import { walkToKittyHouse } from "./game/village-motion";
@@ -567,6 +568,7 @@ export default function App() {
           <QuestGuide />
         )}
       </section>
+      {panel !== "visits" && <VisitVoice />}
       <section className="room-card">
         <div className="scene-container">
           <Suspense

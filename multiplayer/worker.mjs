@@ -1,3 +1,4 @@
+import { MAX_VISIT_MESSAGE_BYTES, MAX_VOICE_MESSAGE_BYTES } from "../shared/visit-voice.mjs";
 import { newLanternEvening, normalizeLanternEvening } from "../shared/lantern-evening.mjs";
 import { newPostcardWalk, normalizePostcardWalk } from "../shared/postcard-walk.mjs";
 import { clueTrailView, newClueTrail, restoreClueTrail } from "../shared/clue-trail.mjs";
@@ -345,6 +346,7 @@ export class PrivateVillage extends DurableObject {
           ok: true,
           protocol: 1,
           privateAccounts: true,
+          voiceAvailable: true,
           provider: "cloudflare",
           storage: "sqlite",
           freeTierCompatible: true,
@@ -467,10 +469,8 @@ export class PrivateVillage extends DurableObject {
   }
   async webSocketMessage(ws, payload) {
     const fail = (message) => send(ws, { type: "error", message });
-    if (
-      typeof payload !== "string" ||
-      new TextEncoder().encode(payload).byteLength > 4096
-    ) {
+    const bytes = typeof payload === "string" ? new TextEncoder().encode(payload).byteLength : Infinity;
+    if (bytes > MAX_VOICE_MESSAGE_BYTES) {
       ws.close(1008, "That message is too large.");
       return;
     }
@@ -486,6 +486,10 @@ export class PrivateVillage extends DurableObject {
       return;
     }
     let c = this.connections.get(ws);
+    if (bytes > MAX_VISIT_MESSAGE_BYTES && (m.type !== "voice" || !c?.role)) {
+      ws.close(1008, "That message is too large.");
+      return;
+    }
     const now = Date.now(),
       room = this.room;
     if (!room || now - room.createdAt >= expires) {
@@ -570,6 +574,7 @@ export class PrivateVillage extends DurableObject {
         roomId: room.id,
         token: secret,
         role: player.id,
+        voiceAvailable: true,
         ...(player.id === "host" ? { invite: room.invite } : {}),
         you: this.publicActor(player),
       });
