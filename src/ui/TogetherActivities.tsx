@@ -1,3 +1,4 @@
+import { playActivitySound } from "../game/cozy-audio";
 import { useEffect, useRef, useState } from "react";
 import { togetherDuration, villagePhoto } from "../game/village-together";
 import { atVillageBakingSpot, openVillageBaking, useVillageMotion, walkToVillageCompanion } from "../game/village-motion";
@@ -150,6 +151,7 @@ export function TogetherActivities() {
     };
     async function capture() {
       try {
+        playActivitySound("shutter");
         const png = await framedPhoto(capturePhoto());
         if (captured.current !== at) return;
         setPhoto({ ...frame, png });

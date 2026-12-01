@@ -1,3 +1,4 @@
+import { playActivitySound } from "../game/cozy-audio";
 import { useEffect, useState } from "react";
 import {
   CAFE_ACTIONS,
@@ -56,6 +57,9 @@ export function VillagePicnic() {
   const toasting = together && busy && moment?.action === "highfive";
   const [sippingUntil, sip] = useState(0);
   const sipping = useDeadline(sippingUntil);
+  useEffect(() => {
+    if (toasting || sipping) playActivitySound("cheers");
+  }, [toasting, sipping]);
   const complete = laid.every(Boolean);
   const canSet = !arriving && (practice || (status === "online" && partnerOnline));
 
@@ -212,13 +216,20 @@ function CafeRecipeStep({ stage, practice, disabled, commit }: {
   const { draft, prepare } = useCafeWorkshop();
   const [wrongIcing, setWrongIcing] = useState(false);
   const warming = useDeadline(draft.ovenAt === null ? 0 : draft.ovenAt + CAFE_OVEN_MS);
+  useEffect(() => {
+    if (stage === "ready" && draft.ovenAt !== null && !warming && !draft.trayOut)
+      playActivitySound("oven");
+  }, [stage, draft.ovenAt, warming, draft.trayOut]);
   if (stage === "mix") {
     const [instruction, label, action] = draft.ingredients === 0
       ? ["Start with a scoop of flour.", "Add flour", () => prepare({ ingredients: 1 }, "stir")]
       : draft.ingredients === 1
         ? ["Add a piece of soft butter.", "Add butter", () => prepare({ ingredients: 2 }, "stir")]
         : draft.stirs < 3
-          ? [`Dough stirred ${draft.stirs} of 3 times.`, "Stir the dough", () => prepare({ stirs: draft.stirs + 1 }, "stir")]
+          ? [`Dough stirred ${draft.stirs} of 3 times.`, "Stir the dough", () => {
+            playActivitySound("stir");
+            prepare({ stirs: draft.stirs + 1 }, "stir");
+          }]
           : ["The dough is smooth.", practice ? "Pass the dough" : "Pass the dough to Melody", commit];
     return <RecipeAction instruction={instruction} label={label} action={action} disabled={disabled} />;
   }

@@ -1,3 +1,4 @@
+import { playActivitySound } from "../game/cozy-audio";
 import { useEffect, useRef, useState } from "react";
 import {
   ALBUM_FRAMES, ALBUM_PALETTES, ALBUM_SHOOTS, ALBUM_TITLE, albumComposition,
@@ -87,6 +88,7 @@ export function PhotoAlbum() {
     if (lastCapture.current === key) return;
     lastCapture.current = key;
     try {
+      playActivitySound("shutter");
       void compressAlbumShot(villagePhoto.capture()).then((image) => {
         keepShot(scope, shot.id, { image, at, pose: photoPose, setup, frame });
       }).catch(() => {

@@ -344,6 +344,51 @@ def play_photo_album(host, guest, ready, back, results):
     print('PASS all three photo shoots, swapped roles, both PNG downloads and an album on Nancy’s wall',flush=True)
 
 
+def play_house_visit(host, guest, ready, results):
+    def inside(page, character):
+        page.wait_for_function("character => document.querySelector('#stage canvas')?.dataset.homeCharacter === character"
+            " && !document.querySelector('#openWardrobe').disabled",arg=character,timeout=60000)
+
+    host.bring_to_front()
+    host.get_by_role('button',name='← Her room',exact=True).tap()
+    guest.bring_to_front()
+    guest.get_by_role('button',name='Visit Kitty’s house',exact=True).tap()
+    inside(host,'kitty')
+    inside(guest,'melody')
+    host.get_by_text('My Melody is here with you.',exact=True).wait_for()
+    guest.get_by_text('Nancy is here with you.',exact=True).wait_for()
+    host.wait_for_function("document.querySelector('#stage canvas').dataset.remoteModel === 'melody'")
+    assert guest.get_by_role('button',name='Inventory ♡',exact=True).count()==0
+    assert guest.get_by_role('button',name='Read Nancy’s letter',exact=True).count()==0
+
+    guest.bring_to_front()
+    start=float(guest.locator('#stage canvas').get_attribute('data-home-x'))
+    guest.keyboard.down('ArrowLeft')
+    guest.wait_for_function("x=>Number(document.querySelector('#stage canvas').dataset.homeX)<x-.35",arg=start,timeout=15000)
+    guest.keyboard.up('ArrowLeft')
+    host.wait_for_function("x=>Number(document.querySelector('#stage canvas').dataset.homePartnerX)<x-.20",arg=start,timeout=15000)
+    guest.get_by_role('button',name='Wave hello',exact=False).tap()
+    host.wait_for_function("['wave','wink'].includes(document.querySelector('#stage canvas').dataset.remoteExpression)",timeout=15000)
+    guest.get_by_role('button',name='Chat',exact=True).tap()
+    guest.get_by_label('Message in Kitty’s house',exact=True).fill('It is cozy in here.')
+    guest.get_by_role('button',name='Send',exact=True).tap()
+    host.get_by_text('It is cozy in here.',exact=True).wait_for(timeout=12000)
+    host.screenshot(path=str(results/'accounts-visit-house.png'))
+
+    saved=float(guest.locator('#stage canvas').get_attribute('data-home-x'))
+    guest.reload()
+    inside(guest,'melody')
+    assert abs(float(guest.locator('#stage canvas').get_attribute('data-home-x'))-saved)<.55
+    guest.get_by_text('Nancy is here with you.',exact=True).wait_for()
+    for page in [guest,host]:
+        page.bring_to_front()
+        page.get_by_role('button',name='Visit the village',exact=True).tap()
+        page.wait_for_function("document.querySelector('#world canvas')?.dataset.village === 'true'",timeout=45000)
+        ready(page)
+    host.locator('.visitor-name.guest').wait_for()
+    print('PASS Kitty and Melody share the actual house, move and wave inside, chat, reconnect, and walk back out',flush=True)
+
+
 with socket.socket() as probe:
     probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
 SERVICE=f'http://127.0.0.1:{port}'
@@ -839,6 +884,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             play_bench_tea(host, guest, ready, back, results)
             play_market(host, guest, ready, back, results)
             play_photo_album(host, guest, ready, back, results)
+            play_house_visit(host, guest, ready, results)
             guest.keyboard.down('ArrowRight')
             guest.wait_for_function("Number(document.querySelector('#world canvas').dataset.villageSpeed)>.5",timeout=20000)
             guest.keyboard.up('ArrowRight')

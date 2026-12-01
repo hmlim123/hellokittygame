@@ -380,3 +380,33 @@ main[data-view-only="true"][data-mode] :is(.scene-container, .stage) {
 main[data-view-only="true"][data-mode] .room-card {
   display: block;
 }
+
+.home-visit-controls {
+  position: absolute;
+  top: 52px;
+  left: 13px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: min(365px, calc(100% - 26px));
+}
+.home-visit-controls p {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: #fffaf2ed;
+  font-size: 0.78rem;
+}
+.home-visit-controls button { min-height: 44px; font-size: 0.78rem; }
+.home-visit-controls .visit-chat-form {
+  width: 100%;
+  margin: 0;
+  padding: 6px;
+  border-radius: 12px;
+  background: #fffaf3;
+}
+@media (max-width: 640px) {
+  .home-visit-controls { top: 76px; left: 9px; }
+}

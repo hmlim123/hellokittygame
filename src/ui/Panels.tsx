@@ -1,3 +1,4 @@
+import { AUDIO_CHANNELS, type AudioOptions } from "../game/cozy-audio";
 import { Expressions } from "./Expressions";
 import {
   chooseShelfFriend,
@@ -362,9 +363,13 @@ export function LetterPanel() {
 export function SettingsPanel({
   sound,
   setSound,
+  audioOptions,
+  setAudioOption,
 }: {
   sound: boolean;
   setSound: (enabled: boolean) => void;
+  audioOptions: AudioOptions;
+  setAudioOption: (channel: keyof AudioOptions, enabled: boolean) => void;
 }) {
   const close = useGameStore((s) => s.closePanel),
     room = useGameStore((s) => s.room),
@@ -398,14 +403,17 @@ export function SettingsPanel({
         />
         Evening lamplight
       </label>
-      <label className="check-setting">
-        <input
-          type="checkbox"
-          checked={sound}
-          onChange={(e) => setSound(e.target.checked)}
-        />
-        Music-box melody and little chimes
-      </label>
+      <fieldset>
+        <legend>Audio</legend>
+        <label className="check-setting">
+          <input type="checkbox" checked={sound} onChange={(e) => setSound(e.currentTarget.checked)} />
+          Sound on
+        </label>
+        {AUDIO_CHANNELS.map(({ id, label }) => <label className="check-setting" key={id}>
+          <input type="checkbox" checked={audioOptions[id]} onChange={(e) => setAudioOption(id, e.currentTarget.checked)} />
+          {label}
+        </label>)}
+      </fieldset>
       <label className="check-setting">
         <input
           type="checkbox"

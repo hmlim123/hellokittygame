@@ -1,3 +1,6 @@
+import { HomeVisitControls } from "./ui/HomeVisitControls";
+import { useHomeVisit } from "./game/home-visit";
+import { walkToKittyHouse } from "./game/village-motion";
 import { HomeControls, HomeCameraSwitch } from "./ui/HomeControls";
 import { useHomeMotion, homeGesture } from "./game/home-motion";
 import { FriendTalesPanel } from "./ui/FriendTales";
@@ -37,7 +40,7 @@ import {
   Shelf,
   TogetherPanel,
 } from "./ui/Panels";
-import { RoomSound } from "../dist/sound.js";
+import { useCozyAudio } from "./game/cozy-audio";
 function useNavigation() {
   const mode = useGameStore((s) => s.mode),
     base = useMemo(() => new URL(import.meta.env.BASE_URL, location.href), []);
@@ -56,16 +59,14 @@ function useNavigation() {
       );
   }, [mode, base]);
   useEffect(() => {
-    const onPop = () =>
-      useGameStore
-        .getState()
-        .setMode(
-          location.pathname.endsWith("adventure.html")
-            ? "village"
-            : location.pathname.endsWith("stories.html")
-              ? "adventure"
-              : "room",
-        );
+    const onPop = () => {
+      const game = useGameStore.getState();
+      const target = location.pathname.endsWith("adventure.html") ? "village"
+        : location.pathname.endsWith("stories.html") ? "adventure" : "room";
+      if (target === "room" && game.mode === "village" && useVisitsStore.getState().role)
+        walkToKittyHouse();
+      else game.setMode(target);
+    };
     addEventListener("popstate", onPop);
     const onStorage = (e: StorageEvent) => {
       if (isGuestSession()) return;
@@ -378,11 +379,9 @@ function AdventureControls() {
   );
 }
 export default function App() {
-  const visitingAsMelody = useVisitsStore(
-    (s) =>
-      s.role === "guest" &&
-      s.players.some((p) => p.id === "guest" && p.character === "melody"),
-  );
+  const visitRole = useVisitsStore((s) => s.role);
+  const guestVisit = visitRole === "guest";
+  const sharedHome = useHomeVisit((s) => !!s.arrival);
   const homeCameraMode = useHomeMotion((s) => s.camera);
   useVisitLifecycle();
   useNavigation();
@@ -409,6 +408,13 @@ export default function App() {
     mission = useGameStore((s) => s.mission),
     dialogue = useGameStore((s) => s.dialogue),
     result = useGameStore((s) => s.result);
+  useEffect(() => {
+    if (mode !== "room") useHomeVisit.setState({ arrival: null });
+  }, [mode]);
+  const enterHouse = () => {
+    if (mode === "village" && visitRole) walkToKittyHouse();
+    else setMode("room");
+  };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -444,14 +450,18 @@ export default function App() {
   }, [viewOnly]);
   const cozyLife = useGameStore((s) => s.cozy);
   const visitRain = useVisitsStore(s => ["online", "reconnecting"].includes(s.status) && s.together?.weather === "rain");
-  const [soundOn, setSoundOn] = useState(false),
-    sound = useMemo(() => new RoomSound(), []),
-    notice = useGameStore((s) => s.notice);
-  const stepPulse = useGameStore((s) => s.stepPulse),
-    effect = useGameStore((s) => s.effect);
+  const audio = useCozyAudio(
+    mode,
+    cozyLife.rainSound && (visitRain || (cozyLife.weather === "rain" && mode === "room")),
+    dialogue,
+  );
+  const { sound, enabled: soundOn, toggle: toggleSound } = audio;
+  const notice = useGameStore((s) => s.notice);
+  const stepPulse = useGameStore((s) => s.stepPulse);
+  const effect = useGameStore((s) => s.effect);
   useEffect(() => {
-    if (stepPulse) sound.footstep();
-  }, [stepPulse, sound]);
+    if (stepPulse && mode === "adventure") sound.footstep();
+  }, [mode, stepPulse, sound]);
   useEffect(() => {
     if (!effect) return;
     const timer = setTimeout(
@@ -460,27 +470,9 @@ export default function App() {
     );
     return () => clearTimeout(timer);
   }, [effect]);
-  useEffect(
-    () =>
-      sound.setRain(
-        cozyLife.rainSound && (visitRain || cozyLife.weather === "rain" && mode === "room"),
-      ),
-    [cozyLife.weather, cozyLife.rainSound, visitRain, mode, soundOn, sound],
-  );
-  useEffect(() => () => sound.stop(), [sound]);
   useEffect(() => {
     if (notice) sound.chime(notice.art ? "arrival" : "catch");
   }, [notice, sound]);
-  useEffect(() => {
-    const visibility = () =>
-      document.hidden ? sound.suspend() : sound.resume();
-    document.addEventListener("visibilitychange", visibility);
-    return () => document.removeEventListener("visibilitychange", visibility);
-  }, [sound]);
-  const toggleSound = (enabled: boolean) => {
-    if (sound.enabled === enabled) return;
-    void sound.toggle().then(setSoundOn);
-  };
   return (
     <main
       data-text-size={textSize}
@@ -500,9 +492,9 @@ export default function App() {
       <header>
         <button
           className="brand"
-          onClick={() => (visitingAsMelody ? open("visits") : setMode("room"))}
+          onClick={() => (guestVisit ? open("visits") : enterHouse())}
           aria-label={
-            visitingAsMelody ? "Our private visit" : "Hello Kitty home"
+            guestVisit ? "Our private visit" : "Hello Kitty home"
           }
         >
           <span className="brand-bow">🎀</span>
@@ -511,9 +503,9 @@ export default function App() {
           </span>
         </button>
         <div className="header-actions">
-          {mode !== "room" && !visitingAsMelody && (
-            <button className="text-button" onClick={() => setMode("room")}>
-              ← Her room
+          {mode !== "room" && (!guestVisit || mode === "village") && (
+            <button className="text-button" onClick={enterHouse}>
+              {guestVisit ? "Visit Kitty’s house" : "← Her room"}
             </button>
           )}
           <button onClick={() => open("settings")} aria-label="Game settings">
@@ -522,9 +514,9 @@ export default function App() {
           <button
             id="openWardrobe"
             disabled={!ready || !!mission}
-            onClick={() => open(visitingAsMelody ? "visits" : "inventory")}
+            onClick={() => open(guestVisit ? "visits" : "inventory")}
           >
-            {visitingAsMelody ? "Our visit ♡" : "Inventory ♡"}
+            {guestVisit ? "Our visit ♡" : "Inventory ♡"}
           </button>
         </div>
       </header>
@@ -564,7 +556,8 @@ export default function App() {
         </h1>
         {mode === "room" ? (
           <p>
-            Little adventures, sweet surprises, and a room made just for you.
+            {guestVisit ? "You’re visiting Kitty’s house. Tap the floor to walk around."
+              : "Little adventures, sweet surprises, and a room made just for you."}
           </p>
         ) : mode === "village" ? (
           <VillageGuide />
@@ -632,6 +625,7 @@ export default function App() {
               <VillageControls />
             </>
           )}
+          {mode === "room" && sharedHome && <HomeVisitControls />}
           {mode === "room" && <HomeControls />}
           {petMode && (
             <button
@@ -643,8 +637,8 @@ export default function App() {
           )}
           {mode === "room" ? (
             <span className="scene-hint home-input-note">
-              Tap the floor to walk · Tap furniture to visit · Pinch to look
-              closer
+              {guestVisit ? "Tap the floor to walk · Pinch to look closer"
+                : "Tap the floor to walk · Tap furniture to visit · Pinch to look closer"}
             </span>
           ) : mode === "village" ? null : (
             !(teaActive && quest.map === "glade") &&
@@ -695,7 +689,7 @@ export default function App() {
         )}
       </section>
       <SaveStatus />
-      {mode === "room" ? (
+      {mode === "room" && !guestVisit ? (
         <>
           <p className="room-message">
             No rush, Nancy. This little happy place is yours. ♡{" "}
@@ -745,7 +739,7 @@ export default function App() {
       {panel === "together" && <TogetherPanel />}
       {panel === "letter" && <LetterPanel />}
       {panel === "settings" && (
-        <SettingsPanel sound={soundOn} setSound={toggleSound} />
+        <SettingsPanel sound={soundOn} setSound={toggleSound} audioOptions={audio.options} setAudioOption={audio.update} />
       )}
       {mission?.id === "picnic" && <Picnic />}
       {dialogue && (
@@ -763,6 +757,8 @@ export default function App() {
           )}
           <h2>{dialogue.speaker}</h2>
           <p>{dialogue.text}</p>
+          {soundOn && audio.options.voice && typeof window.speechSynthesis !== "undefined" &&
+            <button onClick={() => sound.speak(dialogue)}>Read aloud again</button>}
           {dialogue.memory && (
             <p className="friend-memory">“{dialogue.memory}”</p>
           )}
