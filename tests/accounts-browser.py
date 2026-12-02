@@ -485,7 +485,17 @@ def play_house_visit(host, guest, ready, results):
     guest.keyboard.down('ArrowLeft')
     guest.wait_for_function("x=>Number(document.querySelector('#stage canvas').dataset.homeX)<x-.35",arg=start,timeout=15000)
     guest.keyboard.up('ArrowLeft')
-    host.wait_for_function("x=>Number(document.querySelector('#stage canvas').dataset.homePartnerX)<x-.20",arg=start,timeout=15000)
+    guest.wait_for_function("Number(document.querySelector('#stage canvas').dataset.homeSpeed) < .02", timeout=15000)
+    stopped_at = guest.locator('#stage canvas').evaluate("""canvas =>
+        [Number(canvas.dataset.homeX), Number(canvas.dataset.homeZ)]""")
+    assert stopped_at[0] < start - .20
+    host.bring_to_front()
+    # Walking interrupts reactions. Let Nancy's view finish interpolating
+    # Melody's last step before asking her to wave.
+    host.wait_for_function("""([x, z]) => {
+        const pose = document.querySelector('#stage canvas').dataset;
+        return Math.hypot(Number(pose.homePartnerX) - x, Number(pose.homePartnerZ) - z) < .004;
+    }""", arg=stopped_at, timeout=15000)
     host.evaluate("""() => {
         const canvas = document.querySelector('#stage canvas');
         window.houseWaveSeen = false;
@@ -497,6 +507,7 @@ def play_house_visit(host, guest, ready, results):
         });
         wave.observe(canvas, {attributes: true, attributeFilter: ['data-remote-expression']});
     }""")
+    guest.bring_to_front()
     guest.get_by_role('button',name='Wave hello',exact=False).tap()
     host.bring_to_front()
     host.wait_for_function("window.houseWaveSeen",timeout=15000)
