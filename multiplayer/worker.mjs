@@ -1,3 +1,4 @@
+import { advanceHideDash, hideDashActor, hideDashAvailable, hideDashView, newHideDash, restoreHideDash } from "../shared/hide-dash.mjs";
 import { MAX_VISIT_MESSAGE_BYTES, MAX_VOICE_MESSAGE_BYTES } from "../shared/visit-voice.mjs";
 import { newLanternEvening, normalizeLanternEvening } from "../shared/lantern-evening.mjs";
 import { newPostcardWalk, normalizePostcardWalk } from "../shared/postcard-walk.mjs";
@@ -152,6 +153,7 @@ export class PrivateVillage extends DurableObject {
       this.room.clueTrail = restoreClueTrail(this.room.clueTrail);
       this.room.petalMatch = restorePetalMatch(this.room.petalMatch);
       this.room.benchTea = restoreBenchTea(this.room.benchTea);
+      this.room.hideDash = restoreHideDash(this.room.hideDash);
       this.room.villageMarket = restoreVillageMarket(this.room.villageMarket);
       for (const role of ["host", "guest"])
         if (this.room[role]) this.room[role].socket = null;
@@ -243,6 +245,11 @@ export class PrivateVillage extends DurableObject {
   }
   broadcast(room) {
     if (!room || room !== this.room) return;
+    const updatedDash = advanceHideDash(room.hideDash, room, Date.now());
+    if (updatedDash !== room.hideDash) {
+      room.hideDash = updatedDash;
+      this.saveRoom();
+    }
     room.revision++;
     const snapshot = {
       type: "state",
@@ -264,6 +271,7 @@ export class PrivateVillage extends DurableObject {
     const trail = room.clueTrail ?? newClueTrail();
     const match = room.petalMatch ?? newPetalMatch();
     const market = room.villageMarket ?? newVillageMarket();
+    const dashAvailable = hideDashAvailable(room);
     for (const p of [room.host, room.guest]) {
       if (!p?.socket) continue;
       const c = this.connections.get(p.socket);
@@ -274,6 +282,8 @@ export class PrivateVillage extends DurableObject {
       send(p.socket, {
         ...snapshot, clueTrail: clueTrailView(trail, p.id), petalMatch: petalMatchView(match, p.id),
         villageMarket: villageMarketView(market, p.id),
+        players: snapshot.players.map((actor) => hideDashActor(actor, room.hideDash, p.id)),
+        ...(p.hideDashReady ? { hideDash: hideDashView(room.hideDash ?? newHideDash(), p.id, dashAvailable) } : {}),
       });
     }
   }
@@ -347,6 +357,7 @@ export class PrivateVillage extends DurableObject {
           protocol: 1,
           privateAccounts: true,
           voiceAvailable: true,
+          hideDashAvailable: true,
           provider: "cloudflare",
           storage: "sqlite",
           freeTierCompatible: true,
@@ -555,6 +566,7 @@ export class PrivateVillage extends DurableObject {
         player.socket.close(1000, "Your visit moved to another window.");
       }
       player.socket = ws;
+      player.hideDashReady = m.hideDash === true;
       player.disconnectedAt = 0;
       player.lastMove = now;
       player.budget = 1.5;

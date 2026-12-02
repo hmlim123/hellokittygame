@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { isGuestSession } from "./guest-session";
 import { useHomeVisit, type HousePose } from "./home-visit";
 import { useGameStore } from "./store";
+import { hideDashMovementHeld } from "./visits";
 import {
   HOME_ACTIONS,
   HOME_SEAT,
@@ -78,7 +79,7 @@ export const useHomeMotion = create<HomeMotion>((set, get) => ({
   heading: 0,
   message: "Tap the floor to walk · Tap furniture to visit it",
   setInput(x, z) {
-    if (get().phase !== "idle" || get().camera !== "follow") return;
+    if (hideDashMovementHeld() || get().phase !== "idle" || get().camera !== "follow") return;
     const n = Math.hypot(x, z);
     set({
       input: { x: x / Math.max(1, n), z: z / Math.max(1, n) },
@@ -92,6 +93,7 @@ export const useHomeMotion = create<HomeMotion>((set, get) => ({
     set({ input: { x: 0, z: 0 }, path: [], pending: null, speed: 0 });
   },
   walkTo(point, action) {
+    if (hideDashMovementHeld()) return false;
     const s = useGameStore.getState();
     if (
       s.mode !== "room" ||

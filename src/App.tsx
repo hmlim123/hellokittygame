@@ -1,3 +1,5 @@
+import { HideDashHUD } from "./ui/HideDash";
+import { isHideDashActive } from "../shared/hide-dash.mjs";
 import { VisitVoice } from "./ui/VisitVoice";
 import { HomeVisitControls } from "./ui/HomeVisitControls";
 import { useHomeVisit } from "./game/home-visit";
@@ -64,6 +66,7 @@ function useNavigation() {
       const game = useGameStore.getState();
       const target = location.pathname.endsWith("adventure.html") ? "village"
         : location.pathname.endsWith("stories.html") ? "adventure" : "room";
+      if (target === "adventure" && isHideDashActive(useVisitsStore.getState().hideDash)) return;
       if (target === "room" && game.mode === "village" && useVisitsStore.getState().role)
         walkToKittyHouse();
       else game.setMode(target);
@@ -381,6 +384,7 @@ function AdventureControls() {
 }
 export default function App() {
   const visitRole = useVisitsStore((s) => s.role);
+  const dashPlaying = useVisitsStore((s) => s.hideDash?.phase === "invite" || isHideDashActive(s.hideDash));
   const guestVisit = visitRole === "guest";
   const sharedHome = useHomeVisit((s) => !!s.arrival);
   const melody = useVisitsStore((s) => s.players.some((p) => p.id === "guest" && p.character === "melody"));
@@ -433,14 +437,17 @@ export default function App() {
       if (e.key === "Escape" && s.viewOnly) {
         e.preventDefault();
         s.setViewOnly(false);
-      } else if (e.key.toLowerCase() === "h" && !s.panel && !s.dialogue) {
+      } else if (e.key.toLowerCase() === "h" && !s.panel && !s.dialogue && !dashPlaying) {
         e.preventDefault();
         s.setViewOnly(!s.viewOnly);
       }
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, []);
+  }, [dashPlaying]);
+  useEffect(() => {
+    if (dashPlaying && viewOnly) useGameStore.getState().setViewOnly(false);
+  }, [dashPlaying, viewOnly]);
   useEffect(() => {
     if (!viewOnly) return;
     const previous = document.body.style.overflow;
@@ -568,7 +575,10 @@ export default function App() {
           <QuestGuide />
         )}
       </section>
-      {panel !== "visits" && <VisitVoice />}
+      {panel !== "visits" && <>
+        <VisitVoice />
+        <HideDashHUD />
+      </>}
       <section className="room-card">
         <div className="scene-container">
           <Suspense
@@ -592,7 +602,7 @@ export default function App() {
           <div className="scene-tools">
             <button
               id="hideInterface"
-              disabled={!ready || !!mission}
+              disabled={!ready || !!mission || dashPlaying}
               onClick={() => useGameStore.getState().setViewOnly(true)}
               aria-keyshortcuts="H"
             >

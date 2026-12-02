@@ -1,35 +1,14 @@
 import layout from "../../dist/assets/studio-home.json";
+import { homeWalkable, straightHomePath } from "../../shared/home-geometry.mjs";
+export { HOME_RADIUS, HOME_LIMIT, HOME_OBSTACLES, homeWalkable, straightHomePath } from "../../shared/home-geometry.mjs";
 export interface HomePoint {
   x: number;
   z: number;
 }
-export const HOME_RADIUS = layout.navigation.radius;
 export const HOME_SPAWN = {
   x: layout.anchors.kitty.position[0],
   z: layout.anchors.kitty.position[2],
 };
-export const HOME_LIMIT = { minX: -5.65, maxX: 5.65, minZ: -4.85, maxZ: 4.85 };
-// Footprints are exported alongside the furniture, with space for Kitty's body.
-export const HOME_OBSTACLES = (
-  layout as unknown as {
-    navigation: {
-      obstacles: { x: number; z: number; w: number; d: number; name: string }[];
-    };
-  }
-).navigation.obstacles;
-export function homeWalkable(x: number, z: number, r = HOME_RADIUS) {
-  return (
-    Number.isFinite(x) &&
-    Number.isFinite(z) &&
-    x >= HOME_LIMIT.minX + r &&
-    x <= HOME_LIMIT.maxX - r &&
-    z >= HOME_LIMIT.minZ + r &&
-    z <= HOME_LIMIT.maxZ - r &&
-    !HOME_OBSTACLES.some(
-      (o) => Math.abs(x - o.x) < o.w / 2 + r && Math.abs(z - o.z) < o.d / 2 + r,
-    )
-  );
-}
 export function moveHome(p: HomePoint, dx: number, dz: number) {
   let { x, z } = p;
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.08));
@@ -38,13 +17,6 @@ export function moveHome(p: HomePoint, dx: number, dz: number) {
     if (homeWalkable(x, z + dz / n)) z += dz / n;
   }
   return { x, z };
-}
-export function straightHomePath(a: HomePoint, b: HomePoint) {
-  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.08));
-  for (let i = 0; i <= n; i++)
-    if (!homeWalkable(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n))
-      return false;
-  return true;
 }
 export function homePath(start: HomePoint, target: HomePoint): HomePoint[] {
   if (!homeWalkable(start.x, start.z) || !homeWalkable(target.x, target.z))

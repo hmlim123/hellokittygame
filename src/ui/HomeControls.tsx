@@ -1,3 +1,4 @@
+import { hideDashHeld } from "../../shared/hide-dash.mjs";
 import { useEffect } from "react";
 import { ThumbControl } from "./ThumbControl";
 import {
@@ -121,9 +122,10 @@ export function HomeControls() {
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);
+  const held = useVisitsStore((s) => hideDashHeld(s.hideDash, s.role));
   const guest = useVisitsStore((s) => s.role === "guest");
   const shared = useHomeVisit((s) => !!s.arrival);
-  if (blocked || !ready) return null;
+  if (held || blocked || !ready) return null;
   const near = nearbyHomeAction(m.position),
     moving = m.path.length > 0,
     transition = !["idle", "seated"].includes(m.phase);

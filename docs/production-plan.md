@@ -172,6 +172,22 @@ No audio is recorded or stored by the game. Setup uses the existing SQLite
 Worker and a public STUN server, with no voice subscription or media relay.
 Networks that block direct WebRTC connections may need a different connection.
 
+## Hide & Dash
+
+In **Activities → Hide & Dash**, either of the two signed-in players can
+offer to hide or seek, and the other accepts. The hider gets 30 seconds to
+find a spot inside Kitty’s house or around the village. The seeker gets up
+to two distance hints during a 75-second search. When they find each other,
+the ribbon chase lasts 15 seconds. The runner rings the marked bell, and the
+seeker can catch the ribbon after a two-second head start. The porch bell can
+be rung from the house doorway. Rematches swap roles.
+
+The visit service masks the hider’s location, area, and gesture from the
+seeker’s snapshots and checks both players’ positions for discovery, a catch,
+or a bell ring. Voice calls stay connected during each phase. A disconnect
+ends the round and restores ordinary visit visibility. The mode uses the
+existing Cloudflare Worker and the same village and house scenes.
+
 ## Clue trail and Petal Match · November 24, 2026
 
 The draft adds two replayable activities to the private village. In the clue

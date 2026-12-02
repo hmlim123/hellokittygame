@@ -1,3 +1,6 @@
+import {
+  advanceHideDash, hideDashAllowsMove, hideDashHeld, isHideDashActive, newHideDash, playHideDash,
+} from "./hide-dash.mjs";
 import { visitVoiceSignal } from "./visit-voice.mjs";
 import { randomBytes, randomInt } from "node:crypto";
 import {
@@ -71,6 +74,23 @@ export function applyVisitAction({
   ws,
   endRoom,
 }) {
+  const updateDash = (next) => {
+    if (!next || next === room.hideDash) return false;
+    room.hideDash = next;
+    dirty(true);
+    return true;
+  };
+  if (room.hideDash?.endAt && updateDash(advanceHideDash(room.hideDash, room, now()))) broadcast(room);
+
+  if (m.type === "hide-dash") {
+    const next = playHideDash(room.hideDash ?? newHideDash(), room, player.id, m, now());
+    // Idle, unsupported requests from older clients need no checkpoint.
+    if (next.round && updateDash(next)) broadcast(room);
+    return;
+  }
+  const playingDash = isHideDashActive(room.hideDash);
+  if (playingDash && !["move", "voice", "chat", "appearance", "leave", "end"].includes(m.type)) return;
+
   if (m.type === "voice") {
     const peer = player === room.host ? room.guest : room.host;
     if (room.host?.profile !== "nancy" || room.guest?.profile !== "melody" || !peer?.socket) return;
@@ -345,6 +365,11 @@ export function applyVisitAction({
       fail("That step could not be followed.");
       return;
     }
+    if (playingDash && !hideDashAllowsMove(room.hideDash, player, m)) {
+      send(ws, { type: "correction", x: player.x, z: player.z, yaw: player.yaw });
+      return;
+    }
+    if (playingDash && hideDashHeld(room.hideDash, player.id)) return;
     const t = now(),
       elapsed = Math.max(0, t - player.lastMove) / 1000;
     player.budget = Math.min(1.8, player.budget + elapsed * 3.4);
@@ -387,6 +412,7 @@ export function applyVisitAction({
     player.area = ["village", "home", "story"].includes(m.area)
       ? m.area
       : "village";
+    player.dashSceneReady = m.dashSceneReady !== false;
     player.holding = ["parcel", "cup"].includes(m.holding) ? m.holding : null;
     player.tool = m.tool === "watering" ? "watering" : null;
     player.speed =
@@ -400,6 +426,7 @@ export function applyVisitAction({
     const leftBench = tea?.seated[player.id] && !atTeaBenchSeat(player, player.id);
     if (leftBench)
       room.benchTea = standAtTeaBench(tea, player.id);
+    if (room.hideDash?.endAt) updateDash(advanceHideDash(room.hideDash, room, t));
     broadcast(room);
     if (leftBench || distance > 0.01) dirty(leftBench);
   } else if (m.type === "appearance") {

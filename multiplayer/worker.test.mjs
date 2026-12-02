@@ -56,7 +56,7 @@ async function client(mf, hello) {
     },
   };
 }
-async function pair(t, options = {}, position) {
+async function pair(t, options = {}, position, features = {}) {
   const s = await setup(t, options);
   const n = (
     await s.request("/account/setup", {
@@ -76,6 +76,7 @@ async function pair(t, options = {}, position) {
   const host = await client(s.mf, {
     type: "hello",
     ...room,
+    ...features,
     accountToken: n.token,
   });
   await host.until((m) => m.type === "welcome");
@@ -85,6 +86,7 @@ async function pair(t, options = {}, position) {
     invite: room.invite,
     accountToken: m.token,
     name: "Nancy",
+    ...features,
   });
   const guestTicket = await guest.until((m) => m.type === "welcome");
   return { ...s, n, m, room, host, guest, guestTicket };
@@ -214,6 +216,47 @@ test("private voice signals reach only the invited peer and never appear in game
   for (const state of guest.messages.filter((m) => m.type === "state")) {
     assert.ok(!JSON.stringify(state).includes(callId));
   }
+});
+test("Hide & Dash keeps the hider’s movements private without interrupting voice or presence", async (t) => {
+  const { host, guest } = await pair(t, {}, { x: -5, z: 1 }, { hideDash: true });
+  const dash = (client, action, round = 1) => client.send({ type: "hide-dash", action, round });
+  const phase = (client, stage, round = 1) => client.until((m) =>
+    m.hideDash?.round === round && m.hideDash.phase === stage);
+  await host.until((m) => m.hideDash?.phase === "idle" && m.hideDash.available);
+  dash(host, "invite-hide", 0);
+  await phase(guest, "invite");
+  dash(guest, "accept");
+  const counting = await phase(guest, "hiding");
+  const mask = counting.players.find((p) => p.id === "host");
+  assert.equal(mask.area, "hidden");
+  assert.equal(mask.connected, true);
+  guest.send({ type: "move", x: -6.2, z: 1, yaw: 0, area: "village" });
+  await guest.until((m) => m.type === "correction");
+
+  const signal = { type: "voice", kind: "invite", callId: randomUUID() };
+  host.send(signal);
+  assert.deepEqual(await guest.until((m) => m.type === "voice"), signal);
+  host.clear();
+  guest.clear();
+  host.send({ type: "move", x: -3.7, z: 1, yaw: 0, area: "village" });
+  await host.until((m) => m.players?.some((p) => p.id === "host" && p.x > -3.8));
+  const moved = await phase(guest, "hiding");
+  assert.deepEqual(moved.players.find((p) => p.id === "host"), mask);
+
+  dash(host, "hidden");
+  await phase(guest, "seeking");
+  dash(guest, "hint");
+  const clue = await guest.until((m) => m.hideDash?.hints === 1);
+  assert.equal(clue.hideDash.hint, "Close by");
+  const privateClue = await host.until((m) => m.hideDash?.hints === 1);
+  assert.equal(privateClue.hideDash.hint, null);
+  guest.send({ type: "move", x: -5.15, z: 1, yaw: 0, area: "village" });
+  const chase = await phase(guest, "chase");
+  assert.equal(chase.players.find((p) => p.id === "host").area, "village");
+  assert.ok(chase.players.find((p) => p.id === "host").x > -3.8);
+  guest.ws.close();
+  const result = await phase(host, "result");
+  assert.equal(result.hideDash.result, "friend-left");
 });
 test("the same authoritative rules synchronize motion, plain chat, gestures and reject teleporting", async (t) => {
   const s = await pair(t);

@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useGameStore } from "./store";
 import { houseArrival, useHomeVisit, VILLAGE_HOME_DOOR } from "./home-visit";
 import { useCafeWorkshop } from "./cafe-workshop";
-import { useVisitsStore, type VisitPlayer } from "./visits";
+import { hideDashMovementHeld, useVisitsStore, type VisitPlayer } from "./visits";
 import {
   VILLAGE_ACTIONS,
   VILLAGE_PICNIC,
@@ -70,6 +70,7 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
   guestName: "Your friend",
   guestVisit: false,
   setInput(x, z) {
+    if (hideDashMovementHeld()) return;
     const length = Math.hypot(x, z);
     set({
       input: length > 1 ? { x: x / length, z: z / length } : { x, z },
@@ -82,6 +83,7 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
     set({ input: { x: 0, z: 0 }, path: [], pending: null, speed: 0 });
   },
   walkTo(p, action) {
+    if (hideDashMovementHeld()) return false;
     const s = useGameStore.getState();
     if (
       s.mode !== "village" ||
