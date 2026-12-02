@@ -387,7 +387,12 @@ def play_voice_call(host, guest, ready):
 
     def connected(page):
         page.get_by_text('Voice connected', exact=True).wait_for(timeout=40000)
-        page.wait_for_function("window.hasVoiceMedia()", timeout=15000)
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if page.evaluate("window.hasVoiceMedia()"):
+                return
+            page.wait_for_timeout(150)
+        raise AssertionError("Expected decoded audio in both directions and active playback.")
 
     def call(page, friend):
         page.bring_to_front()
@@ -481,8 +486,21 @@ def play_house_visit(host, guest, ready, results):
     guest.wait_for_function("x=>Number(document.querySelector('#stage canvas').dataset.homeX)<x-.35",arg=start,timeout=15000)
     guest.keyboard.up('ArrowLeft')
     host.wait_for_function("x=>Number(document.querySelector('#stage canvas').dataset.homePartnerX)<x-.20",arg=start,timeout=15000)
+    host.evaluate("""() => {
+        const canvas = document.querySelector('#stage canvas');
+        window.houseWaveSeen = false;
+        const wave = new MutationObserver(() => {
+            if (['wave', 'wink'].includes(canvas.dataset.remoteExpression)) {
+                window.houseWaveSeen = true;
+                wave.disconnect();
+            }
+        });
+        wave.observe(canvas, {attributes: true, attributeFilter: ['data-remote-expression']});
+    }""")
     guest.get_by_role('button',name='Wave hello',exact=False).tap()
-    host.wait_for_function("['wave','wink'].includes(document.querySelector('#stage canvas').dataset.remoteExpression)",timeout=15000)
+    host.bring_to_front()
+    host.wait_for_function("window.houseWaveSeen",timeout=15000)
+    guest.bring_to_front()
     guest.get_by_role('button',name='Chat',exact=True).tap()
     guest.get_by_label('Message in Kitty’s house',exact=True).fill('It is cozy in here.')
     guest.get_by_role('button',name='Send',exact=True).tap()
@@ -1006,7 +1024,6 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             play_bench_tea(host, guest, ready, back, results)
             play_market(host, guest, ready, back, results)
             play_photo_album(host, guest, ready, back, results)
-            play_voice_call(host, guest, ready)
             play_house_visit(host, guest, ready, results)
             guest.keyboard.down('ArrowRight')
             guest.wait_for_function("Number(document.querySelector('#world canvas').dataset.villageSpeed)>.5",timeout=20000)
@@ -1036,8 +1053,10 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             guest.reload();ready(guest)
             guest.get_by_text('Nancy is visiting with you. ♡',exact=True).wait_for(timeout=30000)
             guest.get_by_text('Signed in as My Melody · My Melody ♡',exact=True).wait_for(timeout=30000)
-            assert not errors, errors
             print('PASS refresh reconnect, server sign-out, wrong-password feedback and a new authenticated visit',flush=True)
+            back(guest)
+            play_voice_call(host, guest, ready)
+            assert not errors, errors
             host_browser.close();guest_browser.close()
     finally:
         server.terminate()
