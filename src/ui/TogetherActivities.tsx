@@ -1,3 +1,4 @@
+import { HideDashEntry } from "./HideDash";
 import { playActivitySound } from "../game/cozy-audio";
 import { useEffect, useRef, useState } from "react";
 import { togetherDuration, villagePhoto } from "../game/village-together";
@@ -281,6 +282,7 @@ export function TogetherActivities() {
             </p>
           ) : (
             <>
+              <HideDashEntry />
               {marketAvailable && (
                 <button onClick={() => {
                   if (options.current) options.current.open = false;

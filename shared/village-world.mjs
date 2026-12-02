@@ -24,8 +24,9 @@ export function inVillagePhotoRange(a, b) {
   return Math.hypot(a.x - b.x, a.z - b.z) <= VILLAGE_PHOTO_DISTANCE;
 }
 
+export const VILLAGE_HOME_DOOR = { id: "home", label: "Go inside", x: -7, z: -3.1 };
 export const VILLAGE_ACTIONS = [
-  { id: "home", label: "Go inside", x: -7, z: -3.1 },
+  VILLAGE_HOME_DOOR,
   { id: "cafe", label: "Bake at the café", x: 7, z: -3.1 },
   { id: "momo", label: "Talk to Momo", x: 3.8, z: -2.2 },
   { id: "pip", label: "Talk to Pip", x: 2.4, z: 3.3 },

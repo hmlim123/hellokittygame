@@ -1,3 +1,4 @@
+import { DashBell } from "./DashBell";
 import { Melody } from "./Melody";
 import { useEffect, useMemo, useRef, useState, Suspense, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -1007,6 +1008,7 @@ export function VillageScene() {
       <VillageClueRibbons />
       <Player />
       <Destination />
+      <DashBell />
       <VisitAvatars />
     </>
   );

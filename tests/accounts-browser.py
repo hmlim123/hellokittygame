@@ -463,6 +463,68 @@ def play_voice_call(host, guest, ready):
     print('PASS two-way microphone audio, decline, mute, house navigation, refresh and hang-up', flush=True)
 
 
+def play_hide_dash(host, guest, ready):
+    def hud(page):
+        return page.get_by_role('region', name='Hide & Dash round')
+
+    def button(page, name):
+        return hud(page).get_by_role('button', name=name, exact=True)
+
+    def tap(page, locator):
+        page.bring_to_front()
+        locator.tap()
+
+    tap(guest, guest.get_by_role('button',name='Call Nancy',exact=True))
+    tap(host, host.get_by_role('button',name='Accept call',exact=True))
+    for page in [host, guest]:
+        page.get_by_text('Voice connected',exact=True).wait_for(timeout=40000)
+    tap(host, host.get_by_text('Activities',exact=True))
+    tap(host, host.get_by_text('Hide & Dash',exact=True))
+    tap(host, host.get_by_role('button',name='I’ll hide',exact=True))
+    tap(guest, button(guest, 'Accept Hide & Dash'))
+    expect(hud(guest)).to_have_attribute('data-dash-phase','hiding')
+    expect(guest.locator('.visitor-name.host')).to_have_count(0)
+    expect(guest.locator('.hide-dash-steer')).to_have_count(0)
+    expect(guest.get_by_text('Voice connected',exact=True)).to_be_visible()
+    print('PASS the seeker waits with the hider’s avatar concealed and voice connected', flush=True)
+
+    tap(host, host.get_by_role('button',name='← Her room',exact=True))
+    host.wait_for_function("document.querySelector('#stage canvas')?.dataset.homeCharacter === 'kitty'",timeout=45000)
+    tap(host, button(host,'I’m hidden'))
+    expect(hud(guest)).to_have_attribute('data-dash-phase','seeking')
+    expect(guest.locator('.visitor-name.host')).to_have_count(0)
+    for left in [1, 0]:
+        tap(guest, button(guest,'Warmer or colder?'))
+        expect(hud(guest).get_by_text(f'Colder · {left} of 2 hints left',exact=True)).to_be_visible()
+    expect(button(guest,'Warmer or colder?')).to_be_disabled()
+    print('PASS the seeker gets two hints and the hider stays hidden indoors', flush=True)
+
+    tap(guest,guest.get_by_role('button',name='Visit Kitty’s house',exact=True))
+    expect(hud(host)).to_have_attribute('data-dash-phase','chase',timeout=45000)
+    expect(hud(guest)).to_have_attribute('data-dash-phase','chase')
+    expect(hud(host).get_by_text('Reach the doorway and ring the porch bell!',exact=True)).to_be_visible()
+    expect(host.get_by_text('Porch bell', exact=True)).to_be_visible()
+    print('PASS the seeker finds Nancy inside and the porch bell appears', flush=True)
+    tap(host, button(host, 'Go to the doorway'))
+    tap(host, button(host, 'Ring the bell'))
+    expect(hud(guest).get_by_text('Nancy reached the bell!',exact=True)).to_be_visible()
+    expect(host.get_by_text('Voice connected',exact=True)).to_be_visible()
+    for page in [guest, host]:
+        tap(page, page.get_by_role('button',name='Visit the village',exact=True))
+        ready(page)
+    tap(host, button(host, 'Play again · Swap roles'))
+    expect(hud(guest).get_by_text('Nancy invited you. You’ll hide.',exact=True)).to_be_visible()
+    tap(guest, button(guest, 'Accept Hide & Dash'))
+    expect(hud(host)).to_have_attribute('data-dash-phase','hiding')
+    expect(host.locator('.visitor-name.guest')).to_have_count(0)
+    tap(guest, button(guest, 'End round'))
+    expect(hud(host)).to_have_attribute('data-dash-phase','result')
+    for page in [host, guest]:
+        expect(page.get_by_text('Voice connected',exact=True)).to_be_visible()
+    tap(host,host.get_by_role('button',name='Leave call',exact=True))
+    print('PASS Hide & Dash hides the actual avatar, limits hints, finds a friend inside, races to the porch and swaps roles with voice connected',flush=True)
+
+
 def play_house_visit(host, guest, ready, results):
     def inside(page, character):
         page.wait_for_function("character => document.querySelector('#stage canvas')?.dataset.homeCharacter === character"
@@ -618,13 +680,16 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 page.get_by_role('button',name='Back to the village ♡',exact=True).click()
                 print('Village controls returned',flush=True)
             def personal(page):return page.evaluate("Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('kitty-')&&!k.includes('visits')).sort().map(k=>[k,localStorage.getItem(k)]))")
-            host.add_init_script("""if (!localStorage.getItem('kitty-world-v2')) {
+            nancy_seed = """if (!localStorage.getItem('kitty-world-v2')) {
                 localStorage.setItem('kitty-nancy-cozy-v1', JSON.stringify({
                     village:{greeted:['momo'], flowers:[true,false,false], placed:{welcome:'nook'}},
                     cookie:{stage:'served', packed:true},
                 }));
                 localStorage.setItem('kitty-nancy-equipment-v1', JSON.stringify({version:1,outfit:'sailor',item:'letter'}));
-            }""")
+            }"""
+            if os.environ.get('KITTY_HIDE_DASH_ONLY'):
+                nancy_seed = nancy_seed.replace("village:{greeted", "village:{x:-7, z:-2.95, yaw:0, greeted")
+            host.add_init_script(nancy_seed)
             host.goto(BASE+'/adventure.html?visits='+quote(SERVICE,safe=''));ready(host);visits(host)
             host.get_by_label('Service setup key',exact=True).fill(setup_key)
             host.get_by_label('Password',exact=True).fill('Nancy test password')
@@ -664,6 +729,10 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             idle_start=time.monotonic();host.wait_for_timeout(2100)
             assert len([row for row in sent if row[0]>=idle_start])<=2,'Idle avatars must not send ten packets per second'
             print('PASS idle connection traffic stays quiet while movement and final stops remain immediate',flush=True)
+            if os.environ.get('KITTY_HIDE_DASH_ONLY'):
+                play_hide_dash(host, guest, ready)
+                assert not errors, errors
+                raise SystemExit(0)
             if os.environ.get('KITTY_VOICE_ONLY'):
                 play_voice_call(host, guest, ready)
                 raise SystemExit(0)

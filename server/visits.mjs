@@ -1,3 +1,4 @@
+import { advanceHideDash, hideDashActor, hideDashAvailable, hideDashView, newHideDash, restoreHideDash } from "../shared/hide-dash.mjs";
 import { MAX_VISIT_MESSAGE_BYTES, MAX_VOICE_MESSAGE_BYTES } from "../shared/visit-voice.mjs";
 import { newLanternEvening, normalizeLanternEvening } from "../shared/lantern-evening.mjs";
 import { newPostcardWalk, normalizePostcardWalk } from "../shared/postcard-walk.mjs";
@@ -78,15 +79,23 @@ export function createVisitService({
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
   };
   const broadcast = (room) => {
+    const updatedDash = advanceHideDash(room.hideDash, room, now());
+    if (updatedDash !== room.hideDash) {
+      room.hideDash = updatedDash;
+      dirty();
+    }
     room.revision++;
     const state = snapshot(room);
     const trail = room.clueTrail ?? newClueTrail();
     const match = room.petalMatch ?? newPetalMatch();
     const market = room.villageMarket ?? newVillageMarket();
+    const dashAvailable = hideDashAvailable(room);
     for (const a of [room.host, room.guest]) {
       if (a) send(a.socket, {
         ...state, clueTrail: clueTrailView(trail, a.id), petalMatch: petalMatchView(match, a.id),
         villageMarket: villageMarketView(market, a.id),
+        players: state.players.map((actor) => hideDashActor(actor, room.hideDash, a.id)),
+        ...(a.hideDashReady ? { hideDash: hideDashView(room.hideDash ?? newHideDash(), a.id, dashAvailable) } : {}),
       });
     }
   };
@@ -170,6 +179,7 @@ export function createVisitService({
           clueTrail: restoreClueTrail(r.clueTrail),
           petalMatch: restorePetalMatch(r.petalMatch),
           benchTea: restoreBenchTea(r.benchTea),
+          hideDash: restoreHideDash(r.hideDash),
           villageMarket: restoreVillageMarket(r.villageMarket),
         });
       }
@@ -218,7 +228,7 @@ export function createVisitService({
         {
           ok: true,
           protocol: 1,
-          ...(accounts ? { privateAccounts: true, voiceAvailable: true } : {}),
+          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true } : {}),
         },
         allowed.has(origin) ? origin : null,
       );
@@ -565,6 +575,7 @@ export function createVisitService({
           player.socket.close(1000, "Your visit moved to another window.");
         ws.accountSession = accountSession;
         player.socket = ws;
+        player.hideDashReady = !!player.profile && m.hideDash === true;
         player.disconnectedAt = 0;
         player.budget = 1.5;
         player.lastMove = now();

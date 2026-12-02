@@ -1,3 +1,4 @@
+import { hideDashHeld, isHideDashActive } from "../../shared/hide-dash.mjs";
 import { useEffect } from "react";
 import { ThumbControl } from "./ThumbControl";
 import { useGameStore } from "../game/store";
@@ -66,6 +67,8 @@ export function VillageGuide() {
   );
 }
 export function VillageControls() {
+  const dashPlaying = useVisitsStore((s) => isHideDashActive(s.hideDash));
+  const held = useVisitsStore((s) => hideDashHeld(s.hideDash, s.role));
   useVillageInput();
   const album = useVillageAlbum((s) => !!s.active);
   useEffect(() => () => useVillageAlbum.getState().close(), []);
@@ -83,6 +86,14 @@ export function VillageControls() {
     goal = villageGoal(v),
     next = VILLAGE_ACTIONS.find((o) => o.id === (goal.action || "cafe")),
     deliver = !partner && packed && near?.id !== "momo" && near?.id !== "pip";
+  if (dashPlaying) return held ? null : (
+    <div className="village-controls hide-dash-steer">
+      <div className="village-steer">
+        <ThumbControl mode="village" />
+        <span>Hold to walk</span>
+      </div>
+    </div>
+  );
   return (
     <>
       {benchSeated ? <BenchTeaControls /> : picnic ? <VillagePicnic /> : baking ? <VillageBaking /> : album ? <PhotoAlbum /> : (

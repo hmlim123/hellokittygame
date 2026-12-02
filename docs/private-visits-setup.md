@@ -200,5 +200,9 @@ permission and a secure game address. Audio is encrypted between the browsers
 using WebRTC, with no recording or TURN service. Players can try another
 network if a local firewall blocks the direct connection.
 
+Hide & Dash appears in **Activities** after both signed-in players join from
+a compatible game client. The updated `/health` reports
+`hideDashAvailable: true`. No new binding or service is required.
+
 Older services keep their existing activities available.
 A successful GitHub Pages deployment publishes only the client, not this Worker.

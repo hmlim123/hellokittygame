@@ -1,3 +1,4 @@
+import { hideDashHeld, restoreHideDash } from "../../shared/hide-dash.mjs";
 import { receiveVoiceSignal, stopVoiceCall, useVoiceCall, type VoiceSignal } from "./voice-call";
 import { useHomeMotion } from "./home-motion";
 import { homePath } from "./home-world";
@@ -19,6 +20,9 @@ import type { ClueTrailView } from "../../shared/clue-trail.mjs";
 import type { Petal, PetalMatchView } from "../../shared/petal-match.mjs";
 import { restoreBenchTea, type BenchTea } from "../../shared/bench-tea.mjs";
 import type { MarketAction, MarketItem, VillageMarketView } from "../../shared/village-market.mjs";
+export type HideDashAction = "invite-hide" | "invite-seek" | "accept" | "decline" | "cancel" |
+  "hidden" | "hint" | "catch" | "ring" | "rematch" | "dismiss" | "tick";
+type HideDashView = ReturnType<typeof restoreHideDash> & { available: boolean };
 export interface VisitPlayer {
   id: "host" | "guest";
   name: string;
@@ -64,6 +68,8 @@ interface Visits {
   together: TogetherMoment | null;
   togetherAvailable: boolean;
   voiceAvailable: boolean;
+  hideDash: HideDashView | null;
+  hideDashAction(action: HideDashAction): void;
   clockOffset: number;
   meet(): Promise<void>;
   togetherAction(action: string, pose?: string): void;
@@ -246,6 +252,7 @@ function connect(server: string, hello: object) {
       ws.send(
         JSON.stringify({
           ...hello,
+          hideDash: true,
           ...(accountSession(server)
             ? { accountToken: accountSession(server)!.token }
             : {}),
@@ -292,7 +299,7 @@ function connect(server: string, hello: object) {
         role: m.role,
         roomId: m.roomId,
         voiceAvailable: m.voiceAvailable === true,
-        ...(rejoining ? {} : { clueTrail: null, petalMatch: null, benchTea: null, villageMarket: null }),
+        ...(rejoining ? {} : { clueTrail: null, petalMatch: null, benchTea: null, villageMarket: null, hideDash: null }),
         error: "",
         link:
           m.role === "host" && m.invite
@@ -346,6 +353,7 @@ function connect(server: string, hello: object) {
         const packet = {
           type: "move",
           ...pose,
+          dashSceneReady: g.sceneReady,
           area: g.mode === "village" ? "village" : g.mode === "room" ? "home" : "story",
           holding: g.mode === "village" && motion.picnic === "visit"
             ? "cup"
@@ -404,6 +412,9 @@ function connect(server: string, hello: object) {
       const wasReady = previous.picnic.every(Boolean);
       const picnic = [0, 1, 2].map((i) => m.picnic?.[i] === true);
       const garden = [0, 1, 2].map((i) => m.garden?.[i] === true);
+      const hideDash = typeof m.hideDash?.available === "boolean"
+        ? { ...restoreHideDash(m.hideDash), available: m.hideDash.available }
+        : null;
       const sameRoom = m.roomId === previous.roomId;
       const postcardWalk = m.postcardWalk
         ? sameRoom && previous.postcardWalk?.revision === m.postcardWalk.revision
@@ -445,6 +456,7 @@ function connect(server: string, hello: object) {
         useCafeWorkshop.getState().syncHandoff(m.roomId, together.action, together.at);
       useVisitsStore.setState({
         together,
+        hideDash,
         togetherAvailable: m.togetherAvailable === true,
         clockOffset: clock.sample(m.serverNow, visitTime()),
         players: m.players,
@@ -473,6 +485,26 @@ function connect(server: string, hello: object) {
         benchTea,
         villageMarket,
       });
+      if (hideDashHeld(hideDash, previous.role) && !hideDashHeld(previous.hideDash, previous.role)) {
+        useVillageMotion.getState().stop();
+        useHomeMotion.getState().stop();
+        const player = (m.players as VisitPlayer[]).find((p) => p.id === previous.role);
+        const game = useGameStore.getState();
+        if (player?.area === "home") {
+          const pose = unpackHousePose(player);
+          if (pose) {
+            useHomeVisit.setState({ arrival: pose });
+            useHomeMotion.setState({ relocate: pose });
+            if (game.mode !== "room") game.setMode("room");
+          }
+        } else if (player?.area === "village") {
+          useVillageMotion.setState({ relocate: { x: player.x, z: player.z, yaw: player.yaw } });
+          if (game.mode !== "village") {
+            game.saveVillagePosition(player.x, player.z, player.yaw);
+            game.enterVillage();
+          }
+        }
+      }
       if (useVisitsStore.getState().role === "host") {
         const game = useGameStore.getState(),
           v = game.cozy.village,
@@ -526,6 +558,7 @@ function connect(server: string, hello: object) {
         link: "",
         invitation: null,
         role: null,
+        hideDash: null,
         roomId: null,
         error: "This visit has ended. Your own home and memories are safe.",
       });
@@ -578,6 +611,7 @@ function connect(server: string, hello: object) {
         players: [],
         invitation: null,
         role: null,
+        hideDash: null,
         roomId: null,
         link: "",
         error:
@@ -592,6 +626,12 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   together: null,
   togetherAvailable: false,
   voiceAvailable: false,
+  hideDash: null,
+  hideDashAction(action) {
+    const { status, hideDash } = get();
+    if (status === "online" && hideDash)
+      transmit({ type: "hide-dash", action, round: hideDash.round });
+  },
   clockOffset: 0,
   server: savedServer(),
   role: null,
@@ -692,6 +732,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       postcardWalk: null,
       lanternEvening: null,
       clueTrail: null,
+      hideDash: null,
       petalMatch: null,
       benchTea: null,
       villageMarket: null,
@@ -768,6 +809,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       postcardWalk: null,
       lanternEvening: null,
       clueTrail: null,
+      hideDash: null,
       petalMatch: null,
       benchTea: null,
       villageMarket: null,
@@ -792,6 +834,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
     set({
       status: "idle",
       role: null,
+      hideDash: null,
       roomId: null,
       players: [],
       chat: [],
@@ -843,6 +886,11 @@ export const useVisitsStore = create<Visits>((set, get) => ({
     transmit({ type: "village-market", action, shift, served, attempt, item });
   },
 }));
+export function hideDashMovementHeld() {
+  const { hideDash, role } = useVisitsStore.getState();
+  return hideDashHeld(hideDash, role);
+}
+
 export function useVisitLifecycle() {
   const started = useRef(false);
   useEffect(() => {

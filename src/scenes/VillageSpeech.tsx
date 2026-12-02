@@ -11,6 +11,9 @@ export function VillageSpeech({
 }) {
   const own = useVisitsStore((s) => s.role === role);
   const speaking = useVoiceCall((s) => s.phase === "connected" && (own ? s.localSpeaking : s.peerSpeaking));
+  const ribbon = useVisitsStore((s) => s.hideDash?.phase === "chase" && s.hideDash.hider === role)
+    ? <span className="hide-dash-runner-ribbon" aria-label="Chase ribbon">🎀</span>
+    : null;
   const voice = speaking ? <i className="visitor-voice" aria-label="Speaking" /> : null;
   const line = useVisitsStore((s) =>
     s.chat.filter((message) => message.role === role).at(-1),
@@ -32,7 +35,7 @@ export function VillageSpeech({
           {speech}
         </span>
       )}
-      {name ? <span className={`visitor-name ${role}`}>{voice}{name} ♡</span> : voice}
+      {name ? <span className={`visitor-name ${role}`}>{voice}{ribbon}{name} ♡</span> : <>{voice}{ribbon}</>}
     </div>
   );
 }

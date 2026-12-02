@@ -1,3 +1,4 @@
+import { HideDashHUD } from "./HideDash";
 import { VisitVoice } from "./VisitVoice";
 import { openVillageAlbum } from "../game/village-album-entry";
 import { AccountAccess } from "./AccountAccess";
@@ -50,7 +51,7 @@ export function VisitPresence() {
           : status === "reconnecting"
             ? "Reconnecting your visit…"
             : other?.connected
-              ? `${other.name}${other.area === "home" ? " is at home" : other.area === "story" ? " is reading a story" : " is here"} ♡`
+              ? other.area === "hidden" ? `${other.name} is hiding…` : `${other.name}${other.area === "home" ? " is at home" : other.area === "story" ? " is reading a story" : " is here"} ♡`
               : other
                 ? `Waiting for ${other.name} to return…`
                 : role === "guest"
@@ -237,12 +238,13 @@ export function VisitsPanel() {
                 {p.connected
                   ? p.area === "home"
                     ? "at home"
-                    : "here"
+                    : p.area === "hidden" ? "hiding" : "here"
                   : "reconnecting"}
               </span>
             ))}
           </div>
           <VisitVoice />
+          <HideDashHUD insideVisit />
           <WalkToPicnic />
           <div
             className="visit-chat"

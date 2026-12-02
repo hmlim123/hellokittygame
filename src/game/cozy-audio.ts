@@ -1,3 +1,4 @@
+import { useVisitsStore } from "./visits";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RoomSound } from "../../dist/sound.js";
 import type { Story } from "./types";
@@ -13,7 +14,7 @@ export const AUDIO_CHANNELS = [
 type Channel = typeof AUDIO_CHANNELS[number]["id"];
 export type AudioOptions = Record<Channel, boolean>;
 type Area = "room" | "village" | "adventure";
-type Cue = "door" | "shutter" | "stir" | "oven" | "cheers";
+type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell";
 
 const soundEvent = "kitty-activity-sound";
 const storageKey = "kitty-audio-options-v1";
@@ -96,6 +97,10 @@ export class CozyAudio extends RoomSound {
     } else if (cue === "oven") {
       this.note(659, 0.023, 0.57);
       this.note(880, 0.018, 0.7, 0.12);
+    } else if (cue === "bell") {
+      this.note(784, 0.025, 0.72);
+      this.note(1175, 0.013, 0.63, 0.02);
+      this.note(988, 0.02, 0.76, 0.16);
     } else if (cue === "cheers") {
       this.note(1319, 0.018, 0.62);
       this.note(1760, 0.010, 0.44, 0.05);
@@ -175,12 +180,17 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
       if (state.phase === "incoming" && previous.phase !== "incoming" && !document.hidden)
         sound.chime("arrival");
     });
+    const dash = useVisitsStore.subscribe((state, previous) => {
+      if (previous.hideDash?.phase === "chase" && state.hideDash?.result === "bell")
+        sound.cue("bell");
+    });
     window.addEventListener(soundEvent, play);
     document.addEventListener("visibilitychange", visible);
     return () => {
       home();
       village();
       voice();
+      dash();
       sound.stop();
       window.removeEventListener(soundEvent, play);
       document.removeEventListener("visibilitychange", visible);

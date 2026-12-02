@@ -1,3 +1,4 @@
+import { DashBell } from "./DashBell";
 import { HomeGuest } from "./HomeGuest";
 import { useVisitsStore } from "../game/visits";
 import { HomePlayer } from "./HomePlayer";
@@ -372,6 +373,7 @@ export function RoomScene() {
       <HomeDetails />
       <PersonalDecor />
       <HomeGuest />
+      <DashBell indoors />
       <Arrival />
       {mission ? (
         <>

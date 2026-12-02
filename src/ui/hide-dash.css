@@ -1,0 +1,66 @@
+.hide-dash {
+  --dash-text: #553648;
+  --dash-line: #dfc5d2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  color: var(--dash-text);
+  background: #fff7f9;
+  border: 1px solid var(--dash-line);
+  border-radius: 16px;
+  margin: 0 0 10px;
+  padding: 9px 13px;
+}
+.hide-dash[data-dash-phase="seeking"] { background: #f5f2fb; border-color: #d4c4e1; }
+.hide-dash[data-dash-phase="chase"] { background: #fff4dd; border-color: #e0ba83; }
+.hide-dash-heading, .hide-dash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+.hide-dash-heading { font-size: 14px; }
+.hide-dash-phase, .hide-dash time {
+  border-radius: 20px;
+  padding: 3px 8px;
+  background: #fffdf8;
+  border: 1px solid #dcc8d5;
+  font-size: 11px;
+  font-weight: 700;
+}
+.hide-dash time { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
+.hide-dash p { margin: 5px 0 0; font-size: 13px; line-height: 1.35; }
+.hide-dash .hide-dash-hint { font-weight: 650; }
+.hide-dash .hide-dash-rematch { flex-basis: 100%; }
+.hide-dash-actions button { min-height: 44px; padding: 6px 12px; font-size: 12px; }
+.hide-dash .hide-dash-primary {
+  background: #873958;
+  color: #fff9f6;
+  border-color: #873958;
+  font-weight: 700;
+}
+.hide-dash-entry { padding: 5px 0; }
+.hide-dash-entry p { font-size: 13px; line-height: 1.45; }
+.hide-dash-entry .hide-dash-actions { margin-top: 6px; }
+.hide-dash-bell-marker {
+  box-sizing: border-box;
+  display: inline-block;
+  white-space: nowrap;
+  border: 1px solid #bb8a51;
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: #fff8e7;
+  color: #664521;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.hide-dash-runner-ribbon { margin-inline-end: 5px; }
+.village-controls.hide-dash-steer { justify-content: center; }
+@media (max-width: 520px) {
+  .hide-dash { padding: 8px; gap: 7px; }
+  .hide-dash-main { flex-basis: 100%; }
+  .hide-dash-actions button { padding-inline: 9px; }
+}
