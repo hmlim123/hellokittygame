@@ -1,3 +1,4 @@
+import { KeepsakeBoxScene } from "./KeepsakeBoxScene";
 import { DashBell } from "./DashBell";
 import { HomeGuest } from "./HomeGuest";
 import { useVisitsStore } from "../game/visits";
@@ -374,6 +375,7 @@ export function RoomScene() {
       <PersonalDecor />
       <HomeGuest />
       <DashBell indoors />
+      <KeepsakeBoxScene />
       <Arrival />
       {mission ? (
         <>

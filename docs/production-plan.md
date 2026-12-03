@@ -188,6 +188,27 @@ or a bell ring. Voice calls stay connected during each phase. A disconnect
 ends the round and restores ordinary visit visibility. The mode uses the
 existing Cloudflare Worker and the same village and house scenes.
 
+## After Dark and Kitty’s Keepsake Box
+
+**Activities → Hide & Dash After Dark** adds a village-only night variant. The
+seeker aims by walking or sweeps left and right. The visit service checks the
+beam angle, range and obstacles before showing the hider. The hider can plant
+one decoy trail on a landmark path. After discovery, the ribbon and bell race
+uses an outdoor landmark and rematches swap roles.
+
+**Escape Room · Keepsake box** appears after both signed-in players enter
+Kitty’s house. Each person visits a different piece of furniture to read the
+other person’s three-symbol clue. They can say it aloud or send it from the
+puzzle panel. Once they solve both locks, they stand by their respective cords
+and pull within five seconds of each other. The box’s lid and moon keepsake
+reveal are synchronized between the two browsers. The house remains open to
+explore throughout the puzzle, and rematches change the symbol combinations.
+
+The polish pass adds iron lanterns, warm windows, path stones, a visible
+flashlight and paw prints, plus separate surface footsteps and sounds for the
+locks and box. The release uses the existing Blender models, movement controls,
+voice connection and Cloudflare Worker.
+
 ## Clue trail and Petal Match · November 24, 2026
 
 The draft adds two replayable activities to the private village. In the clue

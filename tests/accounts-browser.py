@@ -525,6 +525,83 @@ def play_hide_dash(host, guest, ready):
     print('PASS Hide & Dash hides the actual avatar, limits hints, finds a friend inside, races to the porch and swaps roles with voice connected',flush=True)
 
 
+def play_detail_activities(host, guest, ready, results):
+    def tap(page, locator):
+        page.bring_to_front()
+        locator.tap()
+
+    def dash(page):
+        return page.get_by_role('region',name='Hide & Dash round')
+
+    def box(page):
+        return page.get_by_role('region',name='Keepsake box escape room')
+
+    def button(panel, text):
+        return panel.get_by_role('button',name=text,exact=True)
+
+    tap(host,host.get_by_text('Activities',exact=True))
+    tap(host,host.get_by_text('Hide & Dash After Dark',exact=True))
+    tap(host,host.get_by_role('button',name='Hide after dark',exact=True))
+    tap(guest,button(dash(guest),'Accept Hide & Dash'))
+    expect(dash(guest)).to_have_attribute('data-dash-mode','night')
+    tap(host,button(dash(host),'Plant false trail'))
+    expect(dash(host).get_by_text('False trail planted at the café path.',exact=True)).to_be_visible()
+    expect(button(dash(host),'Plant false trail')).to_have_count(0)
+    tap(host,button(dash(host),'I’m hidden'))
+    expect(dash(guest)).to_have_attribute('data-dash-phase','seeking')
+    expect(guest.locator('.visitor-name.host')).to_have_count(0)
+    guest.screenshot(path=str(results/'after-dark-seeker.png'))
+    tap(guest,button(dash(guest),'Sweep right'))
+    tap(guest,button(dash(guest),'Sweep right'))
+    expect(dash(guest)).to_have_attribute('data-dash-phase','chase')
+    expect(guest.locator('.visitor-name.host')).to_have_count(1)
+    tap(host,button(dash(host),'End round'))
+    tap(host,button(dash(host),'Done'))
+    print('PASS After Dark hides the avatar until flashlight discovery, supports one false trail, then starts a shared chase',flush=True)
+
+    tap(host,host.get_by_role('button',name='← Her room',exact=True))
+    tap(guest,guest.get_by_role('button',name='Visit Kitty’s house',exact=True))
+    for page, character in [(host,'kitty'),(guest,'melody')]:
+        page.wait_for_function("character => document.querySelector('#stage canvas')?.dataset.homeCharacter === character && !document.querySelector('#openWardrobe').disabled",
+            arg=character,timeout=60000)
+    tap(host,host.get_by_role('button',name='Escape Room · Keepsake box',exact=True))
+    tap(guest,button(box(guest),'Accept box puzzle'))
+    for page, label in [(host,'sofa note'),(guest,'kitchen note')]:
+        tap(page,button(box(page),'Walk to '+label))
+    for page, label in [(host,'sofa note'),(guest,'kitchen note')]:
+        tap(page,button(box(page),'Read '+label))
+        tap(page,button(box(page),'Send clue'))
+    print('PASS the two players visit separate furniture, read complementary notes and exchange clues',flush=True)
+
+    for page, label in [(host,'desk lock'),(guest,'wardrobe lock')]:
+        tap(page,button(box(page),'Walk to '+label))
+    for page in [host,guest]:
+        expect(box(page).get_by_role('button',name='Moon',exact=True)).to_be_visible(timeout=45000)
+    for _ in range(3):
+        tap(host,button(box(host),'Moon'))
+    expect(box(host).get_by_text('The lock stayed shut. Check the order and try again.',exact=True)).to_be_visible()
+    for page, friend in [(host,'My Melody'),(guest,'Nancy')]:
+        clue = box(page).locator('.keepsake-clue').filter(has_text='Your clue from '+friend)
+        marks = clue.locator('.keepsake-mark').evaluate_all("marks => marks.map(mark => mark.dataset.mark)")
+        assert len(marks) == 3
+        for mark in marks:
+            tap(page,button(box(page),mark.capitalize()))
+    expect(box(host)).to_have_attribute('data-box-phase','cords')
+
+    for page, label in [(host,'left cord'),(guest,'right cord')]:
+        tap(page,button(box(page),'Walk to '+label))
+    for page in [host,guest]:
+        expect(button(box(page),'Pull your cord')).to_be_enabled(timeout=45000)
+    tap(host,button(box(host),'Pull your cord'))
+    expect(box(guest).get_by_text('Nancy is pulling!',exact=True)).to_be_visible()
+    tap(guest,button(box(guest),'Pull your cord'))
+    for page in [host,guest]:
+        expect(box(page)).to_have_attribute('data-box-phase','open',timeout=12000)
+        expect(box(page).get_by_text('You opened the box together and found the moon keepsake!',exact=True)).to_be_visible()
+    host.screenshot(path=str(results/'keepsake-box-open.png'))
+    print('PASS incorrect symbols can be retried, both locks open, and both players pull cords to reveal the moon keepsake',flush=True)
+
+
 def play_house_visit(host, guest, ready, results):
     def inside(page, character):
         page.wait_for_function("character => document.querySelector('#stage canvas')?.dataset.homeCharacter === character"
@@ -687,7 +764,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 }));
                 localStorage.setItem('kitty-nancy-equipment-v1', JSON.stringify({version:1,outfit:'sailor',item:'letter'}));
             }"""
-            if os.environ.get('KITTY_HIDE_DASH_ONLY'):
+            if os.environ.get('KITTY_HIDE_DASH_ONLY') or os.environ.get('KITTY_DETAIL_ONLY'):
                 nancy_seed = nancy_seed.replace("village:{greeted", "village:{x:-7, z:-2.95, yaw:0, greeted")
             host.add_init_script(nancy_seed)
             host.goto(BASE+'/adventure.html?visits='+quote(SERVICE,safe=''));ready(host);visits(host)
@@ -729,6 +806,10 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             idle_start=time.monotonic();host.wait_for_timeout(2100)
             assert len([row for row in sent if row[0]>=idle_start])<=2,'Idle avatars must not send ten packets per second'
             print('PASS idle connection traffic stays quiet while movement and final stops remain immediate',flush=True)
+            if os.environ.get('KITTY_DETAIL_ONLY'):
+                play_detail_activities(host, guest, ready, results)
+                assert not errors, errors
+                raise SystemExit(0)
             if os.environ.get('KITTY_HIDE_DASH_ONLY'):
                 play_hide_dash(host, guest, ready)
                 assert not errors, errors

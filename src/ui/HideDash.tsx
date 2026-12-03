@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  hideDashBell, hideDashCanCatch, hideDashCanRing, isHideDashActive,
+  hideDashBell, hideDashCanCatch, hideDashCanRing, isHideDashActive, nightDecoy,
   HIDE_DASH_CHASE_MS, HIDE_DASH_GRACE_MS,
 } from "../../shared/hide-dash.mjs";
 import { useGameStore } from "../game/store";
@@ -11,16 +11,19 @@ import { visitTime } from "../game/visit-clock";
 import { useVisitsStore } from "../game/visits";
 import "./hide-dash.css";
 
-function canStart({ status, hideDash, players, benchTea }: ReturnType<typeof useVisitsStore.getState>) {
+function canStart({ status, hideDash, players, benchTea, keepsakeBox }: ReturnType<typeof useVisitsStore.getState>) {
   return status === "online" && !!hideDash?.available &&
     players.length === 2 && players.every((p) => p.area === "village") &&
-    !benchTea?.seated.host && !benchTea?.seated.guest;
+    !benchTea?.seated.host && !benchTea?.seated.guest &&
+    (!keepsakeBox || ["idle", "open"].includes(keepsakeBox.phase));
 }
 
 export function HideDashEntry() {
   const available = useVisitsStore((s) => !!s.hideDash?.available && s.hideDash.phase === "idle");
   const startable = useVisitsStore(canStart);
-  return available && (
+  const night = useVisitsStore((s) => s.hideDash?.night);
+  return available && (<>
+
     <details className="hide-dash-entry">
       <summary>Hide &amp; Dash</summary>
       <p>Hide in the village or Kitty’s house. Find your friend, then race for the bell or catch their ribbon.</p>
@@ -30,7 +33,15 @@ export function HideDashEntry() {
       </div>
       {!startable && <p>Meet in the village and stand up from the tea bench to start.</p>}
     </details>
-  );
+    {night && <details className="hide-dash-entry">
+      <summary>Hide &amp; Dash After Dark</summary>
+      <p>Hide in the lantern-lit village. The seeker sweeps a flashlight, and the hider can plant one false trail.</p>
+      <div className="hide-dash-actions">
+        <button disabled={!startable} onClick={() => useVisitsStore.getState().hideDashAction("invite-night-hide")}>Hide after dark</button>
+        <button disabled={!startable} onClick={() => useVisitsStore.getState().hideDashAction("invite-night-seek")}>Seek after dark</button>
+      </div>
+    </details>}
+  </>);
 }
 
 // Both clients wake the server when a deadline passes. The server checks its
@@ -71,6 +82,7 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
   if (!round || !role || round.phase === "idle") return null;
 
   const hiding = role === round.hider;
+  const night = round.mode === "night";
   const invited = round.inviter !== role;
   const active = isHideDashActive(round);
   const remaining = Math.ceil(Math.max(0, round.endAt - now - offset) / 1000);
@@ -91,8 +103,10 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
   };
   const message: Record<string, string> = {
     invite: invited ? `${friend} invited you. You’ll ${hiding ? "hide" : "seek"}.` : `Waiting for ${friend} to join. You’ll ${hiding ? "hide" : "seek"}.`,
-    hiding: hiding ? "Find a hiding spot in the village or Kitty’s house." : `${friend} is hiding. You can move when the search starts.`,
-    seeking: hiding ? "Stay in your hiding spot until you’re found." : `Find ${friend} in the village or Kitty’s house.`,
+    hiding: hiding ? (night ? "Find a hiding spot outdoors. You can plant one false trail." : "Find a hiding spot in the village or Kitty’s house.") : `${friend} is hiding. You can move when the search starts.`,
+    seeking: hiding ? "Stay in your hiding spot until you’re found."
+      : night ? "Walk to aim your flashlight, or turn the beam with the sweep buttons."
+      : `Find ${friend} in the village or Kitty’s house.`,
     chase: hiding
       ? mode === "room" && bell?.id === "home"
         ? "Reach the doorway and ring the porch bell!"
@@ -119,15 +133,18 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
   }
 
   return (
-    <section className="hide-dash" aria-label="Hide & Dash round" data-dash-phase={round.phase}>
+    <section className="hide-dash" aria-label="Hide & Dash round" data-dash-phase={round.phase} data-dash-mode={round.mode}>
       <div className="hide-dash-main">
         <div className="hide-dash-heading">
           <span className="hide-dash-ribbon" aria-hidden="true">🎀</span>
-          <strong>Hide &amp; Dash</strong>
+          <strong>{night ? "Hide & Dash After Dark" : "Hide & Dash"}</strong>
           <span className="hide-dash-phase">{title[round.phase]}</span>
           {round.endAt > 0 && <time aria-label={`${remaining} seconds left`}>{remaining}s</time>}
         </div>
         <p role="status">{online ? message[round.phase] : "Reconnecting your visit…"}</p>
+        {night && hiding && round.decoy && ["hiding", "seeking"].includes(round.phase) && (
+          <p className="hide-dash-hint" role="status">False trail planted at the {nightDecoy(round.round)?.label.toLowerCase()}.</p>
+        )}
         {round.phase === "seeking" && !hiding && (
           <p className="hide-dash-hint" role="status">{round.hint ? `${round.hint} · ` : ""}{round.hints} of 2 hints left</p>
         )}
@@ -142,6 +159,13 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
         {round.phase === "hiding" && hiding && (
           <button disabled={!online || !ready || own?.area !== (mode === "room" ? "home" : mode)} className="hide-dash-primary" onClick={() => action("hidden")}>I’m hidden</button>
         )}
+        {night && hiding && !round.decoy && ["hiding", "seeking"].includes(round.phase) && (
+          <button disabled={!online} onClick={() => action("decoy")}>Plant false trail</button>
+        )}
+        {night && round.phase === "seeking" && !hiding && <>
+          <button disabled={!online} onClick={() => action("sweep-left")}>Sweep left</button>
+          <button disabled={!online} onClick={() => action("sweep-right")}>Sweep right</button>
+        </>}
         {round.phase === "seeking" && !hiding && (
           <button disabled={!online || !round.hints} onClick={() => action("hint")}>Warmer or colder?</button>
         )}

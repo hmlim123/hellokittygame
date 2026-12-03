@@ -204,5 +204,9 @@ Hide & Dash appears in **Activities** after both signed-in players join from
 a compatible game client. The updated `/health` reports
 `hideDashAvailable: true`. No new binding or service is required.
 
+The same Worker also serves Hide & Dash After Dark and Kitty’s Keepsake Box.
+The live health endpoint reports `afterDarkAvailable` and
+`keepsakeBoxAvailable`. Use the same client release on both devices.
+
 Older services keep their existing activities available.
 A successful GitHub Pages deployment publishes only the client, not this Worker.

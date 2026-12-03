@@ -1,6 +1,18 @@
 // Shared geometry keeps touch routes and online visitors inside the same village.
 export const VILLAGE_LIMIT = { minX: -11.5, maxX: 11.5, minZ: -9, maxZ: 9 };
 export const VILLAGE_SPAWN = { x: 0.8, z: 1.6 };
+export const VILLAGE_PATHS = [
+  { x: 0, z: -2.6, w: 17, d: 2 },
+  { x: 0, z: 3.9, w: 17, d: 1.6 },
+  { x: -7, z: 0.5, w: 1.8, d: 7 },
+  { x: 6, z: 0.5, w: 1.8, d: 7 },
+];
+export const VILLAGE_PAVING = { x: 0, z: 1, radius: 3.4 };
+
+export function onVillagePath({ x, z }) {
+  return Math.hypot(x - VILLAGE_PAVING.x, z - VILLAGE_PAVING.z) < VILLAGE_PAVING.radius ||
+    VILLAGE_PATHS.some((path) => Math.abs(x - path.x) < path.w / 2 && Math.abs(z - path.z) < path.d / 2);
+}
 export const VILLAGE_OBSTACLES = [
   { x: -7, z: -6, w: 4.6, d: 3.6 },
   { x: 7, z: -6, w: 4.6, d: 3.6 },

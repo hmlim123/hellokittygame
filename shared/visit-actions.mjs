@@ -1,3 +1,4 @@
+import { advanceKeepsakeBox, newKeepsakeBox, playKeepsakeBox } from "./keepsake-box.mjs";
 import {
   advanceHideDash, hideDashAllowsMove, hideDashHeld, isHideDashActive, newHideDash, playHideDash,
 } from "./hide-dash.mjs";
@@ -82,7 +83,24 @@ export function applyVisitAction({
   };
   if (room.hideDash?.endAt && updateDash(advanceHideDash(room.hideDash, room, now()))) broadcast(room);
 
+  const updateBox = (next) => {
+    if (!next || next === room.keepsakeBox) return false;
+    room.keepsakeBox = next;
+    dirty(true);
+    return true;
+  };
+  if (["cords", "opening"].includes(room.keepsakeBox?.phase) &&
+      updateBox(advanceKeepsakeBox(room.keepsakeBox, room, now()))) broadcast(room);
+
+  if (m.type === "keepsake-box") {
+    if (room.hideDash?.endAt) return;
+    const state = room.keepsakeBox ?? newKeepsakeBox();
+    const next = playKeepsakeBox(state, room, player.id, m, now(), () => (state.variant + randomInt(1, 20)) % 20);
+    if (next !== state && updateBox(next)) broadcast(room);
+    return;
+  }
   if (m.type === "hide-dash") {
+    if (["invite", "locks", "cords", "opening"].includes(room.keepsakeBox?.phase)) return;
     const next = playHideDash(room.hideDash ?? newHideDash(), room, player.id, m, now());
     // Idle, unsupported requests from older clients need no checkpoint.
     if (next.round && updateDash(next)) broadcast(room);
@@ -427,6 +445,7 @@ export function applyVisitAction({
     if (leftBench)
       room.benchTea = standAtTeaBench(tea, player.id);
     if (room.hideDash?.endAt) updateDash(advanceHideDash(room.hideDash, room, t));
+    if (room.keepsakeBox?.phase === "cords") updateBox(advanceKeepsakeBox(room.keepsakeBox, room, t));
     broadcast(room);
     if (leftBench || distance > 0.01) dirty(leftBench);
   } else if (m.type === "appearance") {

@@ -1,3 +1,4 @@
+import { KeepsakeBoxHUD } from "./KeepsakeBox";
 import { HideDashHUD } from "./HideDash";
 import { VisitVoice } from "./VisitVoice";
 import { openVillageAlbum } from "../game/village-album-entry";
@@ -245,6 +246,7 @@ export function VisitsPanel() {
           </div>
           <VisitVoice />
           <HideDashHUD insideVisit />
+          <KeepsakeBoxHUD />
           <WalkToPicnic />
           <div
             className="visit-chat"
