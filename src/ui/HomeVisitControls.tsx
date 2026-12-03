@@ -1,3 +1,4 @@
+import { KeepsakeBoxEntry } from "./KeepsakeBox";
 import { useState } from "react";
 import { unpackHousePose } from "../game/home-visit";
 import { useVisitsStore } from "../game/visits";
@@ -12,6 +13,7 @@ export function HomeVisitControls() {
     <p role="status">{!connected ? "Reconnecting your house visit…"
       : partner?.area === "home" && unpackHousePose(partner) ? `${partner.name} is here with you.`
         : "Kitty’s house is open to your visit."}</p>
+    <KeepsakeBoxEntry />
     <button disabled={!connected} aria-expanded={chat} onClick={() => setChat(!chat)}>Chat</button>
     {chat && <form className="visit-chat-form" onSubmit={(event) => {
       event.preventDefault();

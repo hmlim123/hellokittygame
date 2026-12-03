@@ -1,3 +1,6 @@
+import { VILLAGE_PATHS, VILLAGE_PAVING } from "../../shared/village-world.mjs";
+import { activeNightDash } from "../../shared/hide-dash.mjs";
+import { VillageNightDetails, VillagePathDetails } from "./VillageNight";
 import { DashBell } from "./DashBell";
 import { Melody } from "./Melody";
 import { useEffect, useMemo, useRef, useState, Suspense, type ReactNode } from "react";
@@ -73,7 +76,7 @@ function Label({ text, at }: { text: string; at: [number, number, number] }) {
     </Html>
   );
 }
-function House({ cafe = false }: { cafe?: boolean }) {
+function House({ cafe = false, night = false }: { cafe?: boolean; night?: boolean }) {
   const x = cafe ? 7 : -7,
     id = cafe ? "cafe" : "home";
   return (
@@ -126,7 +129,7 @@ function House({ cafe = false }: { cafe?: boolean }) {
         <group key={side} position={[side, 1.55, 1.69]}>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.42, 0.42, 0.11, 20]} />
-            <meshStandardMaterial color="#bcdce1" />
+            <meshStandardMaterial color={night ? "#ffd198" : "#bcdce1"} emissive="#f3a165" emissiveIntensity={night ? 0.44 : 0} />
           </mesh>
           <mesh>
             <boxGeometry args={[0.85, 0.07, 0.14]} />
@@ -577,7 +580,7 @@ function VillageMarketStall() {
     </group>
   );
 }
-function Landscape() {
+function Landscape({ night }: { night: boolean }) {
   return (
     <>
       <mesh
@@ -593,16 +596,11 @@ function Landscape() {
         <planeGeometry args={[70, 70]} />
         <meshStandardMaterial color="#d5e4c6" roughness={1} />
       </mesh>
-      <mesh position={[0, -0.008, 1]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[3.4, 40]} />
+      <mesh position={[VILLAGE_PAVING.x, -0.008, VILLAGE_PAVING.z]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[VILLAGE_PAVING.radius, 40]} />
         <meshStandardMaterial color="#f1e5d1" />
       </mesh>
-      {[
-        { x: 0, z: -2.6, w: 17, d: 2 },
-        { x: 0, z: 3.9, w: 17, d: 1.6 },
-        { x: -7, z: 0.5, w: 1.8, d: 7 },
-        { x: 6, z: 0.5, w: 1.8, d: 7 },
-      ].map((o, i) => (
+      {VILLAGE_PATHS.map((o, i) => (
         <mesh
           key={i}
           position={[o.x, -0.009, o.z]}
@@ -620,8 +618,8 @@ function Landscape() {
           <meshStandardMaterial color="#f1e5d1" />
         </mesh>
       ))}
-      <House />
-      <House cafe />
+      <House night={night} />
+      <House cafe night={night} />
       <Trees />
       <Fountain />
       <Label text="LITTLE PLAZA ♡" at={[0, 1.9, -0.6]} />
@@ -984,17 +982,18 @@ function VillagePhotoCapture() {
 }
 
 export function VillageScene() {
+  const night = useVisitsStore((s) => activeNightDash(s.hideDash));
   const liveWeather = useVisitsStore(s => s.role ? s.together?.weather : null);
   const lanternShoot = useVillageAlbum(s => s.active?.scene === "lanterns");
   const weather = lanternShoot ? "sunset" : liveWeather;
-  const sky = weather === "sunset" ? "#edc4c7" : weather === "rain" ? "#cdd7e5" : "#e9eddd";
+  const sky = night ? "#35364f" : weather === "sunset" ? "#edc4c7" : weather === "rain" ? "#cdd7e5" : "#e9eddd";
   return (
     <>
       <color attach="background" args={[sky]} />
-      <fog attach="fog" args={[sky, 28, 65]} />
-      <CozyLights evening={weather === "sunset"} rainy={weather === "rain"} />
+      <fog attach="fog" args={[sky, night ? 17 : 28, night ? 45 : 65]} />
+      <CozyLights night={night} evening={weather === "sunset"} rainy={weather === "rain"} />
       <VillagePhotoCapture />
-      {weather === "rain" && <VillageRain />}
+      {!night && weather === "rain" && <VillageRain />}
       <OrthographicCamera
         makeDefault
         position={[0, 13, 15]}
@@ -1002,7 +1001,9 @@ export function VillageScene() {
         near={0.1}
         far={100}
       />
-      <Landscape />
+      <Landscape night={night} />
+      <VillagePathDetails night={night} />
+      {night && <VillageNightDetails />}
       <VillageLanterns />
       <VillageAlbumSet />
       <VillageClueRibbons />

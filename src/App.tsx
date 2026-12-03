@@ -1,5 +1,6 @@
+import { KeepsakeBoxHUD } from "./ui/KeepsakeBox";
 import { HideDashHUD } from "./ui/HideDash";
-import { isHideDashActive } from "../shared/hide-dash.mjs";
+import { activeNightDash, isHideDashActive } from "../shared/hide-dash.mjs";
 import { VisitVoice } from "./ui/VisitVoice";
 import { HomeVisitControls } from "./ui/HomeVisitControls";
 import { useHomeVisit } from "./game/home-visit";
@@ -385,6 +386,9 @@ function AdventureControls() {
 export default function App() {
   const visitRole = useVisitsStore((s) => s.role);
   const dashPlaying = useVisitsStore((s) => s.hideDash?.phase === "invite" || isHideDashActive(s.hideDash));
+  const nightDash = useVisitsStore((s) => activeNightDash(s.hideDash));
+  const boxPlaying = useVisitsStore((s) => !!s.keepsakeBox && !["idle", "open"].includes(s.keepsakeBox.phase));
+  const playingTogether = dashPlaying || boxPlaying;
   const guestVisit = visitRole === "guest";
   const sharedHome = useHomeVisit((s) => !!s.arrival);
   const melody = useVisitsStore((s) => s.players.some((p) => p.id === "guest" && p.character === "melody"));
@@ -437,17 +441,17 @@ export default function App() {
       if (e.key === "Escape" && s.viewOnly) {
         e.preventDefault();
         s.setViewOnly(false);
-      } else if (e.key.toLowerCase() === "h" && !s.panel && !s.dialogue && !dashPlaying) {
+      } else if (e.key.toLowerCase() === "h" && !s.panel && !s.dialogue && !playingTogether) {
         e.preventDefault();
         s.setViewOnly(!s.viewOnly);
       }
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, [dashPlaying]);
+  }, [playingTogether]);
   useEffect(() => {
-    if (dashPlaying && viewOnly) useGameStore.getState().setViewOnly(false);
-  }, [dashPlaying, viewOnly]);
+    if (playingTogether && viewOnly) useGameStore.getState().setViewOnly(false);
+  }, [playingTogether, viewOnly]);
   useEffect(() => {
     if (!viewOnly) return;
     const previous = document.body.style.overflow;
@@ -462,7 +466,7 @@ export default function App() {
   const visitRain = useVisitsStore(s => ["online", "reconnecting"].includes(s.status) && s.together?.weather === "rain");
   const audio = useCozyAudio(
     mode,
-    cozyLife.rainSound && (visitRain || (cozyLife.weather === "rain" && mode === "room")),
+    cozyLife.rainSound && ((!nightDash && visitRain) || (cozyLife.weather === "rain" && mode === "room")),
     dialogue,
   );
   const { sound, enabled: soundOn, toggle: toggleSound } = audio;
@@ -514,7 +518,7 @@ export default function App() {
         </button>
         <div className="header-actions">
           {mode !== "room" && (!guestVisit || mode === "village") && (
-            <button className="text-button" onClick={enterHouse}>
+            <button className="text-button" disabled={nightDash} onClick={enterHouse}>
               {guestVisit ? "Visit Kitty’s house" : "← Her room"}
             </button>
           )}
@@ -570,7 +574,7 @@ export default function App() {
               : "Little adventures, sweet surprises, and a room made just for you."}
           </p>
         ) : mode === "village" ? (
-          <VillageGuide />
+          nightDash ? null : <VillageGuide />
         ) : (
           <QuestGuide />
         )}
@@ -578,6 +582,7 @@ export default function App() {
       {panel !== "visits" && <>
         <VisitVoice />
         <HideDashHUD />
+        <KeepsakeBoxHUD />
       </>}
       <section className="room-card">
         <div className="scene-container">
@@ -602,7 +607,7 @@ export default function App() {
           <div className="scene-tools">
             <button
               id="hideInterface"
-              disabled={!ready || !!mission || dashPlaying}
+              disabled={!ready || !!mission || playingTogether}
               onClick={() => useGameStore.getState().setViewOnly(true)}
               aria-keyshortcuts="H"
             >

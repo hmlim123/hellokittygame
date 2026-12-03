@@ -8,30 +8,32 @@ export const WORLD_COLORS = {
 export function CozyLights({
   evening = false,
   rainy = false,
+  night = false,
   ambientScale = 1,
 }: {
   evening?: boolean;
   rainy?: boolean;
+  night?: boolean;
   ambientScale?: number;
 }) {
   return (
     <>
       <hemisphereLight
         args={[
-          rainy ? "#fff0df" : "#fff6ee",
-          evening ? "#b9a5c6" : "#b9acb1",
-          (rainy ? 2.7 : evening ? 2.25 : 2.5) * ambientScale,
+          night ? "#bbcbff" : rainy ? "#fff0df" : "#fff6ee",
+          night ? "#685c83" : evening ? "#b9a5c6" : "#b9acb1",
+          (night ? 1.35 : rainy ? 2.7 : evening ? 2.25 : 2.5) * ambientScale,
         ]}
       />
       <directionalLight
         position={[-3, 9, 6]}
-        color="#fff1d5"
-        intensity={2 * ambientScale}
+        color={night ? "#a8baff" : "#fff1d5"}
+        intensity={(night ? 0.66 : 2) * ambientScale}
       />
       <directionalLight
         position={[5, 3, 0]}
-        color="#f6d4e3"
-        intensity={0.55 * ambientScale}
+        color={night ? "#cfacdb" : "#f6d4e3"}
+        intensity={(night ? 0.32 : 0.55) * ambientScale}
       />
     </>
   );

@@ -1,4 +1,5 @@
-import { hideDashHeld, restoreHideDash } from "../../shared/hide-dash.mjs";
+import type { keepsakeBoxView } from "../../shared/keepsake-box.mjs";
+import { activeNightDash, hideDashHeld, restoreHideDash } from "../../shared/hide-dash.mjs";
 import { receiveVoiceSignal, stopVoiceCall, useVoiceCall, type VoiceSignal } from "./voice-call";
 import { useHomeMotion } from "./home-motion";
 import { homePath } from "./home-world";
@@ -21,8 +22,11 @@ import type { Petal, PetalMatchView } from "../../shared/petal-match.mjs";
 import { restoreBenchTea, type BenchTea } from "../../shared/bench-tea.mjs";
 import type { MarketAction, MarketItem, VillageMarketView } from "../../shared/village-market.mjs";
 export type HideDashAction = "invite-hide" | "invite-seek" | "accept" | "decline" | "cancel" |
-  "hidden" | "hint" | "catch" | "ring" | "rematch" | "dismiss" | "tick";
-type HideDashView = ReturnType<typeof restoreHideDash> & { available: boolean };
+  "hidden" | "hint" | "catch" | "ring" | "rematch" | "dismiss" | "tick" |
+  "invite-night-hide" | "invite-night-seek" | "sweep-left" | "sweep-right" | "decoy";
+type HideDashView = ReturnType<typeof restoreHideDash> & { available: boolean; night: boolean };
+type KeepsakeBoxAction = "invite" | "accept" | "cancel" | "read" | "share" | "mark" | "clear" | "pull" | "tick";
+type KeepsakeBoxView = ReturnType<typeof keepsakeBoxView>;
 export interface VisitPlayer {
   id: "host" | "guest";
   name: string;
@@ -69,6 +73,8 @@ interface Visits {
   togetherAvailable: boolean;
   voiceAvailable: boolean;
   hideDash: HideDashView | null;
+  keepsakeBox: KeepsakeBoxView | null;
+  keepsakeBoxAction(action: KeepsakeBoxAction, mark?: string): void;
   hideDashAction(action: HideDashAction): void;
   clockOffset: number;
   meet(): Promise<void>;
@@ -253,6 +259,7 @@ function connect(server: string, hello: object) {
         JSON.stringify({
           ...hello,
           hideDash: true,
+          detailPlay: true,
           ...(accountSession(server)
             ? { accountToken: accountSession(server)!.token }
             : {}),
@@ -299,7 +306,7 @@ function connect(server: string, hello: object) {
         role: m.role,
         roomId: m.roomId,
         voiceAvailable: m.voiceAvailable === true,
-        ...(rejoining ? {} : { clueTrail: null, petalMatch: null, benchTea: null, villageMarket: null, hideDash: null }),
+        ...(rejoining ? {} : { clueTrail: null, petalMatch: null, benchTea: null, villageMarket: null, hideDash: null, keepsakeBox: null }),
         error: "",
         link:
           m.role === "host" && m.invite
@@ -413,7 +420,7 @@ function connect(server: string, hello: object) {
       const picnic = [0, 1, 2].map((i) => m.picnic?.[i] === true);
       const garden = [0, 1, 2].map((i) => m.garden?.[i] === true);
       const hideDash = typeof m.hideDash?.available === "boolean"
-        ? { ...restoreHideDash(m.hideDash), available: m.hideDash.available }
+        ? { ...restoreHideDash(m.hideDash), available: m.hideDash.available, night: m.hideDash.night === true }
         : null;
       const sameRoom = m.roomId === previous.roomId;
       const postcardWalk = m.postcardWalk
@@ -457,6 +464,8 @@ function connect(server: string, hello: object) {
       useVisitsStore.setState({
         together,
         hideDash,
+        keepsakeBox: typeof m.keepsakeBox?.available === "boolean" && Number.isSafeInteger(m.keepsakeBox.round)
+          ? m.keepsakeBox : null,
         togetherAvailable: m.togetherAvailable === true,
         clockOffset: clock.sample(m.serverNow, visitTime()),
         players: m.players,
@@ -559,6 +568,7 @@ function connect(server: string, hello: object) {
         invitation: null,
         role: null,
         hideDash: null,
+        keepsakeBox: null,
         roomId: null,
         error: "This visit has ended. Your own home and memories are safe.",
       });
@@ -612,6 +622,7 @@ function connect(server: string, hello: object) {
         invitation: null,
         role: null,
         hideDash: null,
+        keepsakeBox: null,
         roomId: null,
         link: "",
         error:
@@ -627,6 +638,12 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   togetherAvailable: false,
   voiceAvailable: false,
   hideDash: null,
+  keepsakeBox: null,
+  keepsakeBoxAction(action, mark) {
+    const { status, keepsakeBox } = get();
+    if (status === "online" && keepsakeBox)
+      transmit({ type: "keepsake-box", action, mark, round: keepsakeBox.round });
+  },
   hideDashAction(action) {
     const { status, hideDash } = get();
     if (status === "online" && hideDash)
@@ -733,6 +750,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       lanternEvening: null,
       clueTrail: null,
       hideDash: null,
+      keepsakeBox: null,
       petalMatch: null,
       benchTea: null,
       villageMarket: null,
@@ -810,6 +828,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       lanternEvening: null,
       clueTrail: null,
       hideDash: null,
+      keepsakeBox: null,
       petalMatch: null,
       benchTea: null,
       villageMarket: null,
@@ -835,6 +854,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       status: "idle",
       role: null,
       hideDash: null,
+      keepsakeBox: null,
       roomId: null,
       players: [],
       chat: [],
@@ -886,6 +906,10 @@ export const useVisitsStore = create<Visits>((set, get) => ({
     transmit({ type: "village-market", action, shift, served, attempt, item });
   },
 }));
+export function nightDashInVillage() {
+  return activeNightDash(useVisitsStore.getState().hideDash);
+}
+
 export function hideDashMovementHeld() {
   const { hideDash, role } = useVisitsStore.getState();
   return hideDashHeld(hideDash, role);

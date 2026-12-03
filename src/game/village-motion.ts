@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useGameStore } from "./store";
 import { houseArrival, useHomeVisit, VILLAGE_HOME_DOOR } from "./home-visit";
 import { useCafeWorkshop } from "./cafe-workshop";
-import { hideDashMovementHeld, useVisitsStore, type VisitPlayer } from "./visits";
+import { hideDashMovementHeld, nightDashInVillage, useVisitsStore, type VisitPlayer } from "./visits";
 import {
   VILLAGE_ACTIONS,
   VILLAGE_PICNIC,
@@ -83,7 +83,7 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
     set({ input: { x: 0, z: 0 }, path: [], pending: null, speed: 0 });
   },
   walkTo(p, action) {
-    if (hideDashMovementHeld()) return false;
+    if (hideDashMovementHeld() || (action === "home" && nightDashInVillage())) return false;
     const s = useGameStore.getState();
     if (
       s.mode !== "village" ||
@@ -197,6 +197,7 @@ export function actInVillage(id?: string) {
     return;
   }
   if (action === "home") {
+    if (nightDashInVillage()) return;
     const visit = useVisitsStore.getState();
     if (visit.role && (visit.status === "online" || visit.status === "reconnecting")) {
       useHomeVisit.setState({ arrival: houseArrival(visit.role) });

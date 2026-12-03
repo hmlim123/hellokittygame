@@ -1,3 +1,5 @@
+import { homeFloorHeight } from "./home-world";
+import { onVillagePath } from "../../shared/village-world.mjs";
 import { useVisitsStore } from "./visits";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RoomSound } from "../../dist/sound.js";
@@ -14,7 +16,8 @@ export const AUDIO_CHANNELS = [
 type Channel = typeof AUDIO_CHANNELS[number]["id"];
 export type AudioOptions = Record<Channel, boolean>;
 type Area = "room" | "village" | "adventure";
-type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell";
+type Surface = "wood" | "rug" | "stone" | "grass";
+type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell" | "tumbler" | "keepsake";
 
 const soundEvent = "kitty-activity-sound";
 const storageKey = "kitty-audio-options-v1";
@@ -78,6 +81,18 @@ export class CozyAudio extends RoomSound {
     if (this.options.effects) super.footstep();
   }
 
+  surfaceStep(surface: Surface, foot: number) {
+    if (!this.options.effects || document.hidden) return;
+    const { base, texture, release, volume } = {
+      wood: { base: 156, texture: 380, release: 0.105, volume: 0.018 },
+      rug: { base: 108, texture: 170, release: 0.075, volume: 0.011 },
+      stone: { base: 185, texture: 610, release: 0.12, volume: 0.019 },
+      grass: { base: 128, texture: 245, release: 0.09, volume: 0.013 },
+    }[surface];
+    this.note(base + foot * 18, volume, release);
+    this.note(texture + foot * 34, volume * 0.36, release * 0.54, 0.009);
+  }
+
   override chime(kind: string) {
     if (this.options.effects) super.chime(kind);
   }
@@ -97,6 +112,13 @@ export class CozyAudio extends RoomSound {
     } else if (cue === "oven") {
       this.note(659, 0.023, 0.57);
       this.note(880, 0.018, 0.7, 0.12);
+    } else if (cue === "tumbler") {
+      this.note(230, 0.029, 0.08);
+      this.note(628, 0.017, 0.31, 0.055);
+    } else if (cue === "keepsake") {
+      this.note(659, 0.027, 0.68);
+      this.note(988, 0.019, 0.76, 0.14);
+      this.note(1318, 0.017, 0.8, 0.27);
     } else if (cue === "bell") {
       this.note(784, 0.025, 0.72);
       this.note(1175, 0.013, 0.63, 0.02);
@@ -162,19 +184,20 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
         sound.quietVoice();
       } else sound.resume();
     };
-    let lastStep = 0;
-    const step = (speed: number) => {
+    let lastStep = 0, foot = 0;
+    const step = (speed: number, surface: Surface) => {
       const now = performance.now();
       if (speed > 0.8 && now - lastStep > 340) {
         lastStep = now;
-        sound.footstep();
+        foot = 1 - foot;
+        sound.surfaceStep(surface, foot);
       }
     };
     const home = useHomeMotion.subscribe((state) => {
-      if (sound.area === "room") step(state.speed);
+      if (sound.area === "room") step(state.speed, homeFloorHeight(state.position) >= 0.2 ? "rug" : "wood");
     });
     const village = useVillageMotion.subscribe((state) => {
-      if (sound.area === "village") step(state.speed);
+      if (sound.area === "village") step(state.speed, onVillagePath(state.position) ? "stone" : "grass");
     });
     const voice = useVoiceCall.subscribe((state, previous) => {
       if (state.phase === "incoming" && previous.phase !== "incoming" && !document.hidden)
@@ -183,6 +206,12 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
     const dash = useVisitsStore.subscribe((state, previous) => {
       if (previous.hideDash?.phase === "chase" && state.hideDash?.result === "bell")
         sound.cue("bell");
+      if (previous.keepsakeBox?.round === state.keepsakeBox?.round && state.keepsakeBox) {
+        if (previous.keepsakeBox?.phase === "opening" && state.keepsakeBox.phase === "open")
+          sound.cue("keepsake");
+        else if (previous.keepsakeBox && ["host", "guest"].some((id) =>
+          !previous.keepsakeBox?.solved[id] && state.keepsakeBox?.solved[id])) sound.cue("tumbler");
+      }
     });
     window.addEventListener(soundEvent, play);
     document.addEventListener("visibilitychange", visible);
