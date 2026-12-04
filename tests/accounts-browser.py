@@ -68,8 +68,17 @@ def play_bake_carry(host, guest, results):
             expect(panel.get_by_text('A cookie fell! Meet at the dropped cookie to pick it up.', exact=True)).to_be_visible(timeout=20000)
     finally:
         host.keyboard.up('s')
-    move_both('Walk to fallen cookie')
-    expect(button(nancy, 'Pick up cookie')).to_be_enabled(timeout=25000)
+    # Each account can walk to the cookie separately before lifting it together.
+    for page, panel in [(guest, melody), (host, nancy)]:
+        page.bring_to_front()
+        canvas = page.locator('#world canvas')
+        before = [float(canvas.get_attribute(name)) for name in ['data-village-x', 'data-village-z']]
+        button(panel, 'Walk to fallen cookie').tap()
+        page.wait_for_function("""([x, z]) => {
+            const d = document.querySelector('#world canvas').dataset;
+            return d.villageRoute === '0' && Math.hypot(d.villageX - x, d.villageZ - z) > .5;
+        }""", arg=before, timeout=20000)
+    expect(button(nancy, 'Pick up cookie')).to_be_enabled(timeout=12000)
     button(nancy, 'Pick up cookie').tap()
     for panel in rounds:
         expect(panel.get_by_text('1 spill', exact=True)).to_be_visible()
