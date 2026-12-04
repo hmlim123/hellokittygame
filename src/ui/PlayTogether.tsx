@@ -46,6 +46,7 @@ export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolea
   })));
   const checkpoint = useTogetherCheckpoint(visit);
   const { status, bakeCarry, hideDash, keepsakeBox, picnic, together, partnerName } = visit;
+  const panel = useGameStore((s) => s.panel);
   const ready = useGameStore((s) => s.sceneReady && (inVisitPanel || s.mode === "village"));
   const current = useVillageMotion((s) => s.picnic || s.pending === "picnic" ? "picnic" : s.baking ? "cafe" : null);
   const albumOpen = useVillageAlbum((s) => !!s.active);
@@ -78,7 +79,7 @@ export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolea
     </PlayTogetherCard>;
   }
   if ([bakeCarry?.phase, hideDash?.phase, keepsakeBox?.phase].includes("invite")) return null;
-  if (!checkpoint || (!inVisitPanel && (checkpoint === current || (checkpoint === "album" && albumOpen)))) return null;
+  if (!checkpoint || (!inVisitPanel && (panel || checkpoint === current || (checkpoint === "album" && albumOpen)))) return null;
   const hint = status !== "online" ? "Reconnecting to your village…" : checkpoint === "picnic"
     ? picnic.every(Boolean) ? `Tea is ready. Sit with ${partnerName}, then tap Cheers.`
       : !picnic[0] ? "The table is ready for a cloth."
