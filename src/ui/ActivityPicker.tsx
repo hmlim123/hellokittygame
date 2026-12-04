@@ -60,7 +60,8 @@ export function ActivityAction({ title, description, onClick, disabled, pace }: 
   pace?: "Quick" | "Multi-step";
 }) {
   return (
-    <button type="button" className="activity-card" aria-label={title} disabled={disabled} onClick={onClick}>
+    <button type="button" className="activity-card" aria-label={title}
+      aria-description={pace ? `${pace}. ${description}` : description} disabled={disabled} onClick={onClick}>
       <strong>{title}</strong>
       {pace && <small className="activity-pace">{pace}</small>}
       <small>{description}</small>

@@ -248,6 +248,7 @@ dialog.activity-picker {
   font-weight: 700;
   white-space: nowrap;
 }
+[data-large-controls="true"] .activity-picker .activity-filters button { min-height: 52px; font-size: 1rem; }
 [data-large-controls="true"] .activity-picker .close-dialog { min-width: 52px; }
 [data-large-controls="true"] .village-route-marker { font-size: 13px; }
 

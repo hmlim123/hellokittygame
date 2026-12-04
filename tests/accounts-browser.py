@@ -46,6 +46,7 @@ def play_bake_carry(host, guest, results):
     food_filter.tap()
     expect(food_filter.get_by_text('✓ Selected', exact=True)).to_be_visible()
     assert food_filter.bounding_box()['height'] >= 52
+    assert food_filter.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 16
     assert guest.evaluate('document.documentElement.scrollWidth <= innerWidth')
     close_activities(guest)
     guest.get_by_role('button', name='Game settings', exact=True).tap()
