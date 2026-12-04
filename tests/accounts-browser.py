@@ -213,7 +213,11 @@ def play_bake_carry(host, guest, results):
     host.screenshot(path=str(results/'nancy-mobile-landscape.png'))
     host.set_viewport_size({'width': 320, 'height': 568})
     print('PASS the scene and touch controls fit a narrow portrait and a short landscape screen', flush=True)
-    button(nancy, 'Choose another order').tap()
+    button(nancy, 'Play again').tap()
+    phase('invite')
+    expect(melody.get_by_text('Garden tea', exact=True)).to_be_visible()
+    button(melody, 'Decline order').tap()
+    expect(nancy).to_have_count(0)
     open_activities(host)
     host.get_by_text('Bake, Carry & Serve', exact=True).tap()
     button(host, 'Berry gathering').tap()
@@ -553,6 +557,10 @@ def play_photo_album(host, guest, ready, back, results):
         assert host_frame['pose']==pose
         assert host_frame['image'].startswith('data:image/jpeg;base64,')
         if index == 0:
+            guest.bring_to_front()
+            panel(guest).get_by_role('button', name='Go to the next photo spot', exact=True).tap()
+            guest.wait_for_function("Number(document.querySelector('#world canvas').dataset.villageRoute) > 0")
+            expect(panel(guest).get_by_role('button', name='Tea for two', exact=True)).to_be_visible()
             guest.reload(); ready(guest)
             guest.get_by_text('Nancy is visiting with you. ♡',exact=True).wait_for(timeout=30000)
             back(guest)
@@ -1385,7 +1393,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 try:
                     page.wait_for_function("""([x,z]) => {
                         const d = document.querySelector('#world canvas').dataset;
-                        return Math.hypot(Number(d.villageX)-x, Number(d.villageZ)-z) < 2.2;
+                        return d.villageRoute === '0' && Math.hypot(Number(d.villageX)-x, Number(d.villageZ)-z) < 1.1;
                     }""",arg=[x,z],timeout=60000)
                 except Exception:
                     print('Postcard route', 'Nancy' if page == host else 'Melody',

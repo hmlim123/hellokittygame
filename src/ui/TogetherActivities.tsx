@@ -91,6 +91,8 @@ export function TogetherActivities() {
   const [pendingActivity, setPendingActivity] = useState<"clue" | "petal" | null>(null);
   const partnerName = useVisitsStore((s) => villagePartner(s)?.name);
   const photoReady = useVisitsStore((s) => s.photoReady);
+  const movingForPhoto = useVisitsStore((s) => !!s.photoReady &&
+    (s.players.find((player) => player.id === s.role)?.speed ?? 0) >= 0.25);
   const ownReady = !!role && photoReady?.[role] === "quick";
   const quickInvite = !!role && photoReady?.[role === "host" ? "guest" : "host"] === "quick";
   const ownBench = useVisitsStore((s) => !!s.role && !!s.benchTea?.seated[s.role]);
@@ -299,7 +301,7 @@ export function TogetherActivities() {
           </button>
         )}
         {available && !optionsOpen && quickInvite && !ownReady && <button className="activity-turn primary"
-          disabled={disabled || busy || !nearForPhoto || benchOccupied}
+          disabled={disabled || busy || !nearForPhoto || movingForPhoto || benchOccupied}
           onClick={markQuickPhoto}>Ready for their photo</button>}
         {available && !optionsOpen && !busy && photo && <button className="activity-turn" onClick={() => {
           setPendingActivity(null);
@@ -379,7 +381,7 @@ export function TogetherActivities() {
                     <option value="still">Stand together</option>
                   </select>
                 </label>
-                <button className="primary" disabled={disabled || busy || !nearForPhoto || benchOccupied}
+                <button className="primary" disabled={disabled || busy || !nearForPhoto || movingForPhoto || benchOccupied}
                   onClick={markQuickPhoto}>{photoReady ? ownReady ? "Cancel ready" : "Ready for our photo" : "Take our photo"}</button>
               </div>
               {photoReady && <PhotoCrew host={photoReady.host === "quick" ? "Ready" : nearForPhoto ? "In position" : "Move closer"}
