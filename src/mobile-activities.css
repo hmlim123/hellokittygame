@@ -64,6 +64,18 @@
     .scene-container > :is(.scene-label, .village-social),
   main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album))
     .scene-container :is(#hideInterface, .village-actions) { display: none; }
+  main[data-mode="village"]:has(> .visit-rounds > :is(
+    .bake-carry[data-banquet-phase="done"], .hide-dash[data-dash-phase="result"]
+  )):not(:has(.village-food, .village-album)) .scene-container > .village-social:not([hidden]) {
+    display: flex;
+    top: 8px;
+  }
+  main[data-mode="village"]:has(> .visit-rounds > :is(
+    .bake-carry[data-banquet-phase="done"], .hide-dash[data-dash-phase="result"]
+  )):not(:has(.village-food, .village-album)) :is(
+    .village-social > :not(.together-activities),
+    .together-activities > :not(.activity-launch, dialog)
+  ) { display: none; }
   main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > .save-health {
     grid-area: save;
     margin: 0;
