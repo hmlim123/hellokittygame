@@ -45,6 +45,7 @@ export function BakeCarryHUD() {
   const [now, setNow] = useState(0);
   const [cookie, setCookie] = useState("");
   const [tea, setTea] = useState("");
+  const [recovering, setRecovering] = useState(false);
   useEffect(() => {
     if (!round?.ovenAt) return;
     const timer = setInterval(() => setNow(visitTime()), 125);
@@ -63,6 +64,33 @@ export function BakeCarryHUD() {
     }, Math.max(0, round.walkAt - visitTime() - offset));
     return () => clearTimeout(start);
   }, [round?.walkAt, round?.leg, role, online, village, ready]);
+  useEffect(() => {
+    if (!round?.dropped || !online) {
+      setRecovering(false);
+      return;
+    }
+    if (!recovering || !role || !round.available || !village || !ready) return;
+    const dropped = round.dropped;
+    const target = recoverySpot(dropped, role);
+    const moveToCookie = () => {
+      const motion = useVillageMotion.getState();
+      if (motion.path.length || useGameStore.getState().panel) return;
+      const own = useVisitsStore.getState().players.find((p) => p.id === role);
+      if (atServiceSpot(own, dropped, 0.79)) {
+        setRecovering(false);
+        return;
+      }
+      motion.walkTo(target);
+    };
+    const offInput = useVillageMotion.subscribe((motion) => {
+      if (motion.input.x || motion.input.z) setRecovering(false);
+    });
+    const retry = setInterval(moveToCookie, 480);
+    return () => {
+      clearInterval(retry);
+      offInput();
+    };
+  }, [round?.dropped?.x, round?.dropped?.z, round?.available, online, recovering, role, village, ready]);
   if (!round || !role || round.phase === "idle" || (!village && round.phase === "done")) return null;
 
   const partner = role === "host" ? "guest" : "host";
@@ -144,7 +172,10 @@ export function BakeCarryHUD() {
         <meter min={0} max={100} low={35} high={70} optimum={0} value={round.strain} aria-label="Tray tilt" />
         <div className="banquet-actions">
           {dropped ? <>
-            <button disabled={!available || !ready} onClick={() => walk(recoverySpot(dropped, role))}>Walk to fallen cookie</button>
+            <button disabled={!available || !ready} onClick={() => {
+              walk(recoverySpot(dropped, role));
+              setRecovering(true);
+            }}>Walk to fallen cookie</button>
             <button className="banquet-primary" disabled={!available || !pickup} onClick={() => action("pickup")}>Pick up cookie</button>
           </> : <>
             <button className="banquet-primary" disabled={!available || !ready || round.walk[role]} onClick={() => action("walk")}>
