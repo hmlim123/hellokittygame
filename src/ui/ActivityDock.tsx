@@ -31,7 +31,8 @@ export function ActivitySheet({ children }: { children: ReactNode }) {
           handle.current?.focus();
         }
       }}>
-      <button type="button" ref={handle} className="activity-sheet-toggle" aria-expanded={!!anchor} aria-controls={id}
+      <button type="button" ref={handle} className="activity-sheet-toggle" aria-label={anchor ? "Close details" : "Activity details"}
+        aria-expanded={!!anchor} aria-controls={id}
         onTouchStart={(event) => { swipeStart.current = event.touches[0]?.clientY ?? null; }}
         onTouchEnd={(event) => {
           const start = swipeStart.current;
