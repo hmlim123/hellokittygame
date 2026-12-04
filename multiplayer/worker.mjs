@@ -1,3 +1,4 @@
+import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
 import { bakeCarryView, bakePair, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
 import { advanceKeepsakeBox, keepsakeBoxView, keepsakePair, newKeepsakeBox, restoreKeepsakeBox } from "../shared/keepsake-box.mjs";
 import { advanceHideDash, hideDashActor, hideDashAvailable, hideDashView, nightAvailable, newHideDash, restoreHideDash } from "../shared/hide-dash.mjs";
@@ -276,6 +277,8 @@ export class PrivateVillage extends DurableObject {
       picnic: room.picnic,
       garden: room.garden,
       together: room.together || null,
+      photoReady: visitPhotoView(room),
+      cafeOven: room.cafeOven?.revision === room.together?.id ? room.cafeOven : null,
       postcardWalk: room.postcardWalk ?? newPostcardWalk(),
       lanternEvening: room.lanternEvening ?? newLanternEvening(),
       benchTea: room.benchTea ?? newBenchTea(),
@@ -377,6 +380,7 @@ export class PrivateVillage extends DurableObject {
           afterDarkAvailable: true,
           keepsakeBoxAvailable: true,
           bakeCarryAvailable: true,
+          photoCheckAvailable: true,
           provider: "cloudflare",
           storage: "sqlite",
           freeTierCompatible: true,
@@ -587,6 +591,8 @@ export class PrivateVillage extends DurableObject {
       player.socket = ws;
       player.hideDashReady = m.hideDash === true;
       player.detailReady = m.detailPlay === true;
+      clearPhotoReady(room);
+      player.photoCheck = m.photoCheck === true;
       player.bakeCarryReady = m.bakeCarry === true;
       player.disconnectedAt = 0;
       player.lastMove = now;

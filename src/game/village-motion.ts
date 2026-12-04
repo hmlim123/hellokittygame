@@ -121,6 +121,22 @@ export function openVillageBaking(mode: "shared" | "practice" = "shared") {
   }
 }
 
+export function walkToCafeOven() {
+  const visit = useVisitsStore.getState();
+  if (visit.status !== "online" || !visit.role || visit.bakeCarry?.phase !== "oven") return;
+  useVillageMotion.getState().walkTo(villageBakingSpot(visit.role));
+}
+
+export function walkToPicnicChair(preferPractice = false) {
+  const visit = useVisitsStore.getState();
+  const motion = useVillageMotion.getState();
+  if (visit.role && ["serve", "toast"].includes(visit.bakeCarry?.phase ?? "")) {
+    motion.walkTo(serviceSeat(visit.role));
+  } else if (!motion.picnic) {
+    motion.walkTo(VILLAGE_PICNIC, preferPractice || !visit.role ? "practice-picnic" : "picnic");
+  }
+}
+
 export function walkToVillageCompanion({ x, z }: VillagePoint) {
   const target = [
     { x: x + 1.5, z },

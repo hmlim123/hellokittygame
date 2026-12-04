@@ -1,23 +1,8 @@
 import { create } from "zustand";
 import type { TogetherMoment, VisitPlayer } from "./visits";
 
-export const ALBUM_SHOOTS = [
-  {
-    id: "garden", title: "Garden portrait", place: "Pip’s garden",
-    x: 6, z: 3.45, side: -1, dresser: "host",
-    setups: ["Garden bouquet", "Wildflower baskets"],
-  },
-  {
-    id: "cafe", title: "Café afternoon", place: "Momo’s café",
-    x: 7, z: -0.58, side: 1, dresser: "guest",
-    setups: ["Cookie service", "Tea for two"],
-  },
-  {
-    id: "lanterns", title: "Lantern evening", place: "Little plaza",
-    x: 0, z: 2.65, side: 1, dresser: "host",
-    setups: ["Rose lanterns", "Lavender lanterns"],
-  },
-] as const;
+import { ALBUM_SHOOTS, albumMark, markOption } from "../../shared/visit-photo.mjs";
+export { ALBUM_SHOOTS, albumMark, markOption };
 
 export const ALBUM_FRAMES = ["Close portrait", "Wide village"] as const;
 export const ALBUM_PALETTES = ["Rose", "Lavender", "Sage"] as const;
@@ -31,21 +16,6 @@ export type AlbumPalette = typeof ALBUM_PALETTES[number];
 
 export function albumShoot(id: ShootId) {
   return ALBUM_SHOOTS.find((shot) => shot.id === id)!;
-}
-
-export function albumMark(shot: AlbumShoot, dresser: boolean, option: AlbumOption) {
-  return {
-    x: shot.x + (dresser ? -0.8 : 0.8) * shot.side,
-    z: shot.z + (option === 0 ? -0.36 : 0.36) * shot.side,
-  };
-}
-
-export function markOption(position: { x: number; z: number }, shot: AlbumShoot, dresser: boolean): AlbumOption | null {
-  for (const option of [0, 1] as const) {
-    const mark = albumMark(shot, dresser, option);
-    if (Math.hypot(position.x - mark.x, position.z - mark.z) < 0.31) return option;
-  }
-  return null;
 }
 
 function visitMark(player: VisitPlayer | undefined, shot: AlbumShoot) {

@@ -1,4 +1,5 @@
-import { bakeProgressChanged, isBakeActive, newBakeCarry, pauseBakeCarry, playBakeCarry, trackBakeCarry } from "./bake-carry.mjs";
+import { checkVisitPhoto, invalidatePhotoReady, visitPhotoId, visitPhotoView } from "./visit-photo.mjs";
+import { atServiceSpot, serviceCounter, bakeProgressChanged, isBakeActive, newBakeCarry, pauseBakeCarry, playBakeCarry, trackBakeCarry } from "./bake-carry.mjs";
 import { advanceKeepsakeBox, newKeepsakeBox, playKeepsakeBox } from "./keepsake-box.mjs";
 import {
   advanceHideDash, hideDashAllowsMove, hideDashHeld, isHideDashActive, newHideDash, playHideDash,
@@ -52,7 +53,7 @@ export function restoreTogetherMoment(value) {
   )
     return null;
   const { id, action, at, weather, baking, pose } = value;
-  return { id, action, at, weather, baking, pose };
+  return { id, action, at, weather, baking, pose, ...(action === "photo" && visitPhotoId(value.shot) ? { shot: visitPhotoId(value.shot) } : {}) };
 }
 
 function bothInVillage(room) {
@@ -130,6 +131,29 @@ export function applyVisitAction({
     if (room.host?.profile !== "nancy" || room.guest?.profile !== "melody" || !peer?.socket) return;
     const signal = visitVoiceSignal(m);
     if (signal) send(peer.socket, signal);
+  } else if (m.type === "cafe-oven") {
+    const moment = room.together;
+    if (player.id !== "host" || !bothInVillage(room) || moment?.baking !== "ready" ||
+        !atServiceSpot(player, serviceCounter("host"), 0.64) || !["warming", "out"].includes(m.stage)) return;
+    const oven = room.cafeOven;
+    const time = now();
+    if (m.stage === "warming" ? oven?.revision === moment.id :
+        oven?.revision !== moment.id || oven.stage !== "warming" || time - oven.at < 3400) return;
+    room.cafeOven = { revision: moment.id, stage: m.stage, at: time };
+    broadcast(room);
+  } else if (m.type === "photo-check") {
+    const previous = room.together ?? newTogetherMoment();
+    const time = now();
+    const duration = previous.action === "photo" ? 6000 :
+      ["stir", "decorate", "highfive"].includes(previous.action) ? 4000 : 3000;
+    if (m.action !== "cancel" && previous.action !== "cancel" && time < previous.at + duration) return;
+    const next = checkVisitPhoto(room, player, m, time);
+    if (!next) return;
+    if (next.photo) {
+      room.together = { ...previous, ...next.photo };
+      dirty();
+    }
+    broadcast(room);
   } else if (m.type === "together") {
     const both =
       room.host?.socket?.readyState === 1 &&
@@ -149,6 +173,7 @@ export function applyVisitAction({
       fail("Stand up from the tea bench together first.");
       return;
     }
+    if (m.action === "photo" && visitPhotoView(room)) return;
     if (m.action === "photo" && (!bothInVillage(room) || !inVillagePhotoRange(room.host, room.guest))) {
       fail("Walk closer to your partner so you can both fit in the photo.");
       return;
@@ -168,9 +193,8 @@ export function applyVisitAction({
       previous.action !== "cancel" &&
       now() <
         previous.at +
-          (previous.action === "stir" || previous.action === "decorate"
-            ? 4000
-            : 3000) &&
+          (previous.action === "photo" ? 6000
+            : ["stir", "decorate", "highfive"].includes(previous.action) ? 4000 : 3000) &&
       !["cancel", "sunshine", "sunset", "rain"].includes(m.action)
     ) {
       fail("Let this little moment finish first.");
@@ -182,6 +206,7 @@ export function applyVisitAction({
       action: weather ? previous.action : m.action,
       at: weather ? previous.at : now() + 400,
       weather: weather ? m.action : previous.weather,
+      ...(!weather && { shot: undefined }),
       baking:
         m.action === "stir"
           ? "decorate"
@@ -456,6 +481,7 @@ export function applyVisitAction({
     player.x = next.x;
     player.z = next.z;
     player.yaw = yaw(m.yaw);
+    invalidatePhotoReady(player);
     const tea = room.benchTea;
     const leftBench = tea?.seated[player.id] && !atTeaBenchSeat(player, player.id);
     if (leftBench)

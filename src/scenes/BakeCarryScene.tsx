@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, MathUtils, Shape } from "three";
 import { isBakeActive, ovenHeat, routeStop } from "../../shared/bake-carry.mjs";
-import { useVillageMotion } from "../game/village-motion";
+import { atVillageBakingSpot, useVillageMotion, walkToCafeOven, walkToPicnicChair } from "../game/village-motion";
 import { useVisitsStore } from "../game/visits";
 import { visitTime } from "../game/visit-clock";
 import { SceneHtml as Html } from "./SceneHtml";
@@ -172,7 +172,15 @@ function Oven() {
     }
   });
   const warming = useVisitsStore((s) => !!s.bakeCarry?.ovenAt);
-  return <group position={[7.74, 0.73, -2.13]}>
+  const atCounter = useVisitsStore((s) => s.players.some((p) => p.id === s.role && atVillageBakingSpot(p)));
+  return <group position={[7.74, 0.73, -2.13]} onClick={(event) => {
+    if (event.delta >= 8) return;
+    event.stopPropagation();
+    if (!atCounter) walkToCafeOven();
+  }}>
+    {!atCounter && <Html center position={[0, 0.65, 0]} zIndexRange={[6, 2]}>
+      <button type="button" className="banquet-world-label activity-object-target" onClick={walkToCafeOven}>Oven</button>
+    </Html>}
     <mesh position={[0, 0.19, 0]}>
       <boxGeometry args={[0.66, 0.42, 0.51]} />
       <meshStandardMaterial color="#d99aab" roughness={0.52} />
@@ -216,7 +224,11 @@ export function BakeCarryScene() {
       </Html>
     </group>}
     {["serve", "toast", "done"].includes(round.phase) && (
-      <group position={[-5.5, 0.652, 5.8]}>
+      <group position={[-5.5, 0.652, 5.8]} onClick={(event) => {
+        if (event.delta >= 8 || round.phase === "done") return;
+        event.stopPropagation();
+        walkToPicnicChair();
+      }}>
         <mesh>
           <boxGeometry args={[2.56, 0.036, 1.38]} />
           <meshStandardMaterial color={round.order === "garden" ? "#f8f1cc" : round.order === "berry" ? "#f6dce6" : "#e7d4c7"} />

@@ -189,6 +189,21 @@ characters stay in view and keeps the current step visible when scrolling.
 The phone checks cover a 320 × 568 shared cooking round with touch steering
 and an 812 × 375 landscape layout. These are browser emulation checks.
 
+## Playing in the village on phones
+
+During baking, picnics, and album shoots, the bottom action bar stays visible
+while ingredients, settings, and round options scroll independently. Tap the
+oven, picnic furniture, or a marked album spot to walk there. Café captions
+show the shared tray handoffs and the oven’s golden window. A finished café
+order offers a replay or a picnic, and an album photo offers to walk to the
+next shoot.
+
+Each player confirms readiness before a shared photo. The visit server checks
+that both players are in the same shoot and still in position before it sends
+the common countdown time. Moving away, changing an album choice, or
+reconnecting clears the ready confirmation. Existing albums and keepsakes
+continue to load. Solo practice keeps its single shutter button.
+
 ## Village photo album
 
 Nancy and My Melody can make a three-photo album in the garden, at the café,

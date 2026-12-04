@@ -1,7 +1,8 @@
+import { ActivityDock, ActivitySheet, StageCaption } from "./ActivityDock";
 import { RoundOptions } from "./PlayTogether";
 import { clearTogetherActivity } from "../game/together-checkpoint";
 import { playActivitySound } from "../game/cozy-audio";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   CAFE_ACTIONS,
   CAFE_COOKIES,
@@ -73,16 +74,25 @@ export function VillagePicnic() {
       sip(visitTime() + 2200);
     }
   }
+  const tableLabels = ["Lay the cloth", "Bring the cookies", "Pour the tea"];
+  function contribution(i: number) {
+    return <button key={i} className={next === i ? "primary" : undefined} aria-pressed={laid[i]} disabled={!canSet || laid[i]}
+      onClick={() => {
+        if (practice) useCafeWorkshop.getState().setPracticeSlot(i);
+        else useVisitsStore.getState().placePicnic(i);
+      }}>{laid[i] ? "✓ " : ""}{tableLabels[i]}</button>;
+  }
   return (
     <section className="village-food village-food-picnic" aria-label="At the picnic table">
       <div className="village-food-heading">
         <h2>Picnic table</h2>
+      </div>
+      <ActivitySheet>
         <RoundOptions><button onClick={() => {
           useVillageMotion.getState().stop();
           useVillageMotion.setState({ picnic: null });
           if (!practice) clearTogetherActivity(useVisitsStore.getState(), "picnic");
         }}>Leave the table</button></RoundOptions>
-      </div>
       <p className="village-food-cue" role="status">
         {toasting ? "Kitty and Melody raise their cups." : sipping ? "Taking a sip of tea."
           : !practice && status !== "online" ? "Waiting for your visit to reconnect."
@@ -93,19 +103,15 @@ export function VillagePicnic() {
           : together ? "Tap Cheers to raise your cups." : "The tea is ready."}
       </p>
       <div className="picnic-contributions" aria-label="Set the picnic table" role="group">
-        {["Lay the cloth", "Bring the cookies", "Pour the tea"].map((label, i) => (
-          <button key={label} className={next === i ? "primary" : undefined} aria-pressed={laid[i]} disabled={!canSet || laid[i]}
-            onClick={() => {
-              if (practice) useCafeWorkshop.getState().setPracticeSlot(i);
-              else useVisitsStore.getState().placePicnic(i);
-            }}>
-            {laid[i] ? "✓ " : ""}{label}
-          </button>
-        ))}
+        {tableLabels.map((_, i) => i !== next && contribution(i))}
       </div>
       {complete && <h3>{practice ? "Your practice picnic is ready." : "A little picnic, made together ♡"}</h3>}
-      <button className={complete && (together || practice) ? "primary" : undefined} disabled={arriving || !laid[2] || sipping || (!practice && (status !== "online" || busy))}
-        onClick={raiseCup}>{together ? "Cheers" : "Raise your cup"}</button>
+      </ActivitySheet>
+      <ActivityDock>
+        {next >= 0 && contribution(next)}
+        <button className={complete ? "primary" : undefined} disabled={arriving || !laid[2] || sipping || (!practice && (status !== "online" || busy))}
+          onClick={raiseCup}>{together ? "Cheers" : "Raise your cup"}</button>
+      </ActivityDock>
     </section>
   );
 }
@@ -172,16 +178,20 @@ export function VillageBaking() {
     }
   }
 
-  return (
-    <section className="village-food cafe-workshop" aria-label="Bake together at the café" data-phase={shown}>
-      <div className="village-food-heading">
-        <h2>{practice ? "Baking practice" : "Bake together"}</h2>
-        <RoundOptions><button onClick={() => {
+  const oven = useVisitsStore((s) => s.cafeOven);
+  const offset = useVisitsStore((s) => s.clockOffset);
+  const warming = useDeadline(oven?.stage === "warming" ? oven.at - offset + CAFE_OVEN_MS : 0);
+  const trayJustOut = useDeadline(oven?.stage === "out" ? oven.at - offset + 3500 : 0);
+  const caption = !practice && role === "guest" && oven && stage === "ready"
+    ? trayJustOut ? "Nancy took the tray out." : oven.stage === "warming"
+      ? warming ? "Nancy slid the tray into the oven." : "Golden cookies · Ready to pull" : ""
+    : !practice && moving ? `${CAFE_ACTIONS[moving].actor === "host" ? "Nancy is" : "Melody is"} ${ACTIVE_TEXT[moving]}` : "";
+  const details = <>
+      <RoundOptions><button onClick={() => {
           if (route) useVillageMotion.getState().stop();
           useVillageMotion.setState({ baking: null });
           if (!practice) clearTogetherActivity(useVisitsStore.getState(), "cafe");
         }}>Leave the counter</button></RoundOptions>
-      </div>
       <ol className="cafe-steps" aria-label="Recipe progress">
         {(Object.keys(STEPS) as CafePhase[]).map((step, index, steps) => (
           <li key={step} aria-current={shown === step ? "step" : undefined}
@@ -197,24 +207,40 @@ export function VillageBaking() {
           : !practice && !partner ? "Waiting for your partner at the counter."
           : practice ? PRACTICE_TEXT[stage] : ownTurn ? `Your turn · ${YOUR_TURN[stage]}` : WAIT_FOR[stage]}
       </p>
-      {!here && !route && <button className="primary" disabled={!practice && status !== "online"}
-        onClick={() => openVillageBaking(practice ? "practice" : "shared")}>Walk to the café counter</button>}
-      {!practice && !partner && here && stage !== "served" && <button
-        onClick={() => openVillageBaking("practice")}>Practice this recipe</button>}
-      {ownTurn && (available || (stage === "mix" && !practice)) && stage !== "served" && !moving &&
-        <CafeRecipeStep key={stage} stage={stage} practice={practice}
-          disabled={!available || busyTurn} commit={commit} />}
-      {stage === "served" && !moving && <div className="village-food-actions">
-        <button className="primary" onClick={toPicnic}>Walk to the picnic</button>
-        {ownTurn && <button onClick={() => workshop.newBatch(practice ? undefined : moment?.at)}>Bake another batch</button>}
-      </div>}
       {!practice && stage === "mix" && sharedCookies && !moving &&
         <button className="cafe-picnic-link" onClick={toPicnic}>Visit the picnic table</button>}
+  </>;
+
+  return (
+    <section className="village-food cafe-workshop" aria-label="Bake together at the café" data-phase={shown}>
+      <div className="village-food-heading">
+        <h2>{practice ? "Baking practice" : "Bake together"}</h2>
+      </div>
+      {caption && <StageCaption signal={caption.startsWith("Golden cookies")}>{caption}</StageCaption>}
+      {ownTurn && (available || (stage === "mix" && !practice)) && stage !== "served" && !moving
+        ? <CafeRecipeStep key={stage} stage={stage} practice={practice} details={details}
+          disabled={!available || busyTurn} commit={commit} />
+        : <>
+          <ActivitySheet>
+            {details}
+            {!practice && !partner && here && stage !== "served" && <button
+              onClick={() => openVillageBaking("practice")}>Practice this recipe</button>}
+          </ActivitySheet>
+          <ActivityDock>
+            {!here && !route && <button className="primary" disabled={!practice && status !== "online"}
+              onClick={() => openVillageBaking(practice ? "practice" : "shared")}>Walk to the café counter</button>}
+            {stage === "served" && !moving && <>
+              {ownTurn && <button onClick={() => workshop.newBatch(practice ? undefined : moment?.at)}>Bake another batch</button>}
+              <button className="primary" onClick={toPicnic}>Walk to the picnic</button>
+            </>}
+          </ActivityDock>
+        </>}
     </section>
   );
 }
 
-function CafeRecipeStep({ stage, practice, disabled, commit }: {
+function CafeRecipeStep({ stage, practice, disabled, commit, details }: {
+  details: ReactNode;
   stage: Exclude<CafePhase, "served">;
   practice: boolean;
   disabled: boolean;
@@ -238,19 +264,21 @@ function CafeRecipeStep({ stage, practice, disabled, commit }: {
             prepare({ stirs: draft.stirs + 1 }, "stir");
           }]
           : ["The dough is smooth.", practice ? "Pass the dough" : "Pass the dough to Melody", commit];
-    return <RecipeAction instruction={instruction} label={label} action={action} disabled={disabled} />;
+    return <RecipeAction details={details} instruction={instruction} label={label} action={action} disabled={disabled} />;
   }
   if (stage === "decorate") {
     const cut = CAFE_COOKIES[draft.cuts], ice = CAFE_COOKIES[draft.iced];
-    if (cut) return <RecipeAction instruction={`${draft.cuts} of 3 cookies cut.`}
+    if (cut) return <RecipeAction details={details} instruction={`${draft.cuts} of 3 cookies cut.`}
       label={`Cut a ${cut.name.toLowerCase()}`} action={() => prepare({ cuts: draft.cuts + 1 }, "decorate")}
       disabled={disabled} />;
-    if (ice) return <div className="cafe-task">
+    if (ice) return <>
+      <ActivitySheet>{details}
       <p aria-live="polite">
         {wrongIcing ? `Try ${ice.icing.toLowerCase()} icing for the ${ice.name.toLowerCase()}.`
           : `${draft.iced} of 3 cookies iced. The ${ice.name.toLowerCase()} needs ${ice.icing.toLowerCase()} icing.`}
       </p>
-      <div className="cafe-icing" role="group" aria-label="Choose icing">
+      </ActivitySheet>
+      <ActivityDock><div className="cafe-icing" role="group" aria-label="Choose icing">
         {CAFE_COOKIES.map((cookie) => <button key={cookie.icing} disabled={disabled}
           onClick={() => {
             const correct = cookie.icing === ice.icing;
@@ -260,27 +288,34 @@ function CafeRecipeStep({ stage, practice, disabled, commit }: {
           <span aria-hidden="true" style={{ backgroundColor: cookie.color }} />
           {cookie.icing}
         </button>)}
-      </div>
-    </div>;
-    return <RecipeAction instruction="The cookie tray is ready."
+      </div></ActivityDock>
+    </>;
+    return <RecipeAction details={details} instruction="The cookie tray is ready."
       label={practice ? "Pass the tray" : "Pass the tray to Nancy"} action={commit} disabled={disabled} />;
   }
-  if (draft.ovenAt === null) return <RecipeAction instruction="Put the decorated tray in the oven."
-    label="Slide the tray into the oven" action={() => prepare({ ovenAt: visitTime() }, "present")} disabled={disabled} />;
-  if (!draft.trayOut) return <RecipeAction instruction={warming ? "The oven is warming the cookies." : "The cookies are golden."}
-    label="Take the tray out" action={() => prepare({ trayOut: true }, "present")} disabled={disabled || warming} />;
-  return <RecipeAction instruction="The cookies are ready to serve."
+  if (draft.ovenAt === null) return <RecipeAction details={details} instruction="Put the decorated tray in the oven."
+    label="Slide the tray into the oven" action={() => {
+      prepare({ ovenAt: visitTime() }, "present");
+      if (!practice) useVisitsStore.getState().showCafeOven("warming");
+    }} disabled={disabled} />;
+  if (!draft.trayOut) return <RecipeAction details={details} instruction={warming ? "The oven is warming the cookies." : "The cookies are golden."}
+    label="Take the tray out" action={() => {
+      prepare({ trayOut: true }, "present");
+      if (!practice) useVisitsStore.getState().showCafeOven("out");
+    }} disabled={disabled || warming} />;
+  return <RecipeAction details={details} instruction="The cookies are ready to serve."
     label="Bring cookies to the picnic" action={commit} disabled={disabled} />;
 }
 
-function RecipeAction({ instruction, label, action, disabled }: {
+function RecipeAction({ details, instruction, label, action, disabled }: {
+  details: ReactNode;
   instruction: string;
   label: string;
   action(): void;
   disabled: boolean;
 }) {
-  return <div className="cafe-task">
-    <p>{instruction}</p>
-    <button className="primary" onClick={action} disabled={disabled}>{label}</button>
-  </div>;
+  return <>
+    <ActivitySheet>{details}</ActivitySheet>
+    <ActivityDock cue={instruction}><button className="primary" onClick={action} disabled={disabled}>{label}</button></ActivityDock>
+  </>;
 }

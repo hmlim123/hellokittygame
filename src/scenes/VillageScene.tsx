@@ -37,6 +37,7 @@ import {
   VILLAGE_BAKING,
   villageBakingSpot,
   villagePicnicSeat,
+  walkToPicnicChair,
   villageRender,
 } from "../game/village-motion";
 import { VisitAvatars } from "./VisitAvatars";
@@ -446,7 +447,7 @@ function PicnicTable() {
       onClick={(e) => {
         if (e.delta < 8) {
           e.stopPropagation();
-          useVillageMotion.getState().walkTo(VILLAGE_PICNIC, VILLAGE_PICNIC.id);
+          walkToPicnicChair(practice);
         }
       }}
     >

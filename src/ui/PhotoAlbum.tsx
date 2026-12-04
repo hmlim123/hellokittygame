@@ -1,10 +1,12 @@
+import { ActivityDock, ActivitySheet, PhotoCrew, StageCaption } from "./ActivityDock";
+import { walkToAlbumMark } from "../game/village-album-entry";
 import { SelectedLabel } from "./PlayTogether";
 import { clearTogetherActivity } from "../game/together-checkpoint";
 import { playActivitySound } from "../game/cozy-audio";
 import { useEffect, useRef, useState } from "react";
 import {
   ALBUM_FRAMES, ALBUM_PALETTES, ALBUM_SHOOTS, ALBUM_TITLE, albumComposition,
-  albumMark, albumShoot, markOption, partnerAlbumShoot, useVillageAlbum,
+  albumShoot, markOption, partnerAlbumShoot, useVillageAlbum,
   type AlbumDraft, type AlbumOption, type AlbumPose, type ShootId,
 } from "../game/village-album";
 import { albumThumbnail, ALBUM_THEME, compressAlbumShot, drawVillageAlbum } from "../game/village-album-images";
@@ -25,6 +27,7 @@ export function PhotoAlbum() {
   const { active, scope, draft, select, adjust, keepShot, close } = useVillageAlbum();
   const roomId = useVisitsStore((s) => s.roomId);
   const role = useVisitsStore((s) => s.role);
+  const photoReady = useVisitsStore((s) => s.photoReady);
   const status = useVisitsStore((s) => s.status);
   const partner = useVisitsStore(villagePartner);
   const players = useVisitsStore((s) => s.players);
@@ -49,7 +52,10 @@ export function PhotoAlbum() {
   const pose = active?.pose ?? "wave";
   const practiceOnMark = !!shot && markOption(ownPosition, shot, false) === frame;
   const onMarks = setup !== null && frame !== null && (practice ? practiceOnMark : !!partner);
-  const at = practice ? active?.shutterAt : moment?.action === "photo" && onMarks ? moment.at : null;
+  const newShutter = !practice && !!photoReady;
+  const ownReady = !!role && !!shot && photoReady?.[role] === shot.id;
+  const at = practice ? active?.shutterAt : moment?.action === "photo" && onMarks &&
+    (!moment.shot || moment.shot === shot?.id) ? moment.at : null;
   const photoPose = !practice && moment?.action === "photo" ? moment.pose : pose;
   const localAt = at ? at - (practice ? 0 : offset) : 0;
   const elapsed = localAt ? (now - localAt) / 1000 : Infinity;
@@ -58,7 +64,7 @@ export function PhotoAlbum() {
   const visitBusy = !practice && !!moment && moment.action !== "cancel" &&
     now + offset < moment.at + togetherDuration(moment.action) * 1000;
   const canShoot = ready && onMarks && !arriving && !pending && !visitBusy && !capturing &&
-    (practice || (status === "online" && !dresser));
+    (practice || (status === "online" && (newShutter || !dresser)));
 
   useEffect(() => {
     const ends = Math.max(pendingAt, localAt ? localAt + PHOTO_SECONDS * 1000 : 0,
@@ -101,6 +107,11 @@ export function PhotoAlbum() {
     }
   }, [scope, shot, at, elapsed, onMarks, setup, frame, photoPose, keepShot]);
 
+  const shotId = shot?.id;
+  useEffect(() => () => {
+    if (shotId && !practice) useVisitsStore.getState().checkPhoto("cancel", shotId);
+  }, [shotId, practice]);
+
   if (!active || !shot) return null;
   const remaining = ALBUM_SHOOTS.filter(({ id }) => !draft.shots[id]);
   const busy = capturing || pending;
@@ -114,29 +125,38 @@ export function PhotoAlbum() {
   };
 
   function chooseOption(setScene: boolean, option: AlbumOption) {
-    if (!shot || busy) return;
-    if (useVillageMotion.getState().walkTo(albumMark(shot, setScene, option)) && practice) {
-      adjust(setScene ? { practiceSetup: option, practiceFrame: null } : { practiceFrame: option });
-    }
+    if (busy) return;
+    walkToAlbumMark(setScene, option);
     setNotice("");
   }
 
   function shutter() {
-    if (!canShoot) return;
+    if (!canShoot || !shot) return;
     useVillageMotion.getState().stop();
+    const visit = useVisitsStore.getState();
     setNotice("");
     if (practice) adjust({ shutterAt: visitTime() + 200 });
+    else if (newShutter && ownReady) visit.checkPhoto("cancel", shot.id);
     else {
-      setPendingAt(visitTime() + 1300);
-      useVisitsStore.getState().togetherAction("photo", pose);
+      setPendingAt(visitTime() + (newShutter ? 630 : 1300));
+      if (newShutter) visit.checkPhoto("ready", shot.id, pose);
+      else visit.togetherAction("photo", pose);
     }
   }
 
+  const nextShoot = remaining[0];
+  const crewStatus = (seat: "host" | "guest") => photoReady?.[seat] === shot.id ? "Ready"
+    : (seat === shot.dresser ? setup : frame) === null ? "Moving to a spot"
+    : seat === shot.dresser ? "In position" : "Choosing a pose";
+  const next = () => {
+    if (!nextShoot) return;
+    chooseScene(nextShoot.id);
+    walkToAlbumMark(practice || role === nextShoot.dresser, 0);
+  };
+
   return (
     <section ref={controls} className="village-album" aria-label="Village photo album">
-      {capturing && <span className="album-view-caption" aria-hidden="true">
-        {elapsed < 3 ? `Photo in ${count}…` : "Hold that pose."}
-      </span>}
+      {capturing && <StageCaption>{elapsed < 3 ? `Photo in ${count}…` : "Hold that pose."}</StageCaption>}
       <div className="album-heading">
         <div>
           <h2>{heading}</h2>
@@ -148,6 +168,7 @@ export function PhotoAlbum() {
           close();
         }} disabled={busy}>Leave album</button>
       </div>
+      <ActivitySheet>
       <div className="album-shoots" role="group" aria-label="Choose a shoot">
         {ALBUM_SHOOTS.map(({ id, title, place }) => (
           <button key={id} aria-pressed={shot.id === id} disabled={busy}
@@ -175,6 +196,7 @@ export function PhotoAlbum() {
         <span>{shot.dresser === "host" ? "Nancy" : "Melody"} sets the scene{setup !== null && ` · ${shot.setups[setup]} ✓`}</span>
         <span>{shot.dresser === "host" ? "Melody" : "Nancy"} takes the photo{frame !== null && ` · ${ALBUM_FRAMES[frame]} ✓`}</span>
       </p>}
+      {newShutter && <PhotoCrew host={crewStatus("host")} guest={crewStatus("guest")} />}
       {(practice || dresser) && <AlbumChoices title="Scene setup"
         labels={shot.setups} selected={setup} disabled={busy || !ready || (!practice && status !== "online")}
         select={(option) => chooseOption(true, option)} />}
@@ -184,11 +206,13 @@ export function PhotoAlbum() {
           select={(option) => chooseOption(false, option)} />
         <div className="album-tools">
           <label>Pose
-            <select aria-label="Pose" value={pose} disabled={busy} onChange={(event) => adjust({ pose: event.currentTarget.value as AlbumPose })}>
+            <select aria-label="Pose" value={pose} disabled={busy} onChange={(event) => {
+              if (newShutter) useVisitsStore.getState().checkPhoto("cancel", shot.id);
+              adjust({ pose: event.currentTarget.value as AlbumPose });
+            }}>
               {POSES.map(({ value, name }) => <option key={value} value={value}>{practice && value === "lean" ? "A little tilt" : practice && value === "still" ? "Stand still" : name}</option>)}
             </select>
           </label>
-          <button type="button" className="primary" disabled={!canShoot} onClick={shutter}>{current ? "Retake album photo" : "Take album photo"}</button>
         </div>
       </>}
       {notice && <p role="status">{notice}</p>}
@@ -200,12 +224,20 @@ export function PhotoAlbum() {
             <p>{shot.setups[current.setup]} · {ALBUM_FRAMES[current.frame]}</p>
             <div className="album-review-actions">
               <a href={current.image} download={`village-${shot.id}.jpg`}>Download this photo</a>
-              {remaining[0] && <button onClick={() => chooseScene(remaining[0].id)}>Next shoot</button>}
             </div>
           </div>
         </div>
       )}
       {!remaining.length && !busy && <AlbumFinish draft={draft} practice={practice} host={!practice && role === "host"} />}
+      </ActivitySheet>
+      <ActivityDock cue={capturing ? elapsed < 3 ? `Photo in ${count}…` : "Hold that pose."
+        : ownReady ? "Waiting for your partner." : !onMarks ? "Choose a marked spot." : undefined}>
+        {(practice || newShutter || !dresser) &&
+          <button type="button" className={current && nextShoot ? "" : "primary"} disabled={!canShoot} onClick={shutter}>
+            {newShutter ? ownReady ? "Cancel ready" : "Ready for photo" : current ? "Retake album photo" : "Take album photo"}
+          </button>}
+        {current && !busy && nextShoot && <button className="primary" onClick={next}>Go to the next photo spot</button>}
+      </ActivityDock>
     </section>
   );
 }

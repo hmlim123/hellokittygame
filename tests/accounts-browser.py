@@ -80,11 +80,15 @@ def play_bake_carry(host, guest, results):
     phase('recipe')
     expect(nancy.locator('[aria-current=step]')).to_have_text('Recipe')
     expect(button(nancy, 'End order')).to_be_hidden()
+    details = button(nancy, 'Activity details')
+    details.tap()
+    expect(button(nancy, 'Close details')).to_have_attribute('aria-expanded', 'true')
     nancy.get_by_text('Round options', exact=True).tap()
     button(nancy, 'End order').tap()
     expect(nancy.get_by_text('End this order for both players?', exact=True)).to_be_visible()
     button(nancy, 'Keep playing').tap()
     nancy.get_by_text('Round options', exact=True).tap()
+    button(nancy, 'Close details').tap()
     for page, panel in zip(pages, rounds):
         walk = button(panel, 'Walk to my café spot')
         if walk.count():
@@ -114,14 +118,20 @@ def play_bake_carry(host, guest, results):
     phase('oven')
     print('PASS each player gets a different recipe card, an ingredient mistake is counted, and the baker swaps', flush=True)
 
-    button(nancy, 'Put cookies in the oven').tap()
-    expect(button(nancy, 'Pull the cookies')).to_be_disabled()
+    dock = nancy.get_by_role('group', name='Current activity action', exact=True)
+    button(dock, 'Put cookies in the oven').tap()
+    expect(button(dock, 'Pull the cookies')).to_be_disabled()
+    expect(guest.locator('.activity-stage-caption')).to_contain_text('put the cookies in the oven')
     button(melody, 'Get the cooling tray ready').tap()
     button(nancy, 'Pull the cookies').tap()
     expect(nancy.get_by_text('Too pale. Put the tray back to finish the bake.', exact=True)).to_be_visible()
     button(nancy, 'Return cookies to the oven').tap()
-    expect(nancy.get_by_text('Golden edges · pull now', exact=True)).to_be_visible(timeout=14000)
-    button(nancy, 'Pull the cookies').tap()
+    dock_box = dock.bounding_box()
+    assert dock_box['y'] + dock_box['height'] <= host.viewport_size['height']
+    pull_box = button(dock, 'Pull the cookies').bounding_box()
+    host.wait_for_function("document.querySelector('.activity-dock p')?.textContent === 'Golden edges · Pull now'",
+                           timeout=14000, polling=80)
+    host.touchscreen.tap(pull_box['x'] + pull_box['width'] / 2, pull_box['y'] + pull_box['height'] / 2)
     phase('lift')
     expect(melody.get_by_text('Golden cookies! Each player takes one side of the tray.', exact=True)).to_be_visible()
     move_both('Grip my side')
@@ -210,7 +220,11 @@ def play_bake_carry(host, guest, results):
     host.screenshot(path=str(results/'nancy-mobile-landscape.png'))
     host.set_viewport_size({'width': 320, 'height': 568})
     print('PASS the scene and touch controls fit a narrow portrait and a short landscape screen', flush=True)
-    button(nancy, 'Choose another order').tap()
+    button(nancy, 'Play again').tap()
+    phase('invite')
+    expect(melody.get_by_text('Garden tea', exact=True)).to_be_visible()
+    button(melody, 'Decline order').tap()
+    expect(nancy).to_have_count(0)
     open_activities(host)
     host.get_by_text('Bake, Carry & Serve', exact=True).tap()
     button(host, 'Berry gathering').tap()
@@ -506,7 +520,7 @@ def play_photo_album(host, guest, ready, back, results):
         page.get_by_role('button', name='Village photo album', exact=True).tap()
 
     def draft(page):
-        return page.evaluate("JSON.parse(sessionStorage.getItem('kitty-village-album-v1:shared')).draft")
+        return page.evaluate("JSON.parse(sessionStorage.getItem('kitty-village-album-v1:shared'))?.draft ?? {shots: {}}")
 
     open_album(host)
     host_shoot = panel(host)
@@ -526,14 +540,21 @@ def play_photo_album(host, guest, ready, back, results):
                 panel(page).get_by_role('group', name='Choose a shoot', exact=True).get_by_role('button', name=re.compile(title)).tap()
             dresser.bring_to_front()
             panel(dresser).get_by_role('button', name=setup, exact=True).tap()
-        assert panel(dresser).get_by_role('button', name='Take album photo', exact=True).count() == 0
+        dresser_ready = panel(dresser).get_by_role('button', name='Ready for photo', exact=True)
         photographer.bring_to_front()
-        shutter = panel(photographer).get_by_role('button', name='Take album photo', exact=True)
+        shutter = panel(photographer).get_by_role('button', name='Ready for photo', exact=True)
         assert shutter.is_disabled()
         panel(photographer).get_by_role('button', name=frame, exact=True).tap()
         panel(photographer).get_by_label('Pose',exact=True).select_option(pose)
         panel(photographer).get_by_text('The scene is ready to photograph.', exact=True).wait_for(timeout=60000)
         shutter.tap(timeout=25000)
+        expect(panel(photographer).get_by_role('button', name='Cancel ready', exact=True)).to_be_visible()
+        assert draft(photographer)['shots'].get(shot_id) is None
+        assert photographer.locator('.activity-stage-caption').count() == 0
+        dresser.bring_to_front()
+        dresser_ready.tap(timeout=25000)
+        for page in (host, guest):
+            expect(page.locator('.activity-stage-caption')).to_contain_text('Photo in')
         for page in (host, guest):
             panel(page).get_by_text(f'{title} is in the album. You can retake it.', exact=True).wait_for(timeout=25000)
             assert page.locator('dialog[open]').count()==0
@@ -543,6 +564,10 @@ def play_photo_album(host, guest, ready, back, results):
         assert host_frame['pose']==pose
         assert host_frame['image'].startswith('data:image/jpeg;base64,')
         if index == 0:
+            guest.bring_to_front()
+            panel(guest).get_by_role('button', name='Go to the next photo spot', exact=True).tap()
+            guest.wait_for_function("Number(document.querySelector('#world canvas').dataset.villageRoute) > 0")
+            expect(panel(guest).get_by_role('button', name='Tea for two', exact=True)).to_be_visible()
             guest.reload(); ready(guest)
             guest.get_by_text('Nancy is visiting with you. ♡',exact=True).wait_for(timeout=30000)
             back(guest)
@@ -1234,11 +1259,11 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 if page == guest:
                     open_activities(guest)
                     guest.get_by_text('A photo together',exact=True).tap()
-                    shutter = guest.get_by_role('button',name='Take our photo',exact=True)
+                    shutter = guest.get_by_role('button',name='Ready for our photo',exact=True)
                     assert shutter.is_disabled(), 'Both players need to be in frame'
                     guest.get_by_role('button',name='Walk to Nancy for the photo',exact=True).tap()
                     guest.wait_for_function("""() => [...document.querySelectorAll('button')]
-                        .some(button => button.textContent.trim() === 'Take our photo' && !button.disabled)
+                        .some(button => button.textContent.trim() === 'Ready for our photo' && !button.disabled)
                     """,timeout=60000)
                     guest.get_by_text('A photo together',exact=True).tap()
                     close_activities(guest)
@@ -1294,6 +1319,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             host.wait_for_function("""document.querySelector('#world canvas').dataset.guestTogether === 'decorate'
                 && Number(document.querySelector('#world canvas').dataset.guestTogetherPhase) > 0.5""", timeout=15000)
             host_baking.get_by_role('button',name='Slide the tray into the oven',exact=True).click(timeout=20000)
+            expect(guest.locator('.activity-stage-caption')).to_have_text('Nancy slid the tray into the oven.')
             tray = host_baking.get_by_role('button',name='Take the tray out',exact=True)
             tray.wait_for()
             assert tray.is_disabled()
@@ -1310,7 +1336,13 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             host.get_by_label('Our pose',exact=True).select_option('lean')
             host.get_by_label('Our atmosphere',exact=True).select_option('sunset')
             host.wait_for_function("[...document.querySelectorAll('select')].some(s=>s.value==='sunset')")
-            host.get_by_role('button',name='Take our photo',exact=True).click(timeout=20000)
+            host.get_by_role('button',name='Ready for our photo',exact=True).click(timeout=20000)
+            expect(host.get_by_role('button',name='Cancel ready',exact=True)).to_be_visible()
+            guest.bring_to_front()
+            guest.get_by_role('button',name='Ready for their photo',exact=True).tap(timeout=20000)
+            expect(guest.locator('.activity-stage-caption')).to_contain_text('Photo in')
+            host.bring_to_front()
+            host.get_by_role('button',name='Review our photo',exact=True).tap(timeout=20000)
             host.get_by_role('link',name='Download our photo PNG',exact=True).wait_for(timeout=20000)
             with host.expect_download() as download:
                 host.get_by_role('link',name='Download our photo PNG',exact=True).tap()
@@ -1368,7 +1400,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 try:
                     page.wait_for_function("""([x,z]) => {
                         const d = document.querySelector('#world canvas').dataset;
-                        return Math.hypot(Number(d.villageX)-x, Number(d.villageZ)-z) < 2.2;
+                        return d.villageRoute === '0' && Math.hypot(Number(d.villageX)-x, Number(d.villageZ)-z) < 1.1;
                     }""",arg=[x,z],timeout=60000)
                 except Exception:
                     print('Postcard route', 'Nancy' if page == host else 'Melody',
