@@ -89,7 +89,7 @@ export function VillageControls() {
     next = VILLAGE_ACTIONS.find((o) => o.id === (goal.action || "cafe")),
     deliver = !partner && packed && near?.id !== "momo" && near?.id !== "pip";
   if (dashPlaying || bakePlaying) return held ? null : (
-    <div className="village-controls hide-dash-steer">
+    <div className={`village-controls ${bakePlaying ? "bake-carry-steer" : "hide-dash-steer"}`}>
       <div className="village-steer">
         <ThumbControl mode="village" />
         <span>Hold to walk</span>

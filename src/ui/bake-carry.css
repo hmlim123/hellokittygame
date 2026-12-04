@@ -42,3 +42,12 @@
   .bake-carry { padding: 8px; }
   .bake-carry :is(button,select), .bake-carry-entry button { padding-inline: 8px; }
 }
+
+@media (max-width: 640px) {
+  .scene-container > .village-controls.bake-carry-steer {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    right: auto;
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+}

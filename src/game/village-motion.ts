@@ -310,8 +310,17 @@ export function useVillageInput() {
         update();
       }
     };
+    const releaseFocus = () => {
+      const moving = useVillageMotion.getState().path.length > 0;
+      if (moving && isBakeActive(useVisitsStore.getState().bakeCarry)) {
+        // A focus change releases held keys without discarding a shared walk.
+        pressed.clear();
+        return;
+      }
+      clear();
+    };
     const hidden = () => {
-      if (document.hidden) clear();
+      if (document.hidden) releaseFocus();
     };
     const un = useGameStore.subscribe((s, previous) => {
       if (
@@ -329,7 +338,7 @@ export function useVillageInput() {
     });
     addEventListener("keydown", down);
     addEventListener("keyup", up);
-    addEventListener("blur", clear);
+    addEventListener("blur", releaseFocus);
     document.addEventListener("visibilitychange", hidden);
     return () => {
       un();
@@ -337,7 +346,7 @@ export function useVillageInput() {
       clear();
       removeEventListener("keydown", down);
       removeEventListener("keyup", up);
-      removeEventListener("blur", clear);
+      removeEventListener("blur", releaseFocus);
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);
