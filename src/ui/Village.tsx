@@ -138,7 +138,10 @@ export function VillageControls() {
             </button>
             <div className="village-small-actions">
               {(!partner || !canBakeTogether) && <button className="activity-launch" ref={practiceTrigger} disabled={!ready}
-                aria-haspopup="dialog" aria-expanded={practicePicker} onClick={() => setPracticePicker(true)}>
+                aria-haspopup="dialog" aria-expanded={practicePicker} onClick={() => {
+                  useVillageMotion.getState().stop();
+                  setPracticePicker(true);
+                }}>
                 {partner ? "Practice activities" : "Activities"}
               </button>}
               <button disabled={!ready} onClick={() => open("village")}>

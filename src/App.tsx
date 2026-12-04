@@ -436,7 +436,7 @@ export default function App() {
         e.altKey ||
         e.repeat ||
         (e.target instanceof HTMLElement &&
-          ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName))
+          e.target.closest("dialog[open], input, textarea, select"))
       )
         return;
       const s = useGameStore.getState();

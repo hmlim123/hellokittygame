@@ -237,6 +237,7 @@ export function TogetherActivities() {
     openVillageBaking();
   }
   function openPendingActivity(trigger: HTMLButtonElement) {
+    useVillageMotion.getState().stop();
     pickerTrigger.current = trigger;
     setPhotoExpanded(false);
     setPendingActivity(clueWaiting ? "clue" : "petal");
@@ -267,6 +268,7 @@ export function TogetherActivities() {
     <section className="together-activities" aria-label="Time together">
       <button type="button" className="activity-launch" aria-haspopup="dialog" aria-expanded={optionsOpen}
         onClick={(event) => {
+          useVillageMotion.getState().stop();
           pickerTrigger.current = event.currentTarget;
           setPhotoExpanded(false);
           setPendingActivity(null);
