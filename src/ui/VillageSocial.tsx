@@ -1,3 +1,4 @@
+import { playingBakeCarry } from "./BakeCarry";
 import { isHideDashActive } from "../../shared/hide-dash.mjs";
 import { useEffect, useState } from "react";
 import { useVisitsStore, villagePartner } from "../game/visits";
@@ -28,6 +29,7 @@ function GardenProgress() {
 
 export function VillageSocial() {
   const status = useVisitsStore((s) => s.status);
+  const bakePlaying = useVisitsStore(playingBakeCarry);
   const dashPlaying = useVisitsStore((s) => isHideDashActive(s.hideDash));
   const together = useVisitsStore((s) => !!villagePartner(s));
   const hasPartner = useVisitsStore((s) => !!s.role && s.players.some((player) => player.id !== s.role));
@@ -41,7 +43,7 @@ export function VillageSocial() {
   useEffect(() => {
     if (atFood || albumOpen) setChatOpen(false);
   }, [atFood, albumOpen]);
-  if (dashPlaying || !hasPartner || !["online", "reconnecting"].includes(status)) return null;
+  if (dashPlaying || bakePlaying || !hasPartner || !["online", "reconnecting"].includes(status)) return null;
   const disabled = status !== "online";
   function gesture(kind: "wave" | "softHappy") {
     useVillageMotion.getState().stop();

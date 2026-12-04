@@ -1,3 +1,4 @@
+import { BakeCarryHUD, playingBakeCarry } from "./ui/BakeCarry";
 import { KeepsakeBoxHUD } from "./ui/KeepsakeBox";
 import { HideDashHUD } from "./ui/HideDash";
 import { activeNightDash, isHideDashActive } from "../shared/hide-dash.mjs";
@@ -388,7 +389,8 @@ export default function App() {
   const dashPlaying = useVisitsStore((s) => s.hideDash?.phase === "invite" || isHideDashActive(s.hideDash));
   const nightDash = useVisitsStore((s) => activeNightDash(s.hideDash));
   const boxPlaying = useVisitsStore((s) => !!s.keepsakeBox && !["idle", "open"].includes(s.keepsakeBox.phase));
-  const playingTogether = dashPlaying || boxPlaying;
+  const bakePlaying = useVisitsStore(playingBakeCarry);
+  const playingTogether = dashPlaying || boxPlaying || bakePlaying;
   const guestVisit = visitRole === "guest";
   const sharedHome = useHomeVisit((s) => !!s.arrival);
   const melody = useVisitsStore((s) => s.players.some((p) => p.id === "guest" && p.character === "melody"));
@@ -518,7 +520,7 @@ export default function App() {
         </button>
         <div className="header-actions">
           {mode !== "room" && (!guestVisit || mode === "village") && (
-            <button className="text-button" disabled={nightDash} onClick={enterHouse}>
+            <button className="text-button" disabled={nightDash || bakePlaying} onClick={enterHouse}>
               {guestVisit ? "Visit Kitty’s house" : "← Her room"}
             </button>
           )}
@@ -574,7 +576,7 @@ export default function App() {
               : "Little adventures, sweet surprises, and a room made just for you."}
           </p>
         ) : mode === "village" ? (
-          nightDash ? null : <VillageGuide />
+          nightDash || bakePlaying ? null : <VillageGuide />
         ) : (
           <QuestGuide />
         )}
@@ -583,6 +585,7 @@ export default function App() {
         <VisitVoice />
         <HideDashHUD />
         <KeepsakeBoxHUD />
+        <BakeCarryHUD />
       </>}
       <section className="room-card">
         <div className="scene-container">

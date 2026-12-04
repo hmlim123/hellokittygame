@@ -1,3 +1,4 @@
+import { BakeCarryHUD } from "./BakeCarry";
 import { KeepsakeBoxHUD } from "./KeepsakeBox";
 import { HideDashHUD } from "./HideDash";
 import { VisitVoice } from "./VisitVoice";
@@ -247,6 +248,7 @@ export function VisitsPanel() {
           <VisitVoice />
           <HideDashHUD insideVisit />
           <KeepsakeBoxHUD />
+          <BakeCarryHUD />
           <WalkToPicnic />
           <div
             className="visit-chat"

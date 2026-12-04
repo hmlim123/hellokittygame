@@ -17,7 +17,7 @@ type Channel = typeof AUDIO_CHANNELS[number]["id"];
 export type AudioOptions = Record<Channel, boolean>;
 type Area = "room" | "village" | "adventure";
 type Surface = "wood" | "rug" | "stone" | "grass";
-type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell" | "tumbler" | "keepsake";
+type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell" | "tumbler" | "keepsake" | "spill";
 
 const soundEvent = "kitty-activity-sound";
 const storageKey = "kitty-audio-options-v1";
@@ -119,6 +119,9 @@ export class CozyAudio extends RoomSound {
       this.note(659, 0.027, 0.68);
       this.note(988, 0.019, 0.76, 0.14);
       this.note(1318, 0.017, 0.8, 0.27);
+    } else if (cue === "spill") {
+      this.note(210, 0.024, 0.15);
+      this.note(151, 0.02, 0.28, 0.07);
     } else if (cue === "bell") {
       this.note(784, 0.025, 0.72);
       this.note(1175, 0.013, 0.63, 0.02);
@@ -206,6 +209,13 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
     const dash = useVisitsStore.subscribe((state, previous) => {
       if (previous.hideDash?.phase === "chase" && state.hideDash?.result === "bell")
         sound.cue("bell");
+      if (state.bakeCarry && previous.bakeCarry?.round === state.bakeCarry.round) {
+        const round = state.bakeCarry, prior = previous.bakeCarry;
+        if (round.spills > prior.spills) sound.cue("spill");
+        else if (round.phase === "lift" && prior.phase === "oven") sound.cue("oven");
+        else if (round.phase === "done" && prior.phase === "toast") sound.cue("cheers");
+        else if (round.step > prior.step) sound.cue("stir");
+      }
       if (previous.keepsakeBox?.round === state.keepsakeBox?.round && state.keepsakeBox) {
         if (previous.keepsakeBox?.phase === "opening" && state.keepsakeBox.phase === "open")
           sound.cue("keepsake");

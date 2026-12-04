@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  BAKING_ORDERS, GOLD_AT, DARK_AT, bakeCarryView, bakeProgressChanged, carrierStop,
+  newBakeCarry, ovenHeat, pauseBakeCarry, playBakeCarry, restoreBakeCarry, serviceCounter, serviceSeat, trackBakeCarry,
+} from "./bake-carry.mjs";
+import { villagePath } from "./village-world.mjs";
+
+function fixture(order = "garden") {
+  const room = Object.fromEntries(["host", "guest"].map((role) => [role, {
+    id: role, ...serviceCounter(role), area: "village", profile: role === "host" ? "nancy" : "melody",
+    bakeCarryReady: true, socket: { readyState: 1 }, yaw: 0, speed: 0,
+  }]));
+  let round = newBakeCarry();
+  function act(role, action, value, at = 1000, tea) {
+    round = playBakeCarry(round, room, role, { round: round.round, action, value, tea }, at);
+    return round;
+  }
+  act("host", "invite", order);
+  act("guest", "accept");
+  return { room, act, get round() { return round; } };
+}
+
+test("orders vary the route, recipe and settings with reachable positions for each side", () => {
+  const layouts = new Set();
+  const recipes = new Set();
+  const settings = new Set();
+  for (const order of BAKING_ORDERS) {
+    const f = fixture(order.id);
+    layouts.add(JSON.stringify(carrierStop(f.round, "host")));
+    recipes.add(bakeCarryView(f.round, "host", true).recipe.join());
+    settings.add(JSON.stringify(bakeCarryView(f.round, "host", true).setting));
+    for (const role of ["host", "guest"]) {
+      let pos = serviceCounter(role);
+      for (let leg = 0; leg < 3; leg++) {
+        const next = carrierStop({ ...f.round, leg }, role);
+        assert.ok(villagePath(pos, next).length, order.name + " " + role + " " + leg);
+        pos = next;
+      }
+    }
+  }
+  assert.deepEqual([layouts.size, recipes.size, settings.size], [3, 3, 3]);
+});
+
+test("the recipe is private until shared, roles swap, and wrong ingredients are repairable", () => {
+  const f = fixture();
+  const before = f.round;
+  f.act("host", "add", "Flour");
+  assert.equal(f.round, before);
+  assert.deepEqual(bakeCarryView(f.round, "guest", true).recipe, []);
+  f.act("host", "share");
+  assert.equal(bakeCarryView(f.round, "guest", true).recipe[0], "Flour");
+  f.act("guest", "add", "Cocoa");
+  assert.equal(f.round.recipeMisses, 1);
+  assert.equal(f.round.step, 0);
+  for (const ingredient of ["Flour", "Butter", "Lemon zest"]) f.act("guest", "add", ingredient);
+  assert.deepEqual(bakeCarryView(f.round, "host", true).recipe, []);
+  f.act("guest", "add", "Honey");
+  assert.equal(f.round.step, 3);
+  for (const ingredient of ["Honey", "Oats", "Vanilla"]) f.act("host", "add", ingredient);
+  assert.equal(f.round.phase, "oven");
+});
+
+function prepare(f) {
+  for (const ingredient of ["Flour", "Butter", "Lemon zest"]) f.act("guest", "add", ingredient);
+  for (const ingredient of ["Honey", "Oats", "Vanilla"]) f.act("host", "add", ingredient);
+  f.act("guest", "tray");
+  f.act("host", "oven", null, 2000);
+}
+
+test("a premature pull keeps the heat, a disconnect pauses, and a late batch is usable", () => {
+  const f = fixture();
+  prepare(f);
+  f.act("host", "pull", null, 3700);
+  assert.equal(f.round.heat, 1700);
+  assert.equal(f.round.ovenAt, 0);
+  f.act("host", "oven", null, 4000);
+  f.room.guest.socket = null;
+  const paused = pauseBakeCarry(f.round, f.room, 5200);
+  assert.equal(paused.ovenAt, 0);
+  assert.equal(ovenHeat(paused, 30000), 2900);
+  f.room.guest.socket = { readyState: 1 };
+  f.act("host", "pull", null, 4000 + DARK_AT);
+  assert.equal(f.round.phase, "lift");
+  assert.equal(f.round.ovenResult, "toasty");
+});
+
+test("both grip the tray, an uneven carry spills, and both positions govern delivery and the toast", () => {
+  const f = fixture();
+  prepare(f);
+  f.act("host", "pull", null, 2000 + GOLD_AT + 25);
+  assert.equal(f.round.ovenResult, "golden");
+  f.act("host", "grip");
+  assert.equal(f.round.phase, "lift");
+  f.act("guest", "grip", null, 11000);
+  let round = f.round;
+  Object.assign(f.room.host, { x: 4.9, z: -3.4, speed: 2.3 });
+  for (let t = 12100; t <= 16500; t += 210) round = trackBakeCarry(round, f.room, t);
+  assert.equal(round.spills, 1);
+  assert.ok(round.dropped);
+  const message = (role, action, value, tea) => {
+    round = playBakeCarry(round, f.room, role, { round: round.round, action, value, tea }, 18000);
+  };
+  message("guest", "pickup");
+  assert.ok(round.dropped);
+  for (const role of ["host", "guest"]) Object.assign(f.room[role], round.dropped, { speed: 0 });
+  message("guest", "pickup");
+  assert.equal(round.dropped, null);
+  assert.equal(restoreBakeCarry(round).spills, 1);
+  for (let leg = 0; leg < 3; leg++) {
+    for (const role of ["host", "guest"]) Object.assign(f.room[role], carrierStop(round, role));
+    const next = trackBakeCarry(round, f.room, 19000 + leg * 1200);
+    assert.ok(bakeProgressChanged(round, next));
+    round = next;
+  }
+  assert.equal(round.phase, "serve");
+  message("host", "serve", "Heart", "Mint tea");
+  assert.equal(round.tableMisses.host, 1);
+  message("host", "serve", "Flower", "Mint tea");
+  message("guest", "serve", "Heart", "Honey tea");
+  assert.equal(round.phase, "toast");
+  message("host", "cheers");
+  assert.equal(round.phase, "toast");
+  f.room.guest.x -= 1;
+  const stillWaiting = round;
+  message("guest", "cheers");
+  assert.equal(round, stillWaiting);
+  Object.assign(f.room.guest, serviceSeat("guest"));
+  message("guest", "cheers");
+  assert.equal(round.phase, "done");
+  assert.deepEqual(bakeCarryView(round, "host", true).scores, { recipe: 100, bake: 100, carry: 85, serve: 90 });
+});

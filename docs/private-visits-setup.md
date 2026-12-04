@@ -208,5 +208,8 @@ The same Worker also serves Hide & Dash After Dark and Kitty’s Keepsake Box.
 The live health endpoint reports `afterDarkAvailable` and
 `keepsakeBoxAvailable`. Use the same client release on both devices.
 
+Bake, Carry & Serve uses the same Worker and existing visit accounts. Health
+reports `bakeCarryAvailable`, and both players need the updated client.
+
 Older services keep their existing activities available.
 A successful GitHub Pages deployment publishes only the client, not this Worker.

@@ -1,3 +1,4 @@
+import { bakeCarryView, bakePair, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
 import { advanceKeepsakeBox, keepsakeBoxView, keepsakePair, newKeepsakeBox, restoreKeepsakeBox } from "../shared/keepsake-box.mjs";
 import { advanceHideDash, hideDashActor, hideDashAvailable, hideDashView, nightAvailable, newHideDash, restoreHideDash } from "../shared/hide-dash.mjs";
 import { MAX_VISIT_MESSAGE_BYTES, MAX_VOICE_MESSAGE_BYTES } from "../shared/visit-voice.mjs";
@@ -90,6 +91,11 @@ export function createVisitService({
       room.keepsakeBox = updatedBox;
       dirty();
     }
+    const updatedBake = pauseBakeCarry(room.bakeCarry, room, now());
+    if (updatedBake !== room.bakeCarry) {
+      room.bakeCarry = updatedBake;
+      dirty();
+    }
     room.revision++;
     const state = snapshot(room);
     const trail = room.clueTrail ?? newClueTrail();
@@ -102,6 +108,7 @@ export function createVisitService({
         villageMarket: villageMarketView(market, a.id),
         players: state.players.map((actor) => hideDashActor(actor, room.hideDash, a.id)),
         ...(a.hideDashReady ? { hideDash: hideDashView(room.hideDash ?? newHideDash(), a.id, dashAvailable, nightAvailable(room)) } : {}),
+        ...(a.bakeCarryReady ? { bakeCarry: bakeCarryView(room.bakeCarry ?? newBakeCarry(), a.id, bakePair(room)) } : {}),
         ...(a.detailReady ? { keepsakeBox: keepsakeBoxView(room.keepsakeBox ?? newKeepsakeBox(), a.id, keepsakePair(room)) } : {}),
       });
     }
@@ -188,6 +195,7 @@ export function createVisitService({
           benchTea: restoreBenchTea(r.benchTea),
           hideDash: restoreHideDash(r.hideDash),
           keepsakeBox: restoreKeepsakeBox(r.keepsakeBox),
+          bakeCarry: restoreBakeCarry(r.bakeCarry),
           villageMarket: restoreVillageMarket(r.villageMarket),
         });
       }
@@ -236,7 +244,7 @@ export function createVisitService({
         {
           ok: true,
           protocol: 1,
-          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true } : {}),
+          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true } : {}),
         },
         allowed.has(origin) ? origin : null,
       );
@@ -585,6 +593,7 @@ export function createVisitService({
         player.socket = ws;
         player.hideDashReady = !!player.profile && m.hideDash === true;
         player.detailReady = !!player.profile && m.detailPlay === true;
+        player.bakeCarryReady = !!player.profile && m.bakeCarry === true;
         player.disconnectedAt = 0;
         player.budget = 1.5;
         player.lastMove = now();
