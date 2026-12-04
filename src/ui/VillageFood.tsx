@@ -190,7 +190,8 @@ export function VillageBaking() {
       </ol>
       <p className="village-food-cue" role="status">
         {!practice && status !== "online" ? "Waiting for your visit to reconnect."
-          : !here || route ? "Walking to the café counter."
+          : route ? "Walking to your café spot."
+          : !here ? "Walk to your marked spot to begin."
           : moving ? `${practice ? "Your character is" : CAFE_ACTIONS[moving].actor === "host" ? "Nancy is" : "Melody is"} ${ACTIVE_TEXT[moving]}`
           : stage === "served" ? SERVED
           : !practice && !partner ? "Waiting for your partner at the counter."

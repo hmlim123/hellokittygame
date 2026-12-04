@@ -993,7 +993,7 @@ function Destination() {
       <ringGeometry args={[0.24, 0.36, 28]} />
       <meshBasicMaterial color={label ? "#972970" : "#c57b9f"} />
     </mesh>
-    {label && <Html center position={[end.x, 0.32, end.z]} zIndexRange={[5, 1]} style={{ pointerEvents: "none" }}>
+    {label && <Html center position={[end.x, path.length ? 0.32 : 0.10, end.z]} zIndexRange={[5, 1]} style={{ pointerEvents: "none" }}>
       <span className="village-route-marker" data-guided-route={path.length > 0 ? "walking" : "arrived"}>{label}</span>
     </Html>}
   </>;
