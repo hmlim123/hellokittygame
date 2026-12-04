@@ -200,7 +200,8 @@ def play_minigames(host, guest, ready, back, results):
     host_trail.get_by_role('button', name='Share my clue', exact=True).tap()
     reload_guest()
     guest.get_by_role('button', name='Read your partner’s clue', exact=True).tap()
-    guest_trail = open_activity(guest, trail_name)
+    guest_trail = guest.get_by_role('dialog', name='Choose an activity', exact=True).get_by_text(trail_name, exact=True).locator('..')
+    expect(guest_trail).to_have_attribute('open', '')
     guest_trail.get_by_text('Your partner’s clue', exact=True).wait_for()
     assert guest_trail.get_by_role('group', name='Clue trail landmarks').count() == 0
     guest_trail.get_by_role('button', name='Share my clue', exact=True).tap()
@@ -250,7 +251,8 @@ def play_minigames(host, guest, ready, back, results):
     host_match.get_by_role('button', name='Rose', exact=True).tap()
     reload_guest()
     guest.get_by_role('button', name='Pick your petal', exact=True).tap()
-    guest_match = open_activity(guest, match_name)
+    guest_match = guest.get_by_role('dialog', name='Choose an activity', exact=True).get_by_text(match_name, exact=True).locator('..')
+    expect(guest_match).to_have_attribute('open', '')
     guest_match.get_by_text('Your partner has picked. Now choose your flower.', exact=True).wait_for()
     assert guest_match.get_by_text('You matched', exact=False).count() == 0
     guest_match.get_by_role('button', name='Rose', exact=True).tap()

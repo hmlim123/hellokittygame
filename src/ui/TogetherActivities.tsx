@@ -82,7 +82,7 @@ export function TogetherActivities() {
     const player = s.players.find((p) => p.id === s.role);
     return !!player && atMarketSpot(player, player.id);
   });
-  const pickerTrigger = useRef<HTMLElement | null>(null);
+  const activityButton = useRef<HTMLButtonElement>(null);
   const cluePanel = useRef<HTMLDetailsElement>(null);
   const petalPanel = useRef<HTMLDetailsElement>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -135,9 +135,7 @@ export function TogetherActivities() {
     if (!optionsOpen || !pendingActivity) return;
     const frame = requestAnimationFrame(() => {
       const panel = pendingActivity === "clue" ? cluePanel.current : petalPanel.current;
-      if (!panel) return;
-      panel.open = true;
-      const summary = panel.querySelector("summary");
+      const summary = panel?.querySelector("summary");
       summary?.scrollIntoView({ block: "nearest" });
       summary?.focus({ preventScroll: true });
     });
@@ -236,9 +234,8 @@ export function TogetherActivities() {
     setOptionsOpen(false);
     openVillageBaking();
   }
-  function openPendingActivity(trigger: HTMLButtonElement) {
+  function openPendingActivity() {
     useVillageMotion.getState().stop();
-    pickerTrigger.current = trigger;
     setPhotoExpanded(false);
     setPendingActivity(clueWaiting ? "clue" : "petal");
     setOptionsOpen(true);
@@ -266,10 +263,9 @@ export function TogetherActivities() {
   );
   return (
     <section className="together-activities" aria-label="Time together">
-      <button type="button" className="activity-launch" aria-haspopup="dialog" aria-expanded={optionsOpen}
-        onClick={(event) => {
+      <button type="button" ref={activityButton} className="activity-launch" aria-haspopup="dialog" aria-expanded={optionsOpen}
+        onClick={() => {
           useVillageMotion.getState().stop();
-          pickerTrigger.current = event.currentTarget;
           setPhotoExpanded(false);
           setPendingActivity(null);
           setOptionsOpen(true);
@@ -294,7 +290,7 @@ export function TogetherActivities() {
         <button className="activity-turn" disabled={disabled || !sceneReady} onClick={goBake}>Join at the café</button>
       )}
       {available && !optionsOpen && (clueWaiting || petalWaiting) && (
-        <button className="activity-turn" disabled={disabled} onClick={(event) => openPendingActivity(event.currentTarget)}>
+        <button className="activity-turn" disabled={disabled} onClick={openPendingActivity}>
           {clueWaiting || "Pick your petal"}
         </button>
       )}
@@ -316,7 +312,7 @@ export function TogetherActivities() {
       <ClueTrailRoute />
       {optionsOpen && <ActivityPicker
         initial={pendingActivity ? "games" : "all"}
-        returnFocus={pickerTrigger.current}
+        returnFocus={activityButton.current}
         onClose={() => setOptionsOpen(false)}
         onFilter={() => setPhotoExpanded(false)}
         description={available ? `Choose something to play with ${partnerName ?? "your friend"}.` : "Shared activities are unavailable on this village service."}
@@ -368,8 +364,8 @@ export function TogetherActivities() {
           </>,
           games: <>
             <HideDashEntry onStart={() => setOptionsOpen(false)} />
-            <ClueTrail panelRef={cluePanel} />
-            <PetalMatch panelRef={petalPanel} />
+            <ClueTrail panelRef={cluePanel} initiallyOpen={pendingActivity === "clue"} />
+            <PetalMatch panelRef={petalPanel} initiallyOpen={pendingActivity === "petal"} />
           </>,
           village: <>
             {marketAvailable && <ActivityAction title="Little Village Market" description="Fill your partner’s order and hand over the parcel."

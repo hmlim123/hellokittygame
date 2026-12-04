@@ -42,7 +42,7 @@ export function ClueTrailRoute() {
   );
 }
 
-export function ClueTrail({ panelRef }: { panelRef: Ref<HTMLDetailsElement> }) {
+export function ClueTrail({ panelRef, initiallyOpen }: { panelRef: Ref<HTMLDetailsElement>; initiallyOpen?: boolean }) {
   const trail = useVisitsStore((s) => s.clueTrail);
   const online = useVisitsStore((s) => s.status === "online");
   if (!trail) return null;
@@ -51,7 +51,7 @@ export function ClueTrail({ panelRef }: { panelRef: Ref<HTMLDetailsElement> }) {
   const otherGuess = clueStop(trail.partnerGuess);
 
   return (
-    <details name="village-activity" ref={panelRef}>
+    <details name="village-activity" ref={panelRef} open={initiallyOpen}>
       <summary>Village clue trail</summary>
       {completed ? (
         <>
