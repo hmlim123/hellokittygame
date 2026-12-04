@@ -2,11 +2,13 @@ import { useEffect, useRef, type ReactNode } from "react";
 export function Dialog({
   title,
   onClose,
+  closeLabel,
   children,
   className = "",
 }: {
   title: string;
   onClose: () => void;
+  closeLabel?: string;
   children: ReactNode;
   className?: string;
 }) {
@@ -32,7 +34,7 @@ export function Dialog({
     >
       <button
         className="close-dialog"
-        aria-label={`Close ${title}`}
+        aria-label={closeLabel ?? `Close ${title}`}
         onClick={onClose}
       >
         ×

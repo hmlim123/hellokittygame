@@ -1,6 +1,7 @@
 import { playingBakeCarry } from "./BakeCarry";
 import { hideDashHeld, isHideDashActive } from "../../shared/hide-dash.mjs";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ActivityAction, ActivityPicker } from "./ActivityPicker";
 import { ThumbControl } from "./ThumbControl";
 import { useGameStore } from "../game/store";
 import {
@@ -68,6 +69,8 @@ export function VillageGuide() {
   );
 }
 export function VillageControls() {
+  const [practicePicker, setPracticePicker] = useState(false);
+  const practiceTrigger = useRef<HTMLButtonElement>(null);
   const bakePlaying = useVisitsStore(playingBakeCarry);
   const dashPlaying = useVisitsStore((s) => isHideDashActive(s.hideDash));
   const held = useVisitsStore((s) => hideDashHeld(s.hideDash, s.role));
@@ -134,11 +137,13 @@ export function VillageControls() {
               <span aria-hidden="true">♡</span>
             </button>
             <div className="village-small-actions">
-              {(!partner || !canBakeTogether) && <button disabled={!ready} onClick={() => openVillageBaking("practice")}>
-                Practice baking
+              {(!partner || !canBakeTogether) && <button className="activity-launch" ref={practiceTrigger} disabled={!ready}
+                aria-haspopup="dialog" aria-expanded={practicePicker} onClick={() => {
+                  useVillageMotion.getState().stop();
+                  setPracticePicker(true);
+                }}>
+                {partner ? "Practice activities" : "Activities"}
               </button>}
-              {(!partner || !canBakeTogether) && <button className="album-practice-entry" disabled={!ready}
-                onClick={() => openVillageAlbum("practice")}>Practice photo album</button>}
               <button disabled={!ready} onClick={() => open("village")}>
                 Places & memories
               </button>
@@ -149,6 +154,17 @@ export function VillageControls() {
           </div>
         </div>
       )}
+      {practicePicker && !picnic && !baking && !album && <ActivityPicker
+        onClose={() => setPracticePicker(false)}
+        returnFocus={practiceTrigger.current}
+        description="Play on your own while your friend is away."
+        groups={{
+          food: <ActivityAction title="Practice baking" description="Bake a batch of cookies and set up a picnic."
+            onClick={() => { setPracticePicker(false); openVillageBaking("practice"); }} />,
+          photos: <ActivityAction title="Practice photo album" description="Set up and take three village photos."
+            onClick={() => { setPracticePicker(false); openVillageAlbum("practice"); }} />,
+        }}
+      />}
       {!picnic && !baking && !album && <p className="village-input-note">
         Tap a place to walk there · Arrow keys / WASD also work
       </p>}

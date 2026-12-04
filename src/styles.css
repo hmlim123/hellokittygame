@@ -2479,14 +2479,11 @@ main[data-view-only="true"] :is(.scene-container, .stage) {
   gap: 4px;
   pointer-events: none;
 }
-.village-social :is(button, summary, form, .together-options > div) {
+.village-social :is(button, summary, form) {
   pointer-events: auto;
 }
 .village-social[hidden] {
   display: none;
-}
-.village-social:has(.together-options[open]) {
-  z-index: 13;
 }
 .village-social-buttons, .together-activities {
   display: flex;
@@ -2508,7 +2505,7 @@ main[data-view-only="true"] :is(.scene-container, .stage) {
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-.together-options > div, .village-social .village-message {
+.village-social .village-message {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
@@ -2521,20 +2518,6 @@ main[data-view-only="true"] :is(.scene-container, .stage) {
   box-shadow: 0 4px 12px #2e172422;
 }
 .village-social .village-message { z-index: 2; }
-.together-options > div { max-height: min(320px, 38dvh); overflow: auto; overscroll-behavior: contain; }
-.together-options .visit-emotes { margin: 0; }
-.together-options > div > label { display: block; margin-top: 8px; }
-.together-options select { min-height: 44px; }
-.together-options a[download] {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  color: var(--accent);
-  background: #fffaf4;
-}
 .village-social-status {
   margin: 0;
   padding: 8px;

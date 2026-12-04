@@ -6,6 +6,21 @@ from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
 
+def open_activities(page):
+    picker = page.get_by_role('dialog', name='Choose an activity', exact=True)
+    if not picker.is_visible():
+        page.get_by_role('button', name='Activities', exact=True).tap()
+    expect(picker).to_be_visible()
+    return picker
+
+
+def close_activities(page):
+    picker = page.get_by_role('dialog', name='Choose an activity', exact=True)
+    if picker.is_visible():
+        picker.get_by_role('button', name='Close activities', exact=True).tap()
+    expect(picker).to_have_count(0)
+
+
 def play_bake_carry(host, guest, results):
     pages = [host, guest]
     rounds = [page.get_by_role('region', name='Bake, Carry & Serve round', exact=True) for page in pages]
@@ -22,12 +37,19 @@ def play_bake_carry(host, guest, results):
         for panel in rounds:
             button(panel, name).tap(timeout=20000)
 
-    host.get_by_text('Activities', exact=True).tap()
-    host.get_by_text('Bake, Carry & Serve', exact=True).tap()
+    picker = open_activities(host)
+    picker.get_by_role('button', name='Food & tea', exact=True).tap()
+    expect(picker.get_by_role('button', name='Food & tea', exact=True)).to_have_attribute('aria-pressed', 'true')
+    host.screenshot(path=str(results/'nancy-activity-picker.png'))
+    picker.get_by_text('Bake, Carry & Serve', exact=True).tap()
     button(host, 'Garden tea').tap()
     phase('invite')
     button(melody, 'Accept café challenge').tap()
     phase('recipe')
+    expect(nancy.locator('[aria-current=step]')).to_have_text('Recipe')
+    button(nancy, 'End order').tap()
+    expect(nancy.get_by_text('End this order for both players?', exact=True)).to_be_visible()
+    button(nancy, 'Keep playing').tap()
     for panel in rounds:
         walk = button(panel, 'Walk to my café spot')
         if walk.count():
@@ -90,12 +112,14 @@ def play_bake_carry(host, guest, results):
         button(melody, f'Walk to {place}').tap(timeout=30000)
         print(f'Both players agreed to walk to {place}', flush=True)
     phase('serve')
+    for page in pages:
+        page.wait_for_function("document.querySelector('#world canvas').dataset.villageRoute === '0'")
     for panel, cookie, tea in [(nancy, 'Flower', 'Mint tea'), (melody, 'Heart', 'Honey tea')]:
-        walk = button(panel, 'Walk to my place setting')
-        if walk.count():
-            walk.tap()
-        panel.get_by_label('Cookie', exact=True).select_option(cookie)
-        panel.get_by_label('Tea', exact=True).select_option(tea)
+        for group, choice in [('Cookie', cookie), ('Tea', tea)]:
+            picks = panel.get_by_role('group', name=group, exact=True)
+            radio = picks.get_by_role('radio', name=choice, exact=True)
+            radio.locator('..').tap()
+            expect(radio).to_be_checked()
         button(panel, 'Serve my setting').tap()
     phase('toast')
     for page in pages:
@@ -122,22 +146,40 @@ def play_bake_carry(host, guest, results):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     host.screenshot(path=str(results/'nancy-bake-carry-mobile.png'))
     button(nancy, 'Choose another order').tap()
-    host.get_by_text('Activities', exact=True).tap()
+    open_activities(host)
     host.get_by_text('Bake, Carry & Serve', exact=True).tap()
     button(host, 'Berry gathering').tap()
     expect(melody.get_by_text('Berry gathering', exact=True)).to_be_visible()
     button(melody, 'Decline order').tap()
     expect(nancy).to_have_count(0)
+    picker = open_activities(host)
+    photos = picker.get_by_role('button', name='Photos', exact=True)
+    host.set_viewport_size({'width': 320, 'height': 568})
+    photos.tap()
+    expect(photos).to_have_attribute('aria-pressed', 'true')
+    expect(picker.get_by_role('button', name='Village photo album', exact=True)).to_be_visible()
+    expect(picker.get_by_text('Bake, Carry & Serve', exact=True)).to_have_count(0)
+    assert host.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    world = host.locator('#world canvas')
+    before = world.get_attribute('data-village-x')
+    host.keyboard.press('h')
+    host.keyboard.press('ArrowRight')
+    expect(host.locator('main')).to_have_attribute('data-view-only', 'false')
+    assert abs(float(world.get_attribute('data-village-x')) - float(before)) < .05
+    host.keyboard.press('Escape')
+    expect(picker).to_have_count(0)
+    expect(host.get_by_role('button', name='Activities', exact=True)).to_be_focused()
+    print('PASS category filters fit a 320-pixel viewport and Escape returns focus to Activities', flush=True)
     print('PASS both carry to their seats, serve different settings, toast and score in the same canvas, and can choose a new order', flush=True)
 
 
 def play_minigames(host, guest, ready, back, results):
     def open_activity(page, name):
         page.bring_to_front()
-        for title in ['Activities', name]:
-            summary = page.get_by_text(title, exact=True)
-            if not summary.locator('..').evaluate('details => details.open'):
-                summary.tap()
+        open_activities(page)
+        summary = page.get_by_text(name, exact=True)
+        if not summary.locator('..').evaluate('details => details.open'):
+            summary.tap()
         return page.get_by_text(name, exact=True).locator('..')
 
     def reload_guest():
@@ -183,7 +225,7 @@ def play_minigames(host, guest, ready, back, results):
     for page, trail in [(host, host_trail), (guest, guest_trail)]:
         page.bring_to_front()
         trail.get_by_text(f'You solved it! Meet at {place} and find one ribbon each.', exact=True).wait_for()
-        page.get_by_text('Activities', exact=True).tap()
+        close_activities(page)
         walk = page.get_by_role('button', name=f'Walk to {place} for the clue trail', exact=True)
         if walk.count():
             walk.tap()
@@ -224,16 +266,14 @@ def play_minigames(host, guest, ready, back, results):
     for page in [host, guest]:
         page.bring_to_front()
         page.get_by_text('1 match in 2 rounds together', exact=True).wait_for()
-        page.get_by_text('Activities', exact=True).tap()
+        close_activities(page)
     print('PASS secret flower choices after refresh, a match and a replay with different choices',flush=True)
 
 
 def play_bench_tea(host, guest, ready, back, results):
     def sit(page):
         page.bring_to_front()
-        activities = page.get_by_text('Activities', exact=True)
-        if not activities.locator('..').evaluate('el => el.open'):
-            activities.tap()
+        open_activities(page)
         bench = page.get_by_text('Bench tea', exact=True)
         if not bench.locator('..').evaluate('el => el.open'):
             bench.tap()
@@ -304,9 +344,7 @@ def play_market(host, guest, ready, back, results):
         if nearby.is_visible():
             nearby.tap()
         else:
-            activities = page.get_by_text('Activities', exact=True)
-            if not activities.locator('..').evaluate('el => el.open'):
-                activities.tap()
+            open_activities(page)
             page.get_by_role('button', name='Little Village Market', exact=True).tap()
         return page.get_by_role('dialog', name='Little Village Market', exact=True)
 
@@ -397,7 +435,7 @@ def play_photo_album(host, guest, ready, back, results):
 
     def open_album(page):
         page.bring_to_front()
-        page.get_by_text('Activities', exact=True).tap()
+        open_activities(page)
         page.get_by_role('button', name='Village photo album', exact=True).tap()
 
     def draft(page):
@@ -603,7 +641,7 @@ def play_hide_dash(host, guest, ready):
     tap(host, host.get_by_role('button',name='Accept call',exact=True))
     for page in [host, guest]:
         page.get_by_text('Voice connected',exact=True).wait_for(timeout=40000)
-    tap(host, host.get_by_text('Activities',exact=True))
+    open_activities(host)
     tap(host, host.get_by_text('Hide & Dash',exact=True))
     tap(host, host.get_by_role('button',name='I’ll hide',exact=True))
     tap(guest, button(guest, 'Accept Hide & Dash'))
@@ -664,7 +702,7 @@ def play_detail_activities(host, guest, ready, results):
     def button(panel, text):
         return panel.get_by_role('button',name=text,exact=True)
 
-    tap(host,host.get_by_text('Activities',exact=True))
+    open_activities(host)
     tap(host,host.get_by_text('Hide & Dash After Dark',exact=True))
     tap(host,host.get_by_role('button',name='Hide after dark',exact=True))
     tap(guest,button(dash(guest),'Accept Hide & Dash'))
@@ -1097,14 +1135,13 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                             window.picnicToastSeen = true;
                     }).observe(canvas, { attributes: true, attributeFilter: ['data-host-picnic', 'data-guest-picnic'] });
                 }""")
-            for page in [host,guest]:
-                page.bring_to_front()
-                page.get_by_text('Activities',exact=True).tap()
-                assert page.locator('details.together-options[open]').count()==1
+            host.bring_to_front()
+            open_activities(host)
+            guest.bring_to_front()
             guest.get_by_role('button',name='Cheers',exact=True).tap()
             for page in [host,guest]:
                 page.wait_for_function('window.picnicToastSeen === true',timeout=15000)
-                page.locator('details.together-options[open]').wait_for(state='detached')
+                expect(page.get_by_role('dialog', name='Choose an activity', exact=True)).to_have_count(0)
                 assert page.locator('.notification.village-notice:visible').count()==0
             host.bring_to_front()
             host.screenshot(path=str(results/'accounts-tea-together.png'))
@@ -1117,8 +1154,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             for page, garden_x in [(host, 5.5), (guest, 6.5)]:
                 page.bring_to_front()
                 if page == guest:
-                    activities = guest.get_by_text('Activities',exact=True)
-                    activities.tap()
+                    open_activities(guest)
                     guest.get_by_text('A photo together',exact=True).tap()
                     shutter = guest.get_by_role('button',name='Take our photo',exact=True)
                     assert shutter.is_disabled(), 'Both players need to be in frame'
@@ -1127,7 +1163,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                         .some(button => button.textContent.trim() === 'Take our photo' && !button.disabled)
                     """,timeout=60000)
                     guest.get_by_text('A photo together',exact=True).tap()
-                    activities.tap()
+                    close_activities(guest)
                 page.get_by_role('button',name='Garden',exact=True).tap()
                 page.wait_for_function("""x => {
                     const d = document.querySelector('#world canvas').dataset;
@@ -1145,7 +1181,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             assert host.evaluate("JSON.parse(localStorage.getItem('kitty-nancy-cozy-v1')).village.flowers") == [True, True, True]
             print('PASS both players walk to Pip’s garden, water different beds and see the same blooms',flush=True)
 
-            host.get_by_text('Activities',exact=True).tap()
+            open_activities(host)
             host.get_by_role('button',name='High-five ♡',exact=True).tap()
             guest.wait_for_function("document.querySelector('#world canvas').dataset.guestTogether==='highfive'",timeout=12000)
             host.get_by_role('button',name='Bake together',exact=True).tap()
@@ -1189,7 +1225,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             for workbench in [guest_baking,host_baking]:
                 workbench.get_by_role('button',name='Leave the counter',exact=True).tap()
             print('PASS the café recipe, both visible partner animations, the warm oven, and the shared picnic tray',flush=True)
-            host.get_by_text('Activities',exact=True).tap()
+            open_activities(host)
             host.get_by_text('A photo together',exact=True).tap()
             host.get_by_label('Our pose',exact=True).select_option('lean')
             host.get_by_label('Our atmosphere',exact=True).select_option('sunset')
@@ -1204,7 +1240,6 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 assert photo.format=='PNG' and photo.size==(800,960), 'Download must be the framed postcard PNG'
             host.get_by_label('Our pose',exact=True).select_option('wave')
             host.get_by_label('Our atmosphere',exact=True).select_option('rain')
-            guest.wait_for_function("[...document.querySelectorAll('select')].some(s=>s.value==='rain')")
             keep=host.get_by_role('button',name='Keep on Nancy’s wall',exact=True)
             keep.click()
             host.get_by_text('Kept on Nancy’s wall ♡',exact=True).wait_for()
@@ -1214,15 +1249,16 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 return postcard.background === 'sunset' && postcard.pose === 'lean';
             }""")
             guest.bring_to_front()
-            guest.get_by_text('Activities',exact=True).tap()
+            open_activities(guest)
             guest.get_by_text('A photo together',exact=True).tap()
+            expect(guest.get_by_label('Our atmosphere', exact=True)).to_have_value('rain')
             with guest.expect_download() as download:
                 guest.get_by_role('link',name='Download our photo PNG',exact=True).tap(timeout=20000)
             with Image.open(download.value.path()) as photo:
                 assert photo.format=='PNG' and photo.size==(800,960)
             assert guest.get_by_role('button',name='Keep on Nancy’s wall',exact=True).count()==0
             for page in [host,guest]:
-                page.get_by_text('Activities',exact=True).tap()
+                close_activities(page)
             for width, height in [(320, 568), (844, 390)]:
                 host.set_viewport_size({'width':width,'height':height})
                 assert host.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -1232,8 +1268,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                     box = button.bounding_box()
                     assert box and box['height'] >= 44 and box['width'] >= 44
                     assert box['x'] >= 0 and box['x'] + box['width'] <= width + 1
-                activities = host.get_by_text('Activities',exact=True)
-                activities.tap()
+                open_activities(host)
                 weather = host.get_by_label('Our atmosphere',exact=True)
                 weather.scroll_into_view_if_needed()
                 assert weather.evaluate("""control => {
@@ -1242,7 +1277,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                         (rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2,
                     ));
                 }"""), 'The activity controls must sit above the walk controls'
-                activities.tap()
+                close_activities(host)
                 host.screenshot(path=str(results/f'accounts-village-{width}.png'))
             host.set_viewport_size({'width':390,'height':844})
             print('PASS paired gestures, role-specific baking handoff, both photos, once-only wall save and capture metadata',flush=True)
@@ -1263,10 +1298,10 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
 
             for page, stop in [(host, 'Pip’s garden'), (guest, 'Little plaza')]:
                 page.bring_to_front()
-                page.get_by_text('Activities',exact=True).tap()
+                open_activities(page)
                 page.get_by_text('Postcard walk',exact=True).tap()
                 page.get_by_role('group',name='Your postcard stop').get_by_role('button',name=stop,exact=True).tap()
-                page.get_by_text('Activities',exact=True).tap()
+                close_activities(page)
             for page in [host,guest]:
                 walk_to_postcard_stop(page,'Pip’s garden',6,3.7)
             host.bring_to_front()
@@ -1281,7 +1316,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             guest.get_by_role('button',name='Add stamp 2 of 2',exact=True).tap()
             for page in [host, guest]:
                 page.bring_to_front()
-                page.get_by_text('Activities',exact=True).tap()
+                open_activities(page)
                 trail = page.get_by_text('Postcard walk',exact=True)
                 if trail.evaluate('(el) => !el.parentElement.open'):
                     trail.tap()
@@ -1296,12 +1331,12 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             assert host.get_by_role('button',name='Walk postcard kept',exact=True).is_disabled()
             assert guest.get_by_role('button',name='Keep walk postcard',exact=True).count()==0
             for page in [host, guest]:
-                page.get_by_text('Activities',exact=True).tap()
+                close_activities(page)
             print('PASS two chosen landmarks, shared stamps across refresh, a postcard download and Nancy’s wall save',flush=True)
 
             for page, color in [(host, 'Rose'), (guest, 'Lavender')]:
                 page.bring_to_front()
-                page.get_by_text('Activities',exact=True).tap()
+                open_activities(page)
                 page.get_by_text('Lantern evening',exact=True).tap()
                 page.get_by_role('group',name='Your lantern color').get_by_role('button',name=color,exact=True).tap()
             host.bring_to_front()
@@ -1319,7 +1354,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                     return d.hostLantern === 'rose-lit' && d.guestLantern === 'lavender-lit';
                 }""")
                 assert page.get_by_label('Our atmosphere',exact=True).input_value() == 'sunset'
-                page.get_by_text('Activities',exact=True).tap()
+                close_activities(page)
             host.bring_to_front()
             host.screenshot(path=str(results/'accounts-lantern-evening.png'))
             print('PASS each partner lights their chosen lantern, both render and share the same sunset',flush=True)

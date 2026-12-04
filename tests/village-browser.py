@@ -136,7 +136,9 @@ with sync_playwright() as p:
         phone.screenshot(path=f'/tmp/kitty-village-touch-{width}.png', full_page=True)
         if width == 320:
             game_save = phone.evaluate("JSON.parse(localStorage.getItem('kitty-nancy-cozy-v1')).cookie")
-            phone.get_by_role('button',name='Practice baking',exact=True).tap()
+            phone.get_by_role('button',name='Activities',exact=True).tap()
+            picker = phone.get_by_role('dialog',name='Choose an activity',exact=True)
+            picker.get_by_role('button',name='Practice baking',exact=True).tap()
             cafe = phone.get_by_role('region',name='Bake together at the café',exact=True)
             cafe.get_by_text('Prepare the dough.',exact=True).wait_for(timeout=50000)
             original_canvas = phone.locator('#world canvas').element_handle()

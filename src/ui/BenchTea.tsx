@@ -18,17 +18,15 @@ export function BenchTea({ busy }: { busy: boolean }) {
   if (!supported || !role) return null;
 
   return (
-    <details>
+    <details name="village-activity">
       <summary>Bench tea</summary>
       {seated ? <p>Use the bench controls to share a toast.</p> : (
         <>
           <p>Meet by the bench near the plaza. Take a seat and raise your cups together.</p>
           {atSeat ? (
-            <button disabled={!online || !ready || busy} onClick={(event) => {
+            <button disabled={!online || !ready || busy} onClick={() => {
               useVillageMotion.getState().stop();
               useVisitsStore.getState().benchTeaAction("sit");
-              const menu = event.currentTarget.closest("details.together-options");
-              if (menu instanceof HTMLDetailsElement) menu.open = false;
             }}>Sit at the tea bench</button>
           ) : (
             <button disabled={!online || !ready} onClick={() => {

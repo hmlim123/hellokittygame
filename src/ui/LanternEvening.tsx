@@ -33,7 +33,7 @@ export function LanternEvening() {
   const lanternAction = useVisitsStore.getState().lanternAction;
 
   return (
-    <details>
+    <details name="village-activity">
       <summary>Lantern evening</summary>
       {completed ? (
         <>

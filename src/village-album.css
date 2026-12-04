@@ -151,8 +151,6 @@
   border-radius: 5px;
 }
 @media (max-width: 640px) {
-  .village-small-actions:has(.album-practice-entry) { flex-wrap: wrap; }
-  .village-small-actions .album-practice-entry { flex-basis: 100%; order: 1; }
   .album-shoots button { padding-inline: 6px; }
   .album-heading { gap: 4px; }
   .album-heading h2 { font-size: 1.16rem; }

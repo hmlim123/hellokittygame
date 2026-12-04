@@ -18,27 +18,29 @@ function canStart({ status, hideDash, players, benchTea, keepsakeBox }: ReturnTy
     (!keepsakeBox || ["idle", "open"].includes(keepsakeBox.phase));
 }
 
-export function HideDashEntry() {
+export function HideDashEntry({ onStart }: { onStart?: () => void }) {
   const available = useVisitsStore((s) => !!s.hideDash?.available && s.hideDash.phase === "idle");
   const startable = useVisitsStore(canStart);
   const night = useVisitsStore((s) => s.hideDash?.night);
   return available && (<>
 
-    <details className="hide-dash-entry">
-      <summary>Hide &amp; Dash</summary>
+    <details name="village-activity" className="hide-dash-entry">
+      <summary><span><strong>Hide &amp; Dash</strong>
+        <small>Find each other and race for the bell.</small></span></summary>
       <p>Hide in the village or Kitty’s house. Find your friend, then race for the bell or catch their ribbon.</p>
       <div className="hide-dash-actions">
-        <button disabled={!startable} onClick={() => useVisitsStore.getState().hideDashAction("invite-hide")}>I’ll hide</button>
-        <button disabled={!startable} onClick={() => useVisitsStore.getState().hideDashAction("invite-seek")}>I’ll seek</button>
+        <button disabled={!startable} onClick={() => { useVisitsStore.getState().hideDashAction("invite-hide"); onStart?.(); }}>I’ll hide</button>
+        <button disabled={!startable} onClick={() => { useVisitsStore.getState().hideDashAction("invite-seek"); onStart?.(); }}>I’ll seek</button>
       </div>
       {!startable && <p>Meet in the village and stand up from the tea bench to start.</p>}
     </details>
-    {night && <details className="hide-dash-entry">
-      <summary>Hide &amp; Dash After Dark</summary>
+    {night && <details name="village-activity" className="hide-dash-entry">
+      <summary><span><strong>Hide &amp; Dash After Dark</strong>
+        <small>Seek by flashlight in the lantern-lit village.</small></span></summary>
       <p>Hide in the lantern-lit village. The seeker sweeps a flashlight, and the hider can plant one false trail.</p>
       <div className="hide-dash-actions">
-        <button disabled={!startable} onClick={() => useVisitsStore.getState().hideDashAction("invite-night-hide")}>Hide after dark</button>
-        <button disabled={!startable} onClick={() => useVisitsStore.getState().hideDashAction("invite-night-seek")}>Seek after dark</button>
+        <button disabled={!startable} onClick={() => { useVisitsStore.getState().hideDashAction("invite-night-hide"); onStart?.(); }}>Hide after dark</button>
+        <button disabled={!startable} onClick={() => { useVisitsStore.getState().hideDashAction("invite-night-seek"); onStart?.(); }}>Seek after dark</button>
       </div>
     </details>}
   </>);

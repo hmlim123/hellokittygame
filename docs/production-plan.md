@@ -153,6 +153,19 @@ the round at its milestones. Regular café baking and picnics are still
 available in a visit. The new tray, oven, picnic table, and cup poses
 appear in the existing 3D village.
 
+## Village activity picker
+
+The village has one **Activities** button with Food & Tea, Photos, Games, and
+Village filters. Each shared activity opens from its own card. The picker
+returns players to the same village view when they start baking, a round of
+Hide & Dash, the photo album, or a picnic. Clue and petal prompts open the
+relevant choices directly. The same picker offers baking and photo practice
+when a player is on their own.
+
+Bake, Carry & Serve shows the current step and offers visible cookie and tea
+choices that work with touch or keyboard. Ending a round asks for confirmation
+before clearing it for both players.
+
 ## Village photo album
 
 Nancy and My Melody can make a three-photo album in the garden, at the café,
