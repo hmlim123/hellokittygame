@@ -1,3 +1,4 @@
+import { useActivityControls } from "../game/activity-controls";
 import { AUDIO_CHANNELS, type AudioOptions } from "../game/cozy-audio";
 import { Expressions } from "./Expressions";
 import {
@@ -371,6 +372,7 @@ export function SettingsPanel({
   audioOptions: AudioOptions;
   setAudioOption: (channel: keyof AudioOptions, enabled: boolean) => void;
 }) {
+  const { large, setLarge } = useActivityControls();
   const close = useGameStore((s) => s.closePanel),
     room = useGameStore((s) => s.room),
     setTheme = useGameStore((s) => s.setTheme),
@@ -431,6 +433,10 @@ export function SettingsPanel({
           }
         />
         Reduce motion
+      </label>
+      <label className="check-setting">
+        <input type="checkbox" checked={large} onChange={(e) => setLarge(e.currentTarget.checked)} />
+        Larger activity controls
       </label>
       <label className="detail-setting">
         Reading size

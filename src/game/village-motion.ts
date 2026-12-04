@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { useEffect } from "react";
 import { useGameStore } from "./store";
 import { houseArrival, useHomeVisit, VILLAGE_HOME_DOOR } from "./home-visit";
+import { rememberTogetherActivity } from "./together-checkpoint";
 import { useCafeWorkshop } from "./cafe-workshop";
 import { hideDashMovementHeld, nightDashInVillage, useVisitsStore, type VisitPlayer } from "./visits";
 import {
@@ -104,6 +105,7 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
     const path = villagePath(get().position, destination);
     if (!path.length) return false;
     set({ input: { x: 0, z: 0 }, path, pending: action || null, picnic: null, baking: null });
+    if (action === "picnic") rememberTogetherActivity(useVisitsStore.getState(), "picnic");
     return true;
   },
 }));
@@ -115,6 +117,7 @@ export function openVillageBaking(mode: "shared" | "practice" = "shared") {
   if (useVillageMotion.getState().walkTo(villageBakingSpot(visit.role ?? "host"))) {
     useCafeWorkshop.getState().begin(mode === "practice" ? mode : `visit:${visit.roomId}`);
     useVillageMotion.setState({ baking: mode });
+    if (mode === "shared") rememberTogetherActivity(visit, "cafe");
   }
 }
 
@@ -231,6 +234,7 @@ export function actInVillage(id?: string) {
       return;
     }
     if (practicePicnic) useCafeWorkshop.getState().begin("practice");
+    else rememberTogetherActivity(useVisitsStore.getState(), "picnic");
     useVillageMotion.setState({ picnic: practicePicnic ? "practice" : "visit" });
     s.react("softHappy");
   }

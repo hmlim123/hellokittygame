@@ -1,3 +1,4 @@
+import { rememberTogetherActivity } from "./together-checkpoint";
 import { useAccounts } from "./accounts";
 import { useGameStore } from "./store";
 import { useVillageMotion } from "./village-motion";
@@ -18,4 +19,5 @@ export function openVillageAlbum(mode: "shared" | "practice", scene?: ShootId) {
   useVillageMotion.getState().stop();
   useVillageMotion.setState({ picnic: null, baking: null });
   useVillageAlbum.getState().open(mode, scope, scene);
+  if (mode === "shared") rememberTogetherActivity(visit, "album");
 }

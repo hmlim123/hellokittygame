@@ -1,3 +1,5 @@
+import { SelectedLabel } from "./PlayTogether";
+import { clearTogetherActivity } from "../game/together-checkpoint";
 import { playActivitySound } from "../game/cozy-audio";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -140,7 +142,11 @@ export function PhotoAlbum() {
           <h2>{heading}</h2>
           <p>{3 - remaining.length} of 3 photos</p>
         </div>
-        <button onClick={() => { useVillageMotion.getState().stop(); close(); }} disabled={busy}>Leave album</button>
+        <button onClick={() => {
+          useVillageMotion.getState().stop();
+          if (!practice) clearTogetherActivity(useVisitsStore.getState(), "album");
+          close();
+        }} disabled={busy}>Leave album</button>
       </div>
       <div className="album-shoots" role="group" aria-label="Choose a shoot">
         {ALBUM_SHOOTS.map(({ id, title, place }) => (
@@ -148,6 +154,7 @@ export function PhotoAlbum() {
             onClick={() => chooseScene(id)}>
             <strong>{draft.shots[id] ? "✓ " : ""}{title}</strong>
             <small>{place}</small>
+            {shot.id === id && <SelectedLabel />}
           </button>
         ))}
       </div>

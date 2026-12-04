@@ -74,7 +74,7 @@
     .bake-carry[data-banquet-phase="done"], .hide-dash[data-dash-phase="result"]
   )):not(:has(.village-food, .village-album)) :is(
     .village-social > :not(.together-activities),
-    .together-activities > :not(.activity-launch, dialog)
+    .together-activities > :not(.play-together-card, dialog)
   ) { display: none; }
   main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > .save-health {
     grid-area: save;

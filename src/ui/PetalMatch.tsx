@@ -14,7 +14,7 @@ export function PetalMatch({ panelRef, initiallyOpen }: { panelRef: Ref<HTMLDeta
 
   return (
     <details name="village-activity" ref={panelRef} open={initiallyOpen}>
-      <summary>Petal match</summary>
+      <summary data-pace="Quick">Petal match</summary>
       {!match.round ? (
         <>
           <p>Pick a flower in secret and see if your partner chooses the same one.</p>

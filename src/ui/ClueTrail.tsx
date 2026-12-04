@@ -52,7 +52,7 @@ export function ClueTrail({ panelRef, initiallyOpen }: { panelRef: Ref<HTMLDetai
 
   return (
     <details name="village-activity" ref={panelRef} open={initiallyOpen}>
-      <summary>Village clue trail</summary>
+      <summary data-pace="Multi-step">Village clue trail</summary>
       {completed ? (
         <>
           <p role="status">You found both ribbons together. ♡</p>
