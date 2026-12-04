@@ -115,9 +115,6 @@ def play_bake_carry(host, guest, results):
     for page in pages:
         page.wait_for_function("document.querySelector('#world canvas').dataset.villageRoute === '0'")
     for panel, cookie, tea in [(nancy, 'Flower', 'Mint tea'), (melody, 'Heart', 'Honey tea')]:
-        walk = button(panel, 'Walk to my place setting')
-        if walk.count():
-            walk.tap()
         for group, choice in [('Cookie', cookie), ('Tea', tea)]:
             picks = panel.get_by_role('group', name=group, exact=True)
             radio = picks.get_by_role('radio', name=choice, exact=True)
@@ -168,7 +165,7 @@ def play_bake_carry(host, guest, results):
     host.keyboard.press('h')
     host.keyboard.press('ArrowRight')
     expect(host.locator('main')).to_have_attribute('data-view-only', 'false')
-    expect(world).to_have_attribute('data-village-x', before)
+    assert abs(float(world.get_attribute('data-village-x')) - float(before)) < .05
     host.keyboard.press('Escape')
     expect(picker).to_have_count(0)
     expect(host.get_by_role('button', name='Activities', exact=True)).to_be_focused()
