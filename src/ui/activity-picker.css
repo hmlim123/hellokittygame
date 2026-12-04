@@ -135,3 +135,122 @@ dialog.activity-picker {
   .activity-picker-body { padding-block: 10px; }
   .activity-filters { margin-top: 5px; }
 }
+
+.play-together-card {
+  display: grid;
+  gap: 4px 8px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid #e4c8d1;
+  border-radius: 13px;
+  color: #523242;
+  background: #fff9f2;
+}
+
+.play-together-card > strong {
+  padding-inline: 4px;
+  font-size: .85rem;
+}
+
+.play-together-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.play-together-actions p { margin: 2px 4px; }
+.play-together-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: 100%; }
+.play-together-resume p { font-size: .8rem; max-width: 230px; }
+.village-social .play-together-card .activity-resume { background: #79405e; color: #fffaf4; }
+.village-social .play-together-actions .activity-turn { margin: 0; }
+.village-social .play-together-card:has(.activity-resume) .activity-launch { background: #fffaf4; color: #523242; }
+
+.round-options {
+  color: #604353;
+  justify-self: start;
+}
+
+.round-options summary {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 9px;
+  cursor: pointer;
+  border: 1px solid #e4c8d1;
+  border-radius: 12px;
+  font-size: .82rem;
+  background: #fffaf4;
+}
+
+.round-options[open] { padding-bottom: 4px; }
+.round-options[open] > :not(summary) { margin-top: 5px; }
+.village-food-heading .round-options summary { white-space: nowrap; }
+
+.activity-picker .activity-card .activity-pace,
+.activity-picker summary[data-pace]::before {
+  font-size: .71rem;
+  font-weight: 700;
+  color: #793557;
+}
+
+.activity-picker summary[data-pace]::before {
+  content: attr(data-pace) / "";
+  margin-inline-start: auto;
+  order: 1;
+  white-space: nowrap;
+}
+
+.activity-picker summary[data-pace]::after { order: 2; }
+
+.activity-picker .activity-card { grid-template-columns: minmax(0, 1fr) auto; }
+.activity-picker .activity-card small:not(.activity-pace) { grid-column: 1 / -1; }
+.activity-picker .activity-card .activity-pace {
+  grid-area: 1 / 2;
+  align-self: center;
+  margin-inline-start: 5px;
+  white-space: nowrap;
+}
+
+.activity-selected { display: none; }
+.village-route-marker {
+  display: block;
+  border: 1px solid #942e6d;
+  border-radius: 20px;
+  padding: 3px 7px;
+  background: #fff7d7;
+  color: #581843;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 4px #4b223c44;
+  pointer-events: none;
+}
+.village-route-marker[data-guided-route="walking"] { border-width: 2px; }
+
+[data-large-controls="true"] :is(.activity-picker, .play-together-card, .village-food, .bake-carry, .hide-dash, .keepsake-box, .village-album)
+  :is(button, summary, select, .banquet-choices label > span) {
+  min-height: 52px;
+  font-size: max(1rem, 16px);
+}
+
+[data-large-controls="true"] :is(.activity-picker, .play-together-card, .village-food, .bake-carry, .hide-dash, .keepsake-box, .village-album)
+  :is([role="group"], .activity-grid, .play-together-actions, .banquet-choices > div, .hide-dash-actions, .picnic-contributions) {
+  gap: 9px;
+}
+
+[data-large-controls="true"] .activity-picker :is(.activity-card strong, .activity-grid > details > summary) { font-size: 1.05rem; }
+[data-large-controls="true"] .activity-picker .activity-card small:not(.activity-pace) { font-size: .85rem; }
+[data-large-controls="true"] :is(.play-together-card > strong, .play-together-actions p, .village-food-cue, .album-status) { font-size: 1rem; }
+[data-large-controls="true"] :is(.activity-picker, .bake-carry, .village-album) .activity-selected {
+  display: block;
+  color: inherit;
+  font-size: .7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+[data-large-controls="true"] .activity-picker .close-dialog { min-width: 52px; }
+[data-large-controls="true"] .village-route-marker { font-size: 13px; }
+
+@media (max-width: 520px) {
+  .play-together-card > strong { font-size: .75rem; }
+}

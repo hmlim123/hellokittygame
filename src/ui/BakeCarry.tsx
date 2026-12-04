@@ -1,3 +1,4 @@
+import { PlayTogetherCard, RoundOptions, SelectedLabel } from "./PlayTogether";
 import { useEffect, useState } from "react";
 import {
   atServiceSpot, BAKING_ORDERS, carrierStop, COOKIES, DARK_AT, GOLD_AT, INGREDIENTS,
@@ -19,7 +20,7 @@ export function BakeCarryEntry({ onStart }: { onStart?: () => void }) {
   const seated = useVisitsStore((s) => !!(s.benchTea?.seated.host || s.benchTea?.seated.guest));
   if (!show) return null;
   return <details name="village-activity" className="bake-carry-entry">
-    <summary><span><strong>Bake, Carry &amp; Serve</strong>
+    <summary data-pace="Multi-step"><span><strong>Bake, Carry &amp; Serve</strong>
       <small>Time the bake and balance the tray together.</small></span></summary>
     <p>Choose an order to invite your partner. Read the recipe, balance the tray, and serve a picnic together.</p>
     <div className="banquet-orders">
@@ -123,7 +124,7 @@ export function BakeCarryHUD() {
   }
 
   return (
-    <section className="bake-carry" aria-label="Bake, Carry & Serve round" data-banquet-phase={round.phase}>
+    <section className="bake-carry" tabIndex={-1} aria-label="Bake, Carry & Serve round" data-banquet-phase={round.phase}>
       <header className="banquet-header">
         <strong>{round.name}</strong>
         <span>{stage[round.phase]}</span>
@@ -136,21 +137,21 @@ export function BakeCarryHUD() {
         })}
       </ol>}
       {!available && round.phase !== "done" && <p role="status">Meet {friendName} in the village to continue.</p>}
-      {round.phase === "invite" && <>
+      {round.phase === "invite" && <PlayTogetherCard>
         <p role="status">{round.inviter === role ? `Waiting for ${friendName} to accept the café order.` : `${friendName} invited you to take a café order.`}</p>
         {round.inviter !== role && <button className="banquet-primary" disabled={!available} onClick={() => action("accept")}>Accept café challenge</button>}
-      </>}
+      </PlayTogetherCard>}
       {["recipe", "oven", "lift"].includes(round.phase) && !bothCafe && available &&
         <p role="status">{ownCafe ? `Waiting for ${friendName} at the counter.` : "Both players need to be at the café counter."}</p>}
       {["recipe", "oven", "lift"].includes(round.phase) && !ownCafe && village &&
-        <button disabled={!available || !ready} onClick={() => walk(serviceCounter(role))}>Walk to my café spot</button>}
+        <button className="banquet-primary" disabled={!available || !ready} onClick={() => walk(serviceCounter(role))}>Walk to my café spot</button>}
       {round.phase === "recipe" && <>
-        <p role="status">{bakingRole ? `You’re baking. Ask ${friendName} for the recipe order.`
-          : "Read out the ingredients in order or share the recipe card."} <strong>{round.step} of 6 added</strong></p>
+        <p role="status">{bakingRole ? `Your turn to add ingredients. Ask ${friendName} for the recipe order.`
+          : `${friendName} adds the ingredients. Read them out or share the recipe card.`} <strong>{round.step} of 6 added</strong></p>
         {!!round.recipe.length && <ol className="banquet-recipe" aria-label="Recipe card">
           {round.recipe.map((ingredient: string, i: number) => <li key={i} data-used={i < round.step % 3}>{ingredient}</li>)}
         </ol>}
-        {!bakingRole && <button disabled={!bothCafe || round.shared} onClick={() => action("share")}>{round.shared ? "Card shared" : "Share recipe card"}</button>}
+        {!bakingRole && <button className="banquet-primary" disabled={!bothCafe || round.shared} onClick={() => action("share")}>{round.shared ? "Card shared" : "Share recipe card"}</button>}
         {bakingRole && ownCafe && <div className="banquet-actions banquet-ingredients" role="group" aria-label="Ingredients">
           {INGREDIENTS.map((item) => <button key={item} aria-label={`Add ${item}`} disabled={!bothCafe} onClick={() => action("add", item)}>
             <span className="banquet-add-label">Add </span>{item}
@@ -228,15 +229,15 @@ export function BakeCarryHUD() {
           {Object.entries(round.scores).map(([label, score]) => <div key={label}><dt>{label}</dt><dd>{Number(score)}/100</dd></div>)}
         </dl>
       </>}
-      {confirmEnd && isBakeActive(round) ? <div className="banquet-confirm">
+      {isBakeActive(round) ? <RoundOptions>{confirmEnd ? <div className="banquet-confirm">
         <p role="status">End this order for both players?</p>
         <div className="banquet-actions">
           <button onClick={() => setConfirmEnd(false)}>Keep playing</button>
           <button disabled={!online} onClick={() => action("cancel")}>End the order</button>
         </div>
-      </div> : <button className="banquet-end" disabled={!online}
-        onClick={() => isBakeActive(round) ? setConfirmEnd(true) : action("cancel")}>
-        {round.phase === "done" ? "Choose another order" : round.phase === "invite" && round.inviter !== role ? "Decline order" : "End order"}
+      </div> : <button className="banquet-end" disabled={!online} onClick={() => setConfirmEnd(true)}>End order</button>}
+      </RoundOptions> : <button className="banquet-end" disabled={!online} onClick={() => action("cancel")}>
+        {round.phase === "done" ? "Choose another order" : round.inviter !== role ? "Decline order" : "End order"}
       </button>}
     </section>
   );
@@ -257,7 +258,7 @@ function SettingChoices({ label, choices, value, onChoose }: {
         {choices.map((choice) => (
           <label key={choice}>
             <input type="radio" name={`banquet-${label}`} checked={choice === value} onChange={() => onChoose(choice)} />
-            <span><i aria-hidden="true">{icons[choice]}</i>{choice}</span>
+            <span><i aria-hidden="true">{icons[choice]}</i>{choice}{choice === value && <SelectedLabel />}</span>
           </label>
         ))}
       </div>

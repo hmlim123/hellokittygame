@@ -1,3 +1,4 @@
+import { PlayTogetherCard } from "./PlayTogether";
 import { useEffect, useState } from "react";
 import { atKeepsakeStation, BOX_MARKS, KEEPSAKE_STATIONS } from "../../shared/keepsake-box.mjs";
 import { useHomeMotion } from "../game/home-motion";
@@ -77,19 +78,18 @@ export function KeepsakeBoxHUD() {
   }
 
   return (
-    <section className="keepsake-box" aria-label="Keepsake box escape room" data-box-phase={state.phase}>
+    <section className="keepsake-box" tabIndex={-1} aria-label="Keepsake box escape room" data-box-phase={state.phase}>
       <div className="keepsake-heading">
         <strong>Kitty’s Keepsake Box</strong>
         {state.phase === "cords" && deadline > 0
           ? <time aria-label={`${pullTime} seconds left to pull`}>{pullTime}s</time>
           : state.phase !== "invite" && <span>{Number(state.solved.host) + Number(state.solved.guest)} of 2 locks open</span>}
       </div>
-      <p role="status">{!online ? "Reconnecting your visit…" : !together && state.phase !== "open" && state.phase !== "opening"
-        ? `Meet ${friend} inside Kitty’s house to continue.` : lead}</p>
-
-      {state.phase === "invite" && state.inviter !== role && (
-        <button className="keepsake-primary" disabled={!together} onClick={() => action("accept")}>Accept box puzzle</button>
-      )}
+      {state.phase === "invite" ? <PlayTogetherCard>
+        <p role="status">{!online ? "Reconnecting your visit…" : together ? lead : `Meet ${friend} inside Kitty’s house to continue.`}</p>
+        {state.inviter !== role && <button className="keepsake-primary" disabled={!together} onClick={() => action("accept")}>Accept box puzzle</button>}
+      </PlayTogetherCard> : <p role="status">{!online ? "Reconnecting your visit…" : !together && state.phase !== "open" && state.phase !== "opening"
+        ? `Meet ${friend} inside Kitty’s house to continue.` : lead}</p>}
       {state.phase === "locks" && (
         <>
           {state.note.length > 0 && (

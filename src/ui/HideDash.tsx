@@ -1,3 +1,4 @@
+import { PlayTogetherCard, RoundOptions } from "./PlayTogether";
 import { useEffect, useState } from "react";
 import {
   hideDashBell, hideDashCanCatch, hideDashCanRing, isHideDashActive, nightDecoy,
@@ -25,7 +26,7 @@ export function HideDashEntry({ onStart }: { onStart?: () => void }) {
   return available && (<>
 
     <details name="village-activity" className="hide-dash-entry">
-      <summary><span><strong>Hide &amp; Dash</strong>
+      <summary data-pace="Multi-step"><span><strong>Hide &amp; Dash</strong>
         <small>Find each other and race for the bell.</small></span></summary>
       <p>Hide in the village or Kitty’s house. Find your friend, then race for the bell or catch their ribbon.</p>
       <div className="hide-dash-actions">
@@ -35,7 +36,7 @@ export function HideDashEntry({ onStart }: { onStart?: () => void }) {
       {!startable && <p>Meet in the village and stand up from the tea bench to start.</p>}
     </details>
     {night && <details name="village-activity" className="hide-dash-entry">
-      <summary><span><strong>Hide &amp; Dash After Dark</strong>
+      <summary data-pace="Multi-step"><span><strong>Hide &amp; Dash After Dark</strong>
         <small>Seek by flashlight in the lantern-lit village.</small></span></summary>
       <p>Hide in the lantern-lit village. The seeker sweeps a flashlight, and the hider can plant one false trail.</p>
       <div className="hide-dash-actions">
@@ -135,7 +136,7 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
   }
 
   return (
-    <section className="hide-dash" aria-label="Hide & Dash round" data-dash-phase={round.phase} data-dash-mode={round.mode}>
+    <section className="hide-dash" tabIndex={-1} aria-label="Hide & Dash round" data-dash-phase={round.phase} data-dash-mode={round.mode}>
       <div className="hide-dash-main">
         <div className="hide-dash-heading">
           <span className="hide-dash-ribbon" aria-hidden="true">🎀</span>
@@ -143,7 +144,13 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
           <span className="hide-dash-phase">{title[round.phase]}</span>
           {round.endAt > 0 && <time aria-label={`${remaining} seconds left`}>{remaining}s</time>}
         </div>
-        <p role="status">{online ? message[round.phase] : "Reconnecting your visit…"}</p>
+        {round.phase === "invite" ? <PlayTogetherCard>
+          <p role="status">{online ? message.invite : "Reconnecting your visit…"}</p>
+          {invited && <>
+            <button disabled={!startable} className="hide-dash-primary" onClick={() => { action("accept"); closeVisitPanel(); }}>Accept Hide &amp; Dash</button>
+            <button disabled={!online} onClick={() => action("decline")}>Decline round</button>
+          </>}
+        </PlayTogetherCard> : <p role="status">{online ? message[round.phase] : "Reconnecting your visit…"}</p>}
         {night && hiding && round.decoy && ["hiding", "seeking"].includes(round.phase) && (
           <p className="hide-dash-hint" role="status">False trail planted at the {nightDecoy(round.round)?.label.toLowerCase()}.</p>
         )}
@@ -152,12 +159,6 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
         )}
       </div>
       <div className="hide-dash-actions">
-        {round.phase === "invite" && invited && (
-          <>
-            <button disabled={!startable} className="hide-dash-primary" onClick={() => { action("accept"); closeVisitPanel(); }}>Accept Hide &amp; Dash</button>
-            <button disabled={!online} onClick={() => action("decline")}>Decline round</button>
-          </>
-        )}
         {round.phase === "hiding" && hiding && (
           <button disabled={!online || !ready || own?.area !== (mode === "room" ? "home" : mode)} className="hide-dash-primary" onClick={() => action("hidden")}>I’m hidden</button>
         )}
@@ -179,9 +180,8 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
         ) : (
           <button disabled={!online || !canCatch} className="hide-dash-primary" onClick={() => action("catch")}>Catch the ribbon</button>
         ))}
-        {(active || (round.phase === "invite" && !invited)) && (
-          <button disabled={!online} onClick={() => action("cancel")}>{active ? "End round" : "Cancel invitation"}</button>
-        )}
+        {active && <RoundOptions><button disabled={!online} onClick={() => action("cancel")}>End round</button></RoundOptions>}
+        {round.phase === "invite" && !invited && <button disabled={!online} onClick={() => action("cancel")}>Cancel invitation</button>}
         {round.phase === "result" && (
           <>
             <button disabled={!startable} onClick={() => action("rematch")}>Play again · Swap roles</button>

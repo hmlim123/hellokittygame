@@ -15,6 +15,9 @@ with sync_playwright() as p:
         page.get_by_role('button',name='Walk up',exact=True).tap()
         page.wait_for_function("JSON.parse(localStorage.getItem('kitty-nancy-adventure-v1')).z===9",timeout=15000)
         page.get_by_role('button',name='Game settings',exact=True).tap()
+        if width == 320:
+            page.get_by_role('checkbox',name='Larger activity controls',exact=True).check()
+            assert page.locator('main').get_attribute('data-large-controls') == 'true'
         quality=page.get_by_label('Game visual detail',exact=False);quality.select_option('gentle')
         assert float(quality.evaluate("e=>getComputedStyle(e).fontSize.replace('px','')"))>=16 if width<=680 else True
         page.keyboard.press('Escape');page.wait_for_function("Number(document.querySelector('#world canvas').dataset.pixelRatio)===1")
@@ -30,6 +33,8 @@ with sync_playwright() as p:
         page.wait_for_function("(()=>{const d=document.querySelector('#world canvas').dataset;return Number(d.playerScreenX)>0&&Number(d.playerScreenX)<1&&Number(d.playerScreenY)>0&&Number(d.playerScreenY)<1})()")
         page.reload();page.wait_for_function("!document.querySelector('#openWardrobe').disabled",timeout=60000)
         page.wait_for_function("document.querySelector('#world canvas').dataset.visualDetail==='gentle'&&Number(document.querySelector('#world canvas').dataset.pixelRatio)===1")
+        if width == 320:
+            assert page.locator('main').get_attribute('data-large-controls') == 'true'
         assert page.evaluate("JSON.parse(localStorage.getItem('kitty-nancy-adventure-v1')).z")==9
         page.screenshot(path=f'/tmp/nancy-device-{width}x{height}.png',full_page=True)
         print('PASS viewport, visible Kitty, touch targets, outfit editing, reachable close, rotation, quality and reload:',width,height,flush=True);page.close()

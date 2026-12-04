@@ -37,14 +37,33 @@ def play_bake_carry(host, guest, results):
         for panel in rounds:
             button(panel, name).tap(timeout=20000)
 
+    guest.get_by_role('button', name='Game settings', exact=True).tap()
+    large = guest.get_by_role('checkbox', name='Larger activity controls', exact=True)
+    large.check()
+    guest.get_by_role('button', name='Close Game settings', exact=True).tap()
+    accessible_picker = open_activities(guest)
+    food_filter = accessible_picker.get_by_role('button', name='Food & tea', exact=True)
+    food_filter.tap()
+    expect(food_filter.get_by_text('✓ Selected', exact=True)).to_be_visible()
+    assert food_filter.bounding_box()['height'] >= 52
+    assert guest.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    close_activities(guest)
+    guest.get_by_role('button', name='Game settings', exact=True).tap()
+    large.uncheck()
+    guest.get_by_role('button', name='Close Game settings', exact=True).tap()
     for page in pages:
         page.evaluate("window.originalRoundCanvas = document.querySelector('#world canvas')")
+    for page in pages:
+        expect(page.get_by_role('group', name='Play together', exact=True)
+               .get_by_role('button', name='Activities', exact=True)).to_be_visible()
     picker = open_activities(host)
     filters = picker.get_by_role('group', name='Filter activities')
     filter_y = [button.bounding_box()['y'] for button in filters.get_by_role('button').all()]
     assert max(filter_y) - min(filter_y) < 2, filter_y
     picker.get_by_role('button', name='Food & tea', exact=True).tap()
     expect(picker.get_by_role('button', name='Food & tea', exact=True)).to_have_attribute('aria-pressed', 'true')
+    expect(picker.get_by_role('button', name='Bake together', exact=True)).to_contain_text('Multi-step')
+    expect(picker.get_by_role('button', name='Picnic', exact=True)).to_contain_text('Quick')
     host.screenshot(path=str(results/'nancy-activity-picker.png'))
     picker.get_by_text('Bake, Carry & Serve', exact=True).tap()
     button(host, 'Garden tea').tap()
@@ -56,17 +75,24 @@ def play_bake_carry(host, guest, results):
         issues = page.evaluate('window.finishVillageWatch()')
         assert set(issues) <= {'back buffer resized', 'back buffer reset'}, issues
         page.evaluate('window.finishVillageWatch = watchVillage()')
-    button(melody, 'Accept café challenge').tap()
+    button(melody.get_by_role('group', name='Play together', exact=True), 'Accept café challenge').tap()
     phase('recipe')
     expect(nancy.locator('[aria-current=step]')).to_have_text('Recipe')
+    expect(button(nancy, 'End order')).to_be_hidden()
+    nancy.get_by_text('Round options', exact=True).tap()
     button(nancy, 'End order').tap()
     expect(nancy.get_by_text('End this order for both players?', exact=True)).to_be_visible()
     button(nancy, 'Keep playing').tap()
-    for panel in rounds:
+    nancy.get_by_text('Round options', exact=True).tap()
+    for page, panel in zip(pages, rounds):
         walk = button(panel, 'Walk to my café spot')
         if walk.count():
             walk.tap()
+            expect(page.locator('.village-route-marker[data-guided-route="walking"]')).to_have_text('Your café spot')
     expect(button(nancy, 'Share recipe card')).to_be_enabled(timeout=25000)
+    for page in pages:
+        expect(page.locator('.village-route-marker[data-guided-route="arrived"]')).to_have_text('Your café spot')
+    expect(melody.get_by_text('Your turn to add ingredients.', exact=False)).to_be_visible()
     assert melody.get_by_role('list', name='Recipe card').count() == 0
     button(nancy, 'Share recipe card').tap()
     expect(melody.get_by_role('list', name='Recipe card')).to_contain_text('Lemon zest')
@@ -720,6 +746,7 @@ def play_hide_dash(host, guest, ready):
     tap(guest, button(guest, 'Accept Hide & Dash'))
     expect(hud(host)).to_have_attribute('data-dash-phase','hiding')
     expect(host.locator('.visitor-name.guest')).to_have_count(0)
+    tap(guest, hud(guest).get_by_text('Round options',exact=True))
     tap(guest, button(guest, 'End round'))
     expect(hud(host)).to_have_attribute('data-dash-phase','result')
     for page in [host, guest]:
@@ -758,6 +785,7 @@ def play_detail_activities(host, guest, ready, results):
     tap(guest,button(dash(guest),'Sweep right'))
     expect(dash(guest)).to_have_attribute('data-dash-phase','chase')
     expect(guest.locator('.visitor-name.host')).to_have_count(1)
+    tap(host,dash(host).get_by_text('Round options',exact=True))
     tap(host,button(dash(host),'End round'))
     tap(host,button(dash(host),'Done'))
     print('PASS After Dark hides the avatar until flashlight discovery, supports one false trail, then starts a shared chase',flush=True)
@@ -1146,8 +1174,12 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             guest.bring_to_front()
             guest.reload();ready(guest)
             guest.get_by_text('Nancy is visiting with you. ♡',exact=True).wait_for(timeout=30000)
-            back(guest)
-            guest_picnic=open_picnic(guest)
+            resume = guest.get_by_role('group',name='Play together',exact=True).filter(has=guest.get_by_role('button',name='Resume picnic',exact=True))
+            expect(resume.get_by_text('Bring the cookies to the table.',exact=True)).to_be_visible()
+            resume.get_by_role('button',name='Resume picnic',exact=True).tap()
+            expect(guest.get_by_role('dialog',name='Private village visits',exact=True)).to_have_count(0)
+            guest_picnic=guest.get_by_role('region',name='At the picnic table',exact=True)
+            expect(guest_picnic).to_be_visible(timeout=30000)
             assert guest_picnic.get_by_role('button',name='✓ Lay the cloth',exact=True).get_attribute('aria-pressed')=='true'
             guest_picnic.get_by_role('button',name='Bring the cookies').tap()
             host_picnic.get_by_role('button',name='✓ Bring the cookies',exact=True).wait_for()
@@ -1186,9 +1218,11 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 assert page.locator('.notification.village-notice:visible').count()==0
             host.bring_to_front()
             host.screenshot(path=str(results/'accounts-tea-together.png'))
+            host_picnic.get_by_text('Round options',exact=True).tap()
             host.get_by_role('button',name='Leave the table',exact=True).tap()
             guest.wait_for_function("document.querySelector('#world canvas').dataset.remoteHolding === 'parcel'")
             guest.bring_to_front()
+            guest_picnic.get_by_text('Round options',exact=True).tap()
             guest.get_by_role('button',name='Leave the table',exact=True).tap()
             print('PASS inline picnic controls, a mid-picnic refresh, separate seats and both cups toast in one scene',flush=True)
 
@@ -1232,7 +1266,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             guest.bring_to_front()
             guest.get_by_role('button',name='Join at the café',exact=True).tap()
             guest_baking=guest.get_by_role('region',name='Bake together at the café',exact=True)
-            guest_baking.get_by_text('Nancy’s turn to mix.',exact=True).wait_for(timeout=60000)
+            guest_baking.get_by_text('Waiting for Nancy to mix the dough.',exact=True).wait_for(timeout=60000)
             for page in [host,guest]:
                 assert page.locator('dialog[open]').count()==0
                 assert page.locator('#world canvas').is_visible()
@@ -1247,7 +1281,8 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             guest_baking.get_by_text('Nancy is mixing the dough.',exact=True).wait_for(timeout=15000)
             guest.wait_for_function("""document.querySelector('#world canvas').dataset.hostTogether === 'stir'
                 && Number(document.querySelector('#world canvas').dataset.hostTogetherPhase) > 0.5""", timeout=15000)
-            guest_baking.get_by_text('Melody’s turn to decorate.',exact=True).wait_for(timeout=20000)
+            guest_baking.get_by_text('Your turn · Decorate the cookies',exact=True).wait_for(timeout=20000)
+            host_baking.get_by_text('Waiting for Melody to decorate.',exact=True).wait_for(timeout=20000)
             for step in ['Cut a heart','Cut a star','Cut a flower','Rose','Lemon','Lavender']:
                 guest_baking.get_by_role('button',name=step,exact=True).click()
             guest_baking.get_by_role('button',name='Pass the tray to Nancy',exact=True).click()
@@ -1264,6 +1299,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             host_baking.get_by_text('Your cookies are on the picnic table.',exact=True).wait_for()
             assert host_baking.get_by_role('button',name='Walk to the picnic',exact=True).is_enabled()
             for workbench in [guest_baking,host_baking]:
+                workbench.get_by_text('Round options',exact=True).tap()
                 workbench.get_by_role('button',name='Leave the counter',exact=True).tap()
             print('PASS the café recipe, both visible partner animations, the warm oven, and the shared picnic tray',flush=True)
             open_activities(host)

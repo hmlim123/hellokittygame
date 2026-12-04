@@ -1,3 +1,4 @@
+import { useActivityControls } from "./game/activity-controls";
 import { BakeCarryHUD, playingBakeCarry } from "./ui/BakeCarry";
 import { KeepsakeBoxHUD } from "./ui/KeepsakeBox";
 import { HideDashHUD } from "./ui/HideDash";
@@ -414,6 +415,7 @@ export default function App() {
   }, []);
   const mode = useGameStore((s) => s.mode),
     textSize = useGameStore((s) => s.preferences.textSize),
+    largeControls = useActivityControls((s) => s.large),
     viewOnly = useGameStore((s) => s.viewOnly),
     petMode = useGameStore((s) => s.petMode),
     teaActive = useGameStore((s) => s.cozy.tea.active),
@@ -497,6 +499,7 @@ export default function App() {
   return (
     <main
       data-text-size={textSize}
+      data-large-controls={largeControls}
       data-view-only={viewOnly}
       data-mode={mode}
       data-home-camera={homeCameraMode}

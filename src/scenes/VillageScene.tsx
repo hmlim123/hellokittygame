@@ -947,15 +947,56 @@ function Player() {
     </RigidBody>
   );
 }
-function Destination() {
-  const path = useVillageMotion((s) => s.path),
-    end = path.at(-1);
-  return end ? (
-    <mesh position={[end.x, 0.035, end.z]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.22, 0.32, 24]} />
-      <meshBasicMaterial color="#c57b9f" transparent opacity={0.8} />
+function GuideSegment({ from, to }: {
+  from?: { x: number; z: number };
+  to: { x: number; z: number };
+}) {
+  const ribbon = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (!ribbon.current) return;
+    const start = from ?? villageRender;
+    const dx = to.x - start.x, dz = to.z - start.z;
+    ribbon.current.position.set((to.x + start.x) / 2, 0.075, (to.z + start.z) / 2);
+    ribbon.current.rotation.y = Math.atan2(dx, dz);
+    ribbon.current.scale.z = Math.hypot(dx, dz);
+  });
+  return <group ref={ribbon} scale-z={0}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} frustumCulled={false}>
+      <planeGeometry args={[0.13, 1]} />
+      <meshBasicMaterial color="#862f6c" />
     </mesh>
-  ) : null;
+    <mesh position-y={0.002} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} frustumCulled={false}>
+      <planeGeometry args={[0.05, 1]} />
+      <meshBasicMaterial color="#ffe3a5" />
+    </mesh>
+  </group>;
+}
+
+function Destination() {
+  const path = useVillageMotion((s) => s.path);
+  const pending = useVillageMotion((s) => s.pending);
+  const baking = useVillageMotion((s) => s.baking);
+  const phase = useVisitsStore((s) => s.bakeCarry?.phase);
+  const role = useVisitsStore((s) => s.role);
+  const cafe = !!baking || phase === "recipe" || phase === "oven" || phase === "lift";
+  const cafeSpot = cafe ? villageBakingSpot(role ?? "host") : null;
+  const placeSetting = role && (phase === "serve" || phase === "toast") ? villagePicnicSeat(role === "guest") : null;
+  const end = path.at(-1) ?? cafeSpot ?? placeSetting;
+  if (!end) return null;
+  const matches = (spot: typeof end | null) => spot && Math.hypot(end.x - spot.x, end.z - spot.z) < 0.08;
+  const label = matches(cafeSpot) ? "Your café spot"
+    : pending === "picnic" || pending === "practice-picnic" ? "Your picnic seat"
+    : matches(placeSetting) ? "Your place setting" : null;
+  return <>
+    {label && path.map((point, i) => <GuideSegment key={`${point.x},${point.z}`} from={path[i - 1]} to={point} />)}
+    <mesh position={[end.x, 0.037, end.z]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+      <ringGeometry args={[0.24, 0.36, 28]} />
+      <meshBasicMaterial color={label ? "#972970" : "#c57b9f"} />
+    </mesh>
+    {label && <Html center position={[end.x, 0.32, end.z]} zIndexRange={[5, 1]} style={{ pointerEvents: "none" }}>
+      <span className="village-route-marker" data-guided-route={path.length > 0 ? "walking" : "arrived"}>{label}</span>
+    </Html>}
+  </>;
 }
 function VillageRain() {
   const rain = useRef<THREE.InstancedMesh>(null);

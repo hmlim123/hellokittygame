@@ -144,7 +144,7 @@ export function PostcardWalk() {
 
   return (
     <details name="village-activity">
-      <summary>Postcard walk</summary>
+      <summary data-pace="Multi-step">Postcard walk</summary>
       {walk.stamps === 2 ? (
         <>
           <p role="status">Your two-stamp postcard is ready.</p>

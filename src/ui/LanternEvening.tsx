@@ -34,7 +34,7 @@ export function LanternEvening() {
 
   return (
     <details name="village-activity">
-      <summary>Lantern evening</summary>
+      <summary data-pace="Multi-step">Lantern evening</summary>
       {completed ? (
         <>
           <p role="status">

@@ -1,3 +1,4 @@
+import { PlayTogetherCard, ResumeTogether } from "./PlayTogether";
 import { ActivityAction, ActivityPicker } from "./ActivityPicker";
 import { BakeCarryEntry } from "./BakeCarry";
 import { HideDashEntry } from "./HideDash";
@@ -263,15 +264,26 @@ export function TogetherActivities() {
   );
   return (
     <section className="together-activities" aria-label="Time together">
-      <button type="button" ref={activityButton} className="activity-launch" aria-haspopup="dialog" aria-expanded={optionsOpen}
-        onClick={() => {
-          useVillageMotion.getState().stop();
-          setPhotoExpanded(false);
-          setPendingActivity(null);
-          setOptionsOpen(true);
-        }}>
-        Activities
-      </button>
+      <PlayTogetherCard>
+        <button type="button" ref={activityButton} className="activity-launch" aria-haspopup="dialog" aria-expanded={optionsOpen}
+          onClick={() => {
+            useVillageMotion.getState().stop();
+            setPhotoExpanded(false);
+            setPendingActivity(null);
+            setOptionsOpen(true);
+          }}>
+          Activities
+        </button>
+        {partnerBaking && available && !picnic && !bakingOpen && !benchOccupied && !optionsOpen && (
+          <button className="activity-turn primary" disabled={disabled || !sceneReady} onClick={goBake}>Join at the café</button>
+        )}
+        {available && !optionsOpen && (clueWaiting || petalWaiting) && (
+          <button className="activity-turn" disabled={disabled} onClick={openPendingActivity}>
+            {clueWaiting || "Pick your petal"}
+          </button>
+        )}
+        {available && !optionsOpen && <ResumeTogether />}
+      </PlayTogetherCard>
       <div className="village-social-buttons">
         <button
           disabled={disabled || busy || !available || benchOccupied || picnic}
@@ -286,14 +298,6 @@ export function TogetherActivities() {
           </button>
         )}
       </div>
-      {partnerBaking && available && !picnic && !bakingOpen && !benchOccupied && !optionsOpen && (
-        <button className="activity-turn" disabled={disabled || !sceneReady} onClick={goBake}>Join at the café</button>
-      )}
-      {available && !optionsOpen && (clueWaiting || petalWaiting) && (
-        <button className="activity-turn" disabled={disabled} onClick={openPendingActivity}>
-          {clueWaiting || "Pick your petal"}
-        </button>
-      )}
       {marketAvailable && atStall && !optionsOpen && (
         <button className="activity-turn" onClick={() => setMarketOpen(true)}>Open market stall</button>
       )}
@@ -319,9 +323,9 @@ export function TogetherActivities() {
         groups={available ? {
           food: <>
             <BakeCarryEntry onStart={() => setOptionsOpen(false)} />
-            <ActivityAction title="Bake together" description="Mix, decorate, and bake one tray of cookies."
+            <ActivityAction pace="Multi-step" title="Bake together" description="Mix, decorate, and bake one tray of cookies."
               disabled={unavailable} onClick={goBake} />
-            <ActivityAction title="Picnic" description="Set the table, share cookies, and raise your cups."
+            <ActivityAction pace="Quick" title="Picnic" description="Set the table, share cookies, and raise your cups."
               disabled={disabled || !sceneReady || picnic} onClick={() => {
                 setOptionsOpen(false);
                 useVillageMotion.getState().walkTo(VILLAGE_PICNIC, VILLAGE_PICNIC.id);
@@ -330,13 +334,13 @@ export function TogetherActivities() {
             {benchOccupied && <p>Stand up from the bench together to bake or take a photo.</p>}
           </>,
           photos: <>
-            <ActivityAction title="Village photo album" description="Set up, pose for, and save three village photos."
+            <ActivityAction pace="Multi-step" title="Village photo album" description="Set up, pose for, and save three village photos."
               disabled={unavailable} onClick={() => {
                 setOptionsOpen(false);
                 openVillageAlbum("shared");
               }} />
             <details name="village-activity" onToggle={(e) => setPhotoExpanded(e.currentTarget.open)}>
-              <summary>A photo together</summary>
+              <summary data-pace="Quick">A photo together</summary>
               <p>Take one keepsake photo wherever you’re standing together.</p>
               {photoExpanded && atmosphere}
               <div className="photo-preview-actions">
@@ -368,7 +372,7 @@ export function TogetherActivities() {
             <PetalMatch panelRef={petalPanel} initiallyOpen={pendingActivity === "petal"} />
           </>,
           village: <>
-            {marketAvailable && <ActivityAction title="Little Village Market" description="Fill your partner’s order and hand over the parcel."
+            {marketAvailable && <ActivityAction pace="Multi-step" title="Little Village Market" description="Fill your partner’s order and hand over the parcel."
               disabled={disabled} onClick={() => { setOptionsOpen(false); setMarketOpen(true); }} />}
             <PostcardWalk />
             <LanternEvening />

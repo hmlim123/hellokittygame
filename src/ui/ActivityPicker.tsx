@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { SelectedLabel } from "./PlayTogether";
 import { Dialog } from "./Dialog";
 import "./activity-picker.css";
 
@@ -34,6 +35,7 @@ export function ActivityPicker({ onClose, description, groups, initial = "all", 
               }
             }}>
               {categories[key]}
+              {filter === key && <SelectedLabel />}
             </button>
           ))}
         </div>}
@@ -50,15 +52,17 @@ export function ActivityPicker({ onClose, description, groups, initial = "all", 
   );
 }
 
-export function ActivityAction({ title, description, onClick, disabled }: {
+export function ActivityAction({ title, description, onClick, disabled, pace }: {
   title: string;
   description: string;
   onClick: () => void;
   disabled?: boolean;
+  pace?: "Quick" | "Multi-step";
 }) {
   return (
     <button type="button" className="activity-card" aria-label={title} disabled={disabled} onClick={onClick}>
       <strong>{title}</strong>
+      {pace && <small className="activity-pace">{pace}</small>}
       <small>{description}</small>
       <span aria-hidden="true">›</span>
     </button>

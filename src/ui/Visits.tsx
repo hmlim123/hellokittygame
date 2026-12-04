@@ -1,3 +1,4 @@
+import { ResumeTogether } from "./PlayTogether";
 import { BakeCarryHUD } from "./BakeCarry";
 import { KeepsakeBoxHUD } from "./KeepsakeBox";
 import { HideDashHUD } from "./HideDash";
@@ -245,6 +246,7 @@ export function VisitsPanel() {
               </span>
             ))}
           </div>
+          <ResumeTogether inVisitPanel />
           <VisitVoice />
           <HideDashHUD insideVisit />
           <KeepsakeBoxHUD />

@@ -168,6 +168,17 @@ before clearing it for both players.
 
 ## Phone activity play
 
+When both players are in the village, the Play together card opens the
+activity picker, shows invitations, and offers to resume a shared activity.
+The picker labels quick activities and multi-step rounds. Baking displays
+each player’s turn and keeps the end-order action in Round options. The
+village marks the route to the café and each player’s place at the counter.
+
+On reconnect, the visit panel offers to resume the active round or return to
+the picnic, café, or shared album. It describes the shared step already saved
+by the visit. The album opens to its next unfinished shoot. Larger activity
+controls are optional in Game settings and saved on the device.
+
 At narrow phone widths, the picker fits its category filters on one row.
 Shared village rounds keep the scene and steering above an independently
 scrollable control panel in portrait. In short landscape layouts, the scene

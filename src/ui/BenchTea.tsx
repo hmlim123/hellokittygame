@@ -19,7 +19,7 @@ export function BenchTea({ busy }: { busy: boolean }) {
 
   return (
     <details name="village-activity">
-      <summary>Bench tea</summary>
+      <summary data-pace="Quick">Bench tea</summary>
       {seated ? <p>Use the bench controls to share a toast.</p> : (
         <>
           <p>Meet by the bench near the plaza. Take a seat and raise your cups together.</p>
