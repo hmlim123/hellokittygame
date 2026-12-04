@@ -139,3 +139,15 @@ test("both grip the tray, an uneven carry spills, and both positions govern deli
   assert.equal(round.phase, "done");
   assert.deepEqual(bakeCarryView(round, "host", true).scores, { recipe: 100, bake: 100, carry: 85, serve: 90 });
 });
+
+test("the tray drops once the pair gets too far apart, even if a player stops sending movement", () => {
+  const f = fixture();
+  prepare(f);
+  f.act("host", "pull", null, 2000 + GOLD_AT + 25);
+  f.act("host", "grip");
+  f.act("guest", "grip", null, 11000);
+  Object.assign(f.room.host, { x: 5.8, z: 0.5, speed: 0 });
+  const round = trackBakeCarry(f.round, f.room, 12400);
+  assert.equal(round.spills, 1);
+  assert.equal(round.strain, 100);
+});

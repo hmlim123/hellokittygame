@@ -153,8 +153,9 @@ export function trackBakeCarry(round, room, now) {
   const mismatched = !round.walkAt && (movingApart || bend > 1.05);
   const uneven = gap > 2.35 || (walking && (mismatched || gap < 0.48));
   const elapsed = Math.min(310, Math.max(190, now - round.sampleAt));
-  const strain = Math.min(100, Math.max(0, round.strain +
-    (now >= round.warmupUntil && uneven ? elapsed / (gap > 2.9 ? 22 : 39) : -elapsed / 20)));
+  const reachedTooFar = now >= round.warmupUntil && gap > 3.9;
+  const change = now >= round.warmupUntil && uneven ? elapsed / (gap > 2.9 ? 22 : 39) : -elapsed / 20;
+  const strain = reachedTooFar ? 100 : Math.min(100, Math.max(0, round.strain + change));
   if (strain < 100) return { ...round, strain, sampleAt: now };
   const middle = { x: (host.x + guest.x) / 2, z: (host.z + guest.z) / 2 };
   const dropped = villageWalkable(middle.x, middle.z) ? middle : { x: host.x, z: host.z };
