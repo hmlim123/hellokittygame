@@ -54,7 +54,7 @@
     min-width: 0;
   }
   main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > .room-card .stage.village {
-    height: clamp(170px, 39svh, 345px);
+    height: var(--phone-round-stage-height, clamp(170px, 39svh, 345px));
   }
   main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) .scene-tools {
     top: 8px;
@@ -141,5 +141,12 @@
   }
   main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > .room-card :is(.scene-container, .stage.village) {
     height: 100%;
+  }
+}
+
+
+@media (max-width: 375px) and (orientation: portrait) {
+  main[data-mode="village"]:has(> .visit-rounds > .bake-carry) {
+    --phone-round-stage-height: clamp(166px, 31svh, 235px);
   }
 }
