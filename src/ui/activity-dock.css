@@ -6,6 +6,8 @@
   scrollbar-color: #b98a9e transparent;
 }
 
+.activity-sheet-toggle { display: none; }
+
 .activity-detail-sheet:focus-visible { outline-offset: -3px; }
 
 .activity-dock {
@@ -73,21 +75,44 @@
     gap: 5px;
   }
 
+  .activity-sheet-frame, .activity-sheet-panel { min-block-size: 0; }
+  .activity-sheet-panel {
+    display: grid;
+    grid-template-rows: minmax(31px, auto) minmax(0, 1fr);
+    block-size: 100%;
+  }
+  .activity-sheet-panel[data-expanded="true"] {
+    position: fixed;
+    z-index: 22;
+    height: min(46svh, 335px);
+    padding: 6px 8px 4px;
+    border: 1px solid #d3afbf;
+    border-radius: 14px;
+    background: #fff9f2;
+    box-shadow: 0 7px 24px #59304460;
+  }
+  :is(.bake-carry, .village-food, .village-album) .activity-sheet-toggle {
+    display: block;
+    width: 100%;
+    min-height: 31px;
+    padding: 3px 8px;
+    border: 0;
+    border-radius: 8px;
+    color: #694357;
+    background: #f2e4e7;
+    font-size: .77rem;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .activity-sheet-toggle::before { content: "⌃ "; }
+  .activity-sheet-toggle[aria-expanded="true"]::before { content: "⌄ "; }
+
   .activity-detail-sheet {
     overflow-y: auto;
     overscroll-behavior-y: contain;
     scrollbar-width: thin;
     min-block-size: 0;
     padding: 3px 3px 6px;
-  }
-
-  .activity-detail-sheet::before {
-    content: "";
-    inline-size: 28px;
-    block-size: 3px;
-    border-radius: 5px;
-    background: #d8aebb;
-    justify-self: center;
   }
 
   .activity-dock { box-shadow: 0 -4px 8px #65395109; }
@@ -126,3 +151,9 @@
 }
 
 .activity-object-target { min-width: 44px; min-height: 44px; cursor: pointer; }
+
+@media (max-width: 375px) and (orientation: portrait) {
+  main[data-mode="village"]:has(> .visit-rounds > .bake-carry):not(:has(.village-food, .village-album)) .stage.village {
+    height: clamp(166px, 32svh, 250px);
+  }
+}

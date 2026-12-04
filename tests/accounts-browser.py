@@ -80,11 +80,15 @@ def play_bake_carry(host, guest, results):
     phase('recipe')
     expect(nancy.locator('[aria-current=step]')).to_have_text('Recipe')
     expect(button(nancy, 'End order')).to_be_hidden()
+    details = button(nancy, 'Activity details')
+    details.tap()
+    expect(button(nancy, 'Close details')).to_have_attribute('aria-expanded', 'true')
     nancy.get_by_text('Round options', exact=True).tap()
     button(nancy, 'End order').tap()
     expect(nancy.get_by_text('End this order for both players?', exact=True)).to_be_visible()
     button(nancy, 'Keep playing').tap()
     nancy.get_by_text('Round options', exact=True).tap()
+    button(nancy, 'Close details').tap()
     for page, panel in zip(pages, rounds):
         walk = button(panel, 'Walk to my café spot')
         if walk.count():
@@ -122,9 +126,12 @@ def play_bake_carry(host, guest, results):
     button(nancy, 'Pull the cookies').tap()
     expect(nancy.get_by_text('Too pale. Put the tray back to finish the bake.', exact=True)).to_be_visible()
     button(nancy, 'Return cookies to the oven').tap()
-    expect(dock.get_by_text('Golden edges · Pull now', exact=True)).to_be_visible(timeout=14000)
-    assert dock.bounding_box()['y'] + dock.bounding_box()['height'] <= host.viewport_size['height']
-    button(dock, 'Pull the cookies').tap()
+    dock_box = dock.bounding_box()
+    assert dock_box['y'] + dock_box['height'] <= host.viewport_size['height']
+    pull_box = button(dock, 'Pull the cookies').bounding_box()
+    host.wait_for_function("document.querySelector('.activity-dock p')?.textContent === 'Golden edges · Pull now'",
+                           timeout=14000, polling=80)
+    host.touchscreen.tap(pull_box['x'] + pull_box['width'] / 2, pull_box['y'] + pull_box['height'] / 2)
     phase('lift')
     expect(melody.get_by_text('Golden cookies! Each player takes one side of the tray.', exact=True)).to_be_visible()
     move_both('Grip my side')
@@ -513,7 +520,7 @@ def play_photo_album(host, guest, ready, back, results):
         page.get_by_role('button', name='Village photo album', exact=True).tap()
 
     def draft(page):
-        return page.evaluate("JSON.parse(sessionStorage.getItem('kitty-village-album-v1:shared')).draft")
+        return page.evaluate("JSON.parse(sessionStorage.getItem('kitty-village-album-v1:shared'))?.draft ?? {shots: {}}")
 
     open_album(host)
     host_shoot = panel(host)
