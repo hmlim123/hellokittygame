@@ -4,7 +4,7 @@ import { useVisitsStore } from "../game/visits";
 
 const choices = Object.keys(PETALS) as Petal[];
 
-export function PetalMatch({ panelRef }: { panelRef: Ref<HTMLDetailsElement> }) {
+export function PetalMatch({ panelRef, initiallyOpen }: { panelRef: Ref<HTMLDetailsElement>; initiallyOpen?: boolean }) {
   const match = useVisitsStore((s) => s.petalMatch);
   const online = useVisitsStore((s) => s.status === "online");
   if (!match) return null;
@@ -13,7 +13,7 @@ export function PetalMatch({ panelRef }: { panelRef: Ref<HTMLDetailsElement> }) 
   const partner = petal(match.partner);
 
   return (
-    <details name="village-activity" ref={panelRef}>
+    <details name="village-activity" ref={panelRef} open={initiallyOpen}>
       <summary>Petal match</summary>
       {!match.round ? (
         <>
