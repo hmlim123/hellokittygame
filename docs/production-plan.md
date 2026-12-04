@@ -166,6 +166,18 @@ Bake, Carry & Serve shows the current step and offers visible cookie and tea
 choices that work with touch or keyboard. Ending a round asks for confirmation
 before clearing it for both players.
 
+## Phone activity play
+
+At narrow phone widths, the picker fits its category filters on one row.
+Shared village rounds keep the scene and steering above an independently
+scrollable control panel in portrait. In short landscape layouts, the scene
+and controls sit side by side. The panel returns to its start when the round
+changes steps. Bake, Carry & Serve shows the ingredient grid while both
+characters stay in view and keeps the current step visible when scrolling.
+
+The phone checks cover a 320 × 568 shared cooking round with touch steering
+and an 812 × 375 landscape layout. These are browser emulation checks.
+
 ## Village photo album
 
 Nancy and My Melody can make a three-photo album in the garden, at the café,

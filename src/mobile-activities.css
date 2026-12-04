@@ -1,0 +1,133 @@
+.visit-rounds { display: contents; }
+
+@media (max-width: 640px) {
+  dialog.activity-picker .activity-filters { gap: 4px; }
+  dialog.activity-picker .activity-filters button {
+    min-width: 44px;
+    padding-inline: 5px;
+    font-size: .75rem;
+  }
+  .activity-picker :is(input:not([type="checkbox"]), select),
+  .village-social .village-message input,
+  .village-album :is(input, select) { font-size: max(16px, 1em); }
+
+  main[data-mode="village"]:has(> .visit-voice):not(:has(> .visit-rounds > section, .village-food, .village-album))
+    .stage.village {
+    height: clamp(300px, calc(100svh - 181px), 710px);
+  }
+
+  main[data-mode="village"]:has(.village-food, .village-album) > .intro { display: none; }
+}
+
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 950px) {
+  main[data-mode="village"][data-view-only="false"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(148px, 1fr) auto auto;
+    grid-template-areas:
+      "menu"
+      "call"
+      "world"
+      "activity"
+      "save"
+      "credit";
+    height: 100svh;
+    align-content: start;
+    gap: 5px;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(7px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > header {
+    grid-area: menu;
+    padding-bottom: 4px;
+  }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > .intro { display: none; }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > .visit-voice {
+    grid-area: call;
+    gap: 4px 8px;
+    padding: 3px 8px;
+    margin: 0;
+  }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > .room-card {
+    grid-area: world;
+    margin: 0;
+    min-width: 0;
+  }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > .room-card .stage.village {
+    height: clamp(170px, 39svh, 345px);
+  }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) .scene-tools {
+    top: 8px;
+    bottom: auto;
+  }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album))
+    .scene-container > :is(.scene-label, .village-social),
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album))
+    .scene-container :is(#hideInterface, .village-actions) { display: none; }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > .save-health {
+    grid-area: save;
+    margin: 0;
+  }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > footer {
+    grid-area: credit;
+    margin: 0;
+  }
+  main[data-mode="village"]:not(:has(.village-food, .village-album)) > .visit-rounds:has(> section) {
+    grid-area: activity;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block-start: 33px;
+    background: #fff9f1;
+    border-radius: 14px;
+  }
+  [data-mode="village"] > .visit-rounds > section { margin: 0; }
+  [data-mode="village"] > .visit-rounds > :is(
+    .bake-carry[data-banquet-phase="done"], .hide-dash[data-dash-phase="result"], .keepsake-box[data-box-phase="open"]
+  ) { order: 1; }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album))
+    .scene-container > .village-controls:has(.village-steer) {
+    position: absolute;
+    inset: auto auto 5px 7px;
+    scale: .74;
+    transform-origin: bottom left;
+  }
+  [data-mode="village"] .bake-carry .banquet-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: 24px;
+    background: inherit;
+  }
+  .banquet-ingredients {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .banquet-add-label { display: none; }
+  .banquet-ingredients button {
+    width: 100%;
+    padding-inline: 3px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 950px) {
+  main[data-mode="village"][data-view-only="false"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) {
+    grid-template-columns: minmax(0, 1.12fr) minmax(255px, 1fr);
+    grid-template-rows: auto auto minmax(164px, 1fr) auto auto;
+    grid-template-areas:
+      "menu menu"
+      "call call"
+      "world activity"
+      "save save"
+      "credit credit";
+    align-items: stretch;
+  }
+  main[data-mode="village"]:has(> .visit-rounds > section):not(:has(.village-food, .village-album)) > .room-card :is(.scene-container, .stage.village) {
+    height: 100%;
+  }
+}

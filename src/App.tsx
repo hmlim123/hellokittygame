@@ -391,6 +391,11 @@ export default function App() {
   const boxPlaying = useVisitsStore((s) => !!s.keepsakeBox && !["idle", "open"].includes(s.keepsakeBox.phase));
   const bakePlaying = useVisitsStore(playingBakeCarry);
   const playingTogether = dashPlaying || boxPlaying || bakePlaying;
+  const roundControls = useRef<HTMLDivElement>(null);
+  const roundStage = useVisitsStore((s) => [s.hideDash?.phase, s.keepsakeBox?.phase, s.bakeCarry?.phase].join("|"));
+  useEffect(() => {
+    if (roundControls.current) roundControls.current.scrollTop = 0;
+  }, [roundStage]);
   const guestVisit = visitRole === "guest";
   const sharedHome = useHomeVisit((s) => !!s.arrival);
   const melody = useVisitsStore((s) => s.players.some((p) => p.id === "guest" && p.character === "melody"));
@@ -583,9 +588,11 @@ export default function App() {
       </section>
       {panel !== "visits" && <>
         <VisitVoice />
-        <HideDashHUD />
-        <KeepsakeBoxHUD />
-        <BakeCarryHUD />
+        <div className="visit-rounds" ref={roundControls}>
+          <HideDashHUD />
+          <KeepsakeBoxHUD />
+          <BakeCarryHUD />
+        </div>
       </>}
       <section className="room-card">
         <div className="scene-container">
