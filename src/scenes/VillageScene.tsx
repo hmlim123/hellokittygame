@@ -666,6 +666,7 @@ function Player() {
   );
   const ownRole = useVisitsStore(s => s.role);
   const banquetSeat = useVisitsStore((s) => serviceSeated(s.bakeCarry, s.players.find((p) => p.id === s.role)));
+  const banquetCounter = useVisitsStore((s) => ["recipe", "oven", "lift"].includes(s.bakeCarry?.phase ?? ""));
   const benchRole = useVisitsStore((s) => s.role && s.benchTea?.seated[s.role] ? s.role : undefined);
   const onRoute = useVillageMotion((s) => s.path.length > 0);
   const seatedRole = onRoute ? undefined : benchRole;
@@ -810,7 +811,7 @@ function Player() {
     if (game.panel || game.dialogue || seated || seatedRole)
       locomotion.current.speed = 0;
     const p = latest.current;
-    const bakingSpot = baking ? villageBakingSpot(ownRole ?? "host") : null;
+    const bakingSpot = baking || banquetCounter ? villageBakingSpot(ownRole ?? "host") : null;
     const atCounter = bakingSpot && !motion.path.length &&
       Math.hypot(p.x - bakingSpot.x, p.z - bakingSpot.z) <= 0.25;
     const album = useVillageAlbum.getState().active;

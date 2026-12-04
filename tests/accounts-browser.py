@@ -61,12 +61,13 @@ def play_bake_carry(host, guest, results):
     phase('carry')
     print('PASS Melody prepares the cooling tray, and Nancy recovers an early pull and gets a golden batch', flush=True)
 
-    host.keyboard.down('a')
+    host.bring_to_front()
+    host.keyboard.down('s')
     try:
         for panel in rounds:
             expect(panel.get_by_text('A cookie fell! Meet at the dropped cookie to pick it up.', exact=True)).to_be_visible(timeout=20000)
     finally:
-        host.keyboard.up('a')
+        host.keyboard.up('s')
     move_both('Walk to fallen cookie')
     expect(button(nancy, 'Pick up cookie')).to_be_enabled(timeout=25000)
     button(nancy, 'Pick up cookie').tap()

@@ -142,9 +142,9 @@ voice or share the card in the activity.
 
 Nancy controls the oven while Melody gets the cooling tray ready. An
 early pull can go back in. Overbaked cookies can still go to the picnic.
-Both players grip the tray and steer their own characters between
-landmarks. Uneven movement tilts the tray. They can steady it or stop
-to recover a fallen cookie. At the table they each match a cookie and
+Both players grip the tray. They can steer their own characters or each
+tap the route button to start walking together. Uneven movement tilts
+the tray. They can steady it or stop to recover a fallen cookie. At the table they each match a cookie and
 tea to their own picture card, then ready both cups for the toast.
 
 Scores reflect recipe corrections, bake timing, spills and serving

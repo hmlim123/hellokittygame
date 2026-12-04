@@ -128,8 +128,11 @@ function withinBoth(room, pointFor, radius) {
   return ROLES.every((role) => atServiceSpot(room[role], pointFor(role), radius));
 }
 export function pauseBakeCarry(round, room, now) {
-  if (round?.phase === "oven" && round.ovenAt && !bakePair(room))
+  if (!round || bakePair(room)) return round;
+  if (round.phase === "oven" && round.ovenAt)
     return { ...round, heat: ovenHeat(round, now), ovenAt: 0 };
+  if (round.phase === "carry" && (round.walk.host || round.walk.guest))
+    return { ...round, ...clearWalk };
   return round;
 }
 

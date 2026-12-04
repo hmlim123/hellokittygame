@@ -15,7 +15,7 @@ const icons: Record<string, string> = {
 
 export function BakeCarryEntry() {
   const show = useVisitsStore((s) => s.bakeCarry?.available && s.bakeCarry.phase === "idle" &&
-    !s.hideDash?.endAt && (!s.keepsakeBox || ["idle", "open"].includes(s.keepsakeBox.phase)));
+    s.players.every((player) => player.area === "village") && !s.hideDash?.endAt && (!s.keepsakeBox || ["idle", "open"].includes(s.keepsakeBox.phase)));
   const seated = useVisitsStore((s) => !!(s.benchTea?.seated.host || s.benchTea?.seated.guest));
   if (!show) return null;
   return <details className="bake-carry-entry">
@@ -67,7 +67,7 @@ export function BakeCarryHUD() {
 
   const partner = role === "host" ? "guest" : "host";
   const friendName = friend?.name ?? (role === "host" ? "My Melody" : "Nancy");
-  const available = online && round.available && village;
+  const available = online && round.available && village && friend?.area === "village";
   const ownCafe = atServiceSpot(own, serviceCounter(role), 0.64);
   const bothCafe = available && ownCafe && atServiceSpot(friend, serviceCounter(partner), 0.64);
   const ownSeat = atServiceSpot(own, serviceSeat(role), 0.46);
