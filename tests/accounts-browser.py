@@ -179,6 +179,7 @@ def play_bake_carry(host, guest, results):
     assert abs(landscape_scene['y'] - landscape_actions['y']) < 4
     assert landscape_scene['y'] + landscape_scene['height'] <= 376
     assert landscape_actions['y'] + landscape_actions['height'] <= 376
+    expect(host.get_by_role('button', name='Activities', exact=True)).to_be_visible()
     host.screenshot(path=str(results/'nancy-mobile-landscape.png'))
     host.set_viewport_size({'width': 320, 'height': 568})
     print('PASS the scene and touch controls fit a narrow portrait and a short landscape screen', flush=True)
