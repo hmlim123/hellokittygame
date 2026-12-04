@@ -107,6 +107,12 @@ def play_bake_carry(host, guest, results):
     assert 150 <= portrait_scene['height'] and portrait_scene['y'] >= -1
     assert portrait_scene['y'] + portrait_scene['height'] <= panel['y'] + 1
     assert panel['y'] + panel['height'] <= guest.viewport_size['height'] + 1
+    handle = button(melody, 'Activity details')
+    assert handle.evaluate("""el => {
+        const rect = el.getBoundingClientRect();
+        const hit = y => el.contains(document.elementFromPoint(rect.x + rect.width / 2, y));
+        return rect.height >= 44 && hit(rect.top + 4) && hit(rect.bottom - 4);
+    }"""), 'The details handle can be tapped while the ingredient grid is visible'
     guest.screenshot(path=str(results/'nancy-mobile-recipe.png'))
     expect(nancy.get_by_text('Recipe corrections 1', exact=True)).to_be_visible()
     for ingredient in ['Flour', 'Butter', 'Lemon zest']:
