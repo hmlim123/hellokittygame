@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   atServiceSpot, BAKING_ORDERS, carrierStop, COOKIES, DARK_AT, GOLD_AT, INGREDIENTS,
-  isBakeActive, ovenHeat, recipeBaker, serviceCounter, serviceSeat, TEAS,
+  isBakeActive, ovenHeat, recipeBaker, recoverySpot, serviceCounter, serviceSeat, TEAS,
 } from "../../shared/bake-carry.mjs";
 import { useGameStore } from "../game/store";
 import { useVillageMotion } from "../game/village-motion";
@@ -54,6 +54,15 @@ export function BakeCarryHUD() {
     setCookie("");
     setTea("");
   }, [round?.round]);
+  useEffect(() => {
+    if (!round?.walkAt || !role || !online || !village || !ready) return;
+    const target = carrierStop(round, role);
+    const start = setTimeout(() => {
+      useGameStore.getState().closePanel();
+      useVillageMotion.getState().walkTo(target);
+    }, Math.max(0, round.walkAt - visitTime() - offset));
+    return () => clearTimeout(start);
+  }, [round?.walkAt, round?.leg, role, online, village, ready]);
   if (!round || !role || round.phase === "idle" || (!village && round.phase === "done")) return null;
 
   const partner = role === "host" ? "guest" : "host";
@@ -135,11 +144,14 @@ export function BakeCarryHUD() {
         <meter min={0} max={100} low={35} high={70} optimum={0} value={round.strain} aria-label="Tray tilt" />
         <div className="banquet-actions">
           {dropped ? <>
-            <button disabled={!available || !ready} onClick={() => walk(dropped)}>Walk to fallen cookie</button>
+            <button disabled={!available || !ready} onClick={() => walk(recoverySpot(dropped, role))}>Walk to fallen cookie</button>
             <button className="banquet-primary" disabled={!available || !pickup} onClick={() => action("pickup")}>Pick up cookie</button>
           </> : <>
-            <button className="banquet-primary" disabled={!available || !ready} onClick={() => walk(carrierStop(round, role))}>Walk to {round.stop.name}</button>
-            <button disabled={!available} onClick={() => useVillageMotion.getState().stop()}>Steady my side</button>
+            <button className="banquet-primary" disabled={!available || !ready || round.walk[role]} onClick={() => action("walk")}>
+              {round.walkAt ? `Walking to ${round.stop.name}`
+                : round.walk[role] ? `Waiting for ${friendName} to walk` : `Walk to ${round.stop.name}`}
+            </button>
+            <button disabled={!available} onClick={() => { useVillageMotion.getState().stop(); action("hold"); }}>Steady my side</button>
           </>}
           <small>{round.spills} {round.spills === 1 ? "spill" : "spills"}</small>
         </div>

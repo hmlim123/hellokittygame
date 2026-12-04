@@ -1,5 +1,5 @@
 import { BakeCarryScene } from "./BakeCarryScene";
-import { serviceSeated } from "../../shared/bake-carry.mjs";
+import { carrierStop, serviceSeated } from "../../shared/bake-carry.mjs";
 import { VILLAGE_PATHS, VILLAGE_PAVING } from "../../shared/village-world.mjs";
 import { activeNightDash } from "../../shared/hide-dash.mjs";
 import { VillageNightDetails, VillagePathDetails } from "./VillageNight";
@@ -776,7 +776,20 @@ function Player() {
         dz = (target.z - p.z) / distance;
       }
     }
-    const next = moveVillage(p, (dx * 2.65) / 60, (dz * 2.65) / 60);
+    let speed = 2.65;
+    if (visit.bakeCarry?.phase === "carry") {
+      speed = 2.3;
+      const friend = visit.players.find((player) => player.id !== visit.role);
+      if (m.path.length && visit.bakeCarry.walkAt && visit.role && friend) {
+        const gap = Math.hypot(p.x - friend.x, p.z - friend.z);
+        const target = carrierStop(visit.bakeCarry, visit.role);
+        const friendTarget = carrierStop(visit.bakeCarry, friend.id);
+        const ahead = Math.hypot(friend.x - friendTarget.x, friend.z - friendTarget.z) -
+          Math.hypot(p.x - target.x, p.z - target.z);
+        if (ahead > 0.37 && gap > 1.95) speed *= THREE.MathUtils.clamp((2.65 - gap) / 0.7, 0.16, 1);
+      }
+    }
+    const next = moveVillage(p, (dx * speed) / 60, (dz * speed) / 60);
     body.current!.setNextKinematicTranslation({ x: next.x, y: 0, z: next.z });
     locomotion.current.speed = Math.hypot(next.x - p.x, next.z - p.z) * 60;
     if (locomotion.current.speed > 0.03)

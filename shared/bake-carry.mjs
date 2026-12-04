@@ -9,6 +9,7 @@ const HOST = "host", GUEST = "guest";
 const ROLES = [HOST, GUEST];
 const peer = (role) => role === HOST ? GUEST : HOST;
 const both = (value) => ({ host: value, guest: value });
+const clearWalk = { walk: both(false), walkAt: 0 };
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const orders = [
   {
@@ -45,6 +46,11 @@ export function carrierStop(round, role) {
   if (round.leg >= 2) return serviceSeat(role);
   return { x: spot.x + (role === HOST ? -0.65 : 0.65), z: spot.z };
 }
+export function recoverySpot(dropped, role) {
+  const delta = role === HOST ? -0.65 : 0.65;
+  const points = [{ x: dropped.x + delta, z: dropped.z }, { x: dropped.x, z: dropped.z + delta }];
+  return points.find((point) => villageWalkable(point.x, point.z)) ?? dropped;
+}
 export function atServiceSpot(player, point, radius = 0.57) {
   return !!player && player.area === "village" && distance(player, point) <= radius;
 }
@@ -65,7 +71,7 @@ export function newBakeCarry() {
   return {
     round: 0, phase: "idle", order: "garden", inviter: null, step: 0, shared: false, recipeMisses: 0,
     ovenAt: 0, heat: 0, ovenResult: "", trayReady: false, grip: both(false),
-    leg: 0, strain: 0, sampleAt: 0, warmupUntil: 0, dropped: null, spills: 0,
+    ...clearWalk, leg: 0, strain: 0, sampleAt: 0, warmupUntil: 0, dropped: null, spills: 0,
     served: both(false), tableMisses: both(0), cheers: both(false), toastAt: 0,
   };
 }
@@ -105,6 +111,10 @@ export function bakeCarryView(round, role, available) {
     recipe: showCard ? order.parts[partIndex] : [],
     stop: routeStop(round),
     setting: order.settings[role === HOST ? 0 : 1],
+    servedSettings: {
+      host: round.served.host ? order.settings[0] : null,
+      guest: round.served.guest ? order.settings[1] : null,
+    },
     scores: {
       recipe: Math.max(0, 100 - 12 * round.recipeMisses),
       bake: round.ovenResult === "golden" ? 100 : 70,
@@ -127,8 +137,8 @@ export function pauseBakeCarry(round, room, now) {
 export function trackBakeCarry(round, room, now) {
   if (round?.phase !== "carry" || round.dropped || !bakePair(room)) return round;
   if (withinBoth(room, (role) => carrierStop(round, role), 0.55)) {
-    if (round.leg >= 2) return { ...round, phase: "serve", leg: 3, strain: 0 };
-    return { ...round, leg: round.leg + 1, strain: 0, warmupUntil: now + 1050, sampleAt: now };
+    if (round.leg >= 2) return { ...round, ...clearWalk, phase: "serve", leg: 3, strain: 0 };
+    return { ...round, ...clearWalk, leg: round.leg + 1, strain: 0, warmupUntil: now + 1050, sampleAt: now };
   }
   if (now - round.sampleAt < 190) return round;
   const { host, guest } = room;
@@ -136,14 +146,16 @@ export function trackBakeCarry(round, room, now) {
   const walking = host.speed > 0.32 || guest.speed > 0.32;
   const movingApart = Math.abs(host.speed - guest.speed) > 0.92;
   const bend = Math.abs(Math.atan2(Math.sin(host.yaw - guest.yaw), Math.cos(host.yaw - guest.yaw)));
-  const uneven = gap > 2.35 || (walking && (movingApart || bend > 1.05 || gap < 0.59));
+  // Short changes of direction happen on the marked paths, especially around the plaza.
+  const mismatched = !round.walkAt && (movingApart || bend > 1.05);
+  const uneven = gap > 2.35 || (walking && (mismatched || gap < 0.48));
   const elapsed = Math.min(310, Math.max(190, now - round.sampleAt));
   const strain = Math.min(100, Math.max(0, round.strain +
     (now >= round.warmupUntil && uneven ? elapsed / (gap > 2.9 ? 22 : 39) : -elapsed / 20)));
   if (strain < 100) return { ...round, strain, sampleAt: now };
   const middle = { x: (host.x + guest.x) / 2, z: (host.z + guest.z) / 2 };
   const dropped = villageWalkable(middle.x, middle.z) ? middle : { x: host.x, z: host.z };
-  return { ...round, dropped, spills: Math.min(99, round.spills + 1), strain: 100, sampleAt: now };
+  return { ...round, ...clearWalk, dropped, spills: Math.min(99, round.spills + 1), strain: 100, sampleAt: now };
 }
 export function bakeProgressChanged(a, b) {
   return a?.phase !== b?.phase || a?.leg !== b?.leg || a?.spills !== b?.spills;
@@ -187,6 +199,13 @@ export function playBakeCarry(round, room, role, message, now) {
     return grip.host && grip.guest
       ? { ...round, grip, phase: "carry", sampleAt: now, warmupUntil: now + 1300 }
       : { ...round, grip };
+  }
+  if (round.phase === "carry" && !round.dropped) {
+    if (action === "hold" && (round.walk.host || round.walk.guest)) return { ...round, ...clearWalk };
+    if (action === "walk" && !round.walk[role]) {
+      const walk = { ...round.walk, [role]: true };
+      return walk.host && walk.guest ? { ...round, walk, walkAt: now + 380, warmupUntil: now + 1450 } : { ...round, walk };
+    }
   }
   if (round.phase === "carry" && round.dropped && action === "pickup" &&
       atServiceSpot(room[role], round.dropped, 0.85) && atServiceSpot(room[peer(role)], round.dropped, 1.85)) {

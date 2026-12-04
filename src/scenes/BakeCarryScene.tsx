@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Group, MathUtils } from "three";
+import { Group, MathUtils, Shape } from "three";
 import { isBakeActive, ovenHeat, routeStop } from "../../shared/bake-carry.mjs";
 import { useVillageMotion } from "../game/village-motion";
 import { useVisitsStore } from "../game/visits";
@@ -8,23 +8,115 @@ import { visitTime } from "../game/visit-clock";
 import { SceneHtml as Html } from "./SceneHtml";
 import { useReducedMotion } from "./use-reduced-motion";
 
-const cookieColors = ["#ebad8f", "#f3cf84", "#d6a9ca"];
+const cookieColors = { Heart: "#ebad8f", Star: "#f3cf84", Flower: "#d6a9ca" };
+const teaColors: Record<string, string> = { "Mint tea": "#a7c89b", "Berry tea": "#cc768f", "Honey tea": "#dd9b55" };
+type CookieKind = keyof typeof cookieColors;
+const cookieKinds: CookieKind[] = ["Heart", "Star", "Flower"];
 
-function Cookie({ index = 0, at = [0, 0, 0] }: {
-  index?: number; at?: [number, number, number];
+function radialCookie(points: number, radius: (angle: number, index: number) => number) {
+  const shape = new Shape();
+  for (let i = 0; i < points; i++) {
+    const angle = i * 2 * Math.PI / points + Math.PI / 2;
+    const distance = radius(angle, i);
+    const x = distance * Math.cos(angle), y = distance * Math.sin(angle);
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  return shape;
+}
+
+const heart = new Shape();
+heart.moveTo(0, -0.117);
+heart.bezierCurveTo(-0.17, -0.01, -0.133, 0.075, -0.077, 0.084);
+heart.bezierCurveTo(-0.04, 0.092, -0.02, 0.077, 0, 0.052);
+heart.bezierCurveTo(0.02, 0.077, 0.04, 0.092, 0.077, 0.084);
+heart.bezierCurveTo(0.133, 0.075, 0.17, -0.01, 0, -0.117);
+heart.closePath();
+const cookieShapes = {
+  Heart: heart,
+  Star: radialCookie(10, (_, i) => i % 2 === 0 ? 0.131 : 0.074),
+  Flower: radialCookie(40, (a) => 0.102 + 0.022 * Math.cos(a * 5)),
+};
+const pastryDepth = { depth: 0.032, bevelThickness: 0.006, bevelSize: 0.007, bevelSegments: 2 };
+const icingDepth = { depth: 0.004, bevelThickness: 0.003, bevelSize: 0.004, bevelSegments: 1 };
+
+function Cookie({ kind = "Heart", at = [0, 0, 0] }: {
+  kind?: CookieKind; at?: [number, number, number];
 }) {
   return <group position={at}>
-    <mesh position={[0, 0.029, 0]}>
-      <cylinderGeometry args={[0.123, 0.115, 0.048, index === 1 ? 6 : 12]} />
+    <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <extrudeGeometry args={[cookieShapes[kind], pastryDepth]} />
       <meshStandardMaterial color="#bf8152" roughness={0.83} />
     </mesh>
-    <mesh position={[0, 0.058, 0]}>
-      <cylinderGeometry args={[0.102, 0.106, 0.017, index === 1 ? 6 : 12]} />
-      <meshStandardMaterial color={cookieColors[index]} roughness={0.64} />
+    <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.85, 0.85, 1]}>
+      <extrudeGeometry args={[cookieShapes[kind], icingDepth]} />
+      <meshStandardMaterial color={cookieColors[kind]} roughness={0.64} />
     </mesh>
-    <mesh position={[0.028, 0.074, -0.023]}>
-      <sphereGeometry args={[0.018, 8, 6]} />
+    <mesh position={[0.028, 0.057, -0.023]}>
+      <sphereGeometry args={[0.014, 8, 6]} />
       <meshStandardMaterial color="#fff2d3" />
+    </mesh>
+  </group>;
+}
+
+function MixingBowl({ step }: { step: number }) {
+  const spoon = useRef<Group>(null);
+  const stirring = useRef({ step, time: 1 });
+  const reduced = useReducedMotion();
+  useFrame(({ invalidate }, dt) => {
+    const motion = stirring.current;
+    if (!spoon.current || reduced) return;
+    if (motion.step !== step) {
+      motion.step = step;
+      motion.time = 0;
+    }
+    if (motion.time >= 0.8) return;
+    motion.time += dt;
+    spoon.current.rotation.y = MathUtils.smoothstep(motion.time, 0, 0.8) * Math.PI * 2;
+    invalidate();
+  });
+  return <group position={[7, 0.68, -2.23]}>
+    <mesh position={[0, 0.09, 0]}>
+      <cylinderGeometry args={[0.30, 0.17, 0.18, 24]} />
+      <meshStandardMaterial color="#ab789d" roughness={0.45} />
+    </mesh>
+    <mesh position={[0, 0.167, 0]}>
+      <cylinderGeometry args={[0.265, 0.265, 0.031, 24]} />
+      <meshStandardMaterial color={step >= 3 ? "#ebb88b" : "#fff0ce"} />
+    </mesh>
+    {Array.from({ length: step }, (_, i) => <mesh key={i} position={[
+      Math.cos(i * Math.PI / 3) * 0.16, 0.19, Math.sin(i * Math.PI / 3) * 0.16,
+    ]}>
+      <sphereGeometry args={[0.029, 8, 6]} />
+      <meshStandardMaterial color={cookieColors[cookieKinds[i % 3]]} />
+    </mesh>)}
+    <group position={[0, 0.19, 0]} ref={spoon}>
+      <mesh position={[0.104, 0.114, 0]} rotation={[0, 0, -0.62]}>
+        <cylinderGeometry args={[0.026, 0.017, 0.32, 9]} />
+        <meshStandardMaterial color="#bf8d63" roughness={0.8} />
+      </mesh>
+    </group>
+  </group>;
+}
+
+function TeaSetting({ tea }: { tea: string }) {
+  return <group position={[0.34, 0, 0.13]}>
+    <mesh position={[0, 0.018, 0]}>
+      <cylinderGeometry args={[0.128, 0.11, 0.023, 18]} />
+      <meshStandardMaterial color="#eecfbc" />
+    </mesh>
+    <mesh position={[0, 0.075, 0]}>
+      <cylinderGeometry args={[0.089, 0.065, 0.10, 18]} />
+      <meshStandardMaterial color="#fff8eb" />
+    </mesh>
+    <mesh position={[0, 0.127, 0]}>
+      <cylinderGeometry args={[0.068, 0.068, 0.009, 18]} />
+      <meshStandardMaterial color={teaColors[tea]} />
+    </mesh>
+    <mesh position={[0.088, 0.08, 0]}>
+      <torusGeometry args={[0.037, 0.012, 8, 15]} />
+      <meshStandardMaterial color="#fff8eb" />
     </mesh>
   </group>;
 }
@@ -65,7 +157,7 @@ function Tray({ lifted }: { lifted: boolean }) {
       <torusGeometry args={[0.092, 0.024, 9, 20]} />
       <meshStandardMaterial color="#e8bb79" metalness={0.3} roughness={0.38} />
     </mesh>)}
-    {[-0.33, 0, 0.33].map((x, index) => <Cookie key={x} at={[x, 0.05, 0]} index={index} />)}
+    {[-0.33, 0, 0.33].map((x, index) => <Cookie key={x} at={[x, 0.05, 0]} kind={cookieKinds[index]} />)}
   </group>;
 }
 
@@ -104,6 +196,7 @@ export function BakeCarryScene() {
   const dropped = round.dropped;
   const route = routeStop(round);
   return <>
+    {round.phase === "recipe" && <MixingBowl step={round.step} />}
     {round.phase === "oven" && <Oven />}
     {round.phase === "lift" && <Tray lifted={false} />}
     {round.phase === "carry" && !dropped && <Tray lifted />}
@@ -133,7 +226,10 @@ export function BakeCarryScene() {
             <cylinderGeometry args={[0.29, 0.25, 0.04, 22]} />
             <meshStandardMaterial color={i ? "#e9d6ec" : "#f9dac8"} />
           </mesh>
-          {round.served[role] && <Cookie index={i} at={[0, 0.03, 0]} />}
+          {round.servedSettings?.[role] && <>
+            <Cookie kind={round.servedSettings[role].cookie as CookieKind} at={[0, 0.03, 0]} />
+            {round.phase !== "done" && <TeaSetting tea={round.servedSettings[role].tea} />}
+          </>}
         </group>)}
       </group>
     )}

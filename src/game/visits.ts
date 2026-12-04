@@ -30,7 +30,7 @@ type KeepsakeBoxAction = "invite" | "accept" | "cancel" | "read" | "share" | "ma
 type KeepsakeBoxView = ReturnType<typeof keepsakeBoxView>;
 type BakeCarryView = ReturnType<typeof bakeCarryView>;
 type BakeCarryAction = "invite" | "accept" | "cancel" | "share" | "add" | "tray" |
-  "oven" | "pull" | "grip" | "pickup" | "serve" | "cheers";
+  "oven" | "pull" | "grip" | "walk" | "hold" | "pickup" | "serve" | "cheers";
 export interface VisitPlayer {
   id: "host" | "guest";
   name: string;
@@ -509,6 +509,8 @@ function connect(server: string, hello: object) {
         useVillageMotion.setState({ picnic: null, baking: null });
       }
       if (bakeCarry?.dropped && !previous.bakeCarry?.dropped) useVillageMotion.getState().stop();
+      if (bakeCarry?.phase === "carry" && previous.bakeCarry?.walkAt && !bakeCarry.walkAt &&
+          bakeCarry.leg === previous.bakeCarry.leg) useVillageMotion.getState().stop();
       if (hideDashHeld(hideDash, previous.role) && !hideDashHeld(previous.hideDash, previous.role)) {
         useVillageMotion.getState().stop();
         useHomeMotion.getState().stop();

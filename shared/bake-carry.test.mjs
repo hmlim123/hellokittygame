@@ -107,6 +107,13 @@ test("both grip the tray, an uneven carry spills, and both positions govern deli
   message("guest", "pickup");
   assert.equal(round.dropped, null);
   assert.equal(restoreBakeCarry(round).spills, 1);
+  message("host", "walk");
+  assert.equal(round.walkAt, 0);
+  message("guest", "walk");
+  assert.equal(round.walkAt, 18380);
+  message("guest", "hold");
+  assert.deepEqual(round.walk, { host: false, guest: false });
+  assert.equal(round.walkAt, 0);
   for (let leg = 0; leg < 3; leg++) {
     for (const role of ["host", "guest"]) Object.assign(f.room[role], carrierStop(round, role));
     const next = trackBakeCarry(round, f.room, 19000 + leg * 1200);
@@ -116,7 +123,9 @@ test("both grip the tray, an uneven carry spills, and both positions govern deli
   assert.equal(round.phase, "serve");
   message("host", "serve", "Heart", "Mint tea");
   assert.equal(round.tableMisses.host, 1);
+  assert.equal(bakeCarryView(round, "guest", true).servedSettings.host, null);
   message("host", "serve", "Flower", "Mint tea");
+  assert.equal(bakeCarryView(round, "guest", true).servedSettings.host.cookie, "Flower");
   message("guest", "serve", "Heart", "Honey tea");
   assert.equal(round.phase, "toast");
   message("host", "cheers");

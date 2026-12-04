@@ -61,9 +61,12 @@ def play_bake_carry(host, guest, results):
     phase('carry')
     print('PASS Melody prepares the cooling tray, and Nancy recovers an early pull and gets a golden batch', flush=True)
 
-    button(nancy, 'Walk to Plaza lane').tap()
-    for panel in rounds:
-        expect(panel.get_by_text('A cookie fell! Meet at the dropped cookie to pick it up.', exact=True)).to_be_visible(timeout=20000)
+    host.keyboard.down('a')
+    try:
+        for panel in rounds:
+            expect(panel.get_by_text('A cookie fell! Meet at the dropped cookie to pick it up.', exact=True)).to_be_visible(timeout=20000)
+    finally:
+        host.keyboard.up('a')
     move_both('Walk to fallen cookie')
     expect(button(nancy, 'Pick up cookie')).to_be_enabled(timeout=25000)
     button(nancy, 'Pick up cookie').tap()
@@ -72,7 +75,10 @@ def play_bake_carry(host, guest, results):
     print('PASS walking away with one side spills a visible cookie that the pair can recover', flush=True)
 
     for place in ['Plaza lane', 'Willow bend', 'Picnic table']:
-        move_both(f'Walk to {place}')
+        button(nancy, f'Walk to {place}').tap(timeout=30000)
+        expect(button(nancy, 'Waiting for My Melody to walk')).to_be_disabled()
+        button(melody, f'Walk to {place}').tap(timeout=30000)
+        print(f'Both players agreed to walk to {place}', flush=True)
     phase('serve')
     for panel, cookie, tea in [(nancy, 'Flower', 'Mint tea'), (melody, 'Heart', 'Honey tea')]:
         walk = button(panel, 'Walk to my place setting')
@@ -82,12 +88,24 @@ def play_bake_carry(host, guest, results):
         panel.get_by_label('Tea', exact=True).select_option(tea)
         button(panel, 'Serve my setting').tap()
     phase('toast')
+    for page in pages:
+        page.evaluate("""() => {
+            const canvas = document.querySelector('#world canvas');
+            window.bakeToastSeen = false;
+            new MutationObserver((_, observer) => {
+                if (canvas.dataset.hostPicnic === 'toast' && canvas.dataset.guestPicnic === 'toast') {
+                    window.bakeToastSeen = true;
+                    observer.disconnect();
+                }
+            }).observe(canvas, { attributes: true, attributeFilter: ['data-host-picnic', 'data-guest-picnic'] });
+        }""")
     button(nancy, 'Ready to toast').tap()
     expect(nancy.get_by_text('Cup ready. Waiting for My Melody.', exact=True)).to_be_visible()
     button(melody, 'Ready to toast').tap()
     phase('done')
     for page, panel in zip(pages, rounds):
         expect(panel.get_by_text('Cheers! You served the picnic together.', exact=True)).to_be_visible()
+        page.wait_for_function('window.bakeToastSeen', timeout=12000)
         for score in ['88/100', '100/100', '85/100']:
             expect(panel.get_by_text(score, exact=True).first).to_be_visible()
         assert page.evaluate('window.finishVillageWatch()') == []
@@ -906,7 +924,18 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             assert len([row for row in sent if row[0]>=idle_start])<=2,'Idle avatars must not send ten packets per second'
             print('PASS idle connection traffic stays quiet while movement and final stops remain immediate',flush=True)
             if os.environ.get('KITTY_BAKE_ONLY'):
-                play_bake_carry(host, guest, results)
+                try:
+                    play_bake_carry(host, guest, results)
+                except Exception:
+                    for page, name in [(host, 'nancy'), (guest, 'melody')]:
+                        print(name, page.evaluate("""() => {
+                            const d = document.querySelector('#world canvas')?.dataset;
+                            return { x: d?.villageX, z: d?.villageZ, route: d?.villageRoute,
+                                partnerX: d?.remoteX, partnerZ: d?.remoteZ,
+                                phase: document.querySelector('.bake-carry')?.innerText };
+                        }"""), flush=True)
+                        page.screenshot(path=str(results/f'{name}-bake-carry-failure.png'))
+                    raise
                 assert not errors, errors
                 raise SystemExit(0)
             if os.environ.get('KITTY_DETAIL_ONLY'):
