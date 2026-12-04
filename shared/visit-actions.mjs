@@ -1,3 +1,4 @@
+import { bakeProgressChanged, isBakeActive, newBakeCarry, pauseBakeCarry, playBakeCarry, trackBakeCarry } from "./bake-carry.mjs";
 import { advanceKeepsakeBox, newKeepsakeBox, playKeepsakeBox } from "./keepsake-box.mjs";
 import {
   advanceHideDash, hideDashAllowsMove, hideDashHeld, isHideDashActive, newHideDash, playHideDash,
@@ -92,22 +93,37 @@ export function applyVisitAction({
   if (["cords", "opening"].includes(room.keepsakeBox?.phase) &&
       updateBox(advanceKeepsakeBox(room.keepsakeBox, room, now()))) broadcast(room);
 
+  const playingBake = isBakeActive(room.bakeCarry);
+  const reservingBake = playingBake || room.bakeCarry?.phase === "invite";
+  if (m.type === "bake-carry") {
+    const current = pauseBakeCarry(room.bakeCarry ?? newBakeCarry(), room, now());
+    const occupied = room.hideDash?.endAt || ["invite", "locks", "cords", "opening"].includes(room.keepsakeBox?.phase);
+    // A canceled round is always clearable, even when another activity starts.
+    if (occupied && m.action !== "cancel") return;
+    const next = playBakeCarry(current, room, player.id, m, now());
+    if ((room.bakeCarry && room.bakeCarry !== next) || (!room.bakeCarry && next.phase !== "idle")) {
+      room.bakeCarry = next;
+      dirty(true);
+      broadcast(room);
+    }
+    return;
+  }
   if (m.type === "keepsake-box") {
-    if (room.hideDash?.endAt) return;
+    if (room.hideDash?.endAt || reservingBake) return;
     const state = room.keepsakeBox ?? newKeepsakeBox();
     const next = playKeepsakeBox(state, room, player.id, m, now(), () => (state.variant + randomInt(1, 20)) % 20);
     if (next !== state && updateBox(next)) broadcast(room);
     return;
   }
   if (m.type === "hide-dash") {
-    if (["invite", "locks", "cords", "opening"].includes(room.keepsakeBox?.phase)) return;
+    if (reservingBake || ["invite", "locks", "cords", "opening"].includes(room.keepsakeBox?.phase)) return;
     const next = playHideDash(room.hideDash ?? newHideDash(), room, player.id, m, now());
     // Idle, unsupported requests from older clients need no checkpoint.
     if (next.round && updateDash(next)) broadcast(room);
     return;
   }
   const playingDash = isHideDashActive(room.hideDash);
-  if (playingDash && !["move", "voice", "chat", "appearance", "leave", "end"].includes(m.type)) return;
+  if ((playingDash || playingBake) && !["move", "voice", "chat", "appearance", "leave", "end"].includes(m.type)) return;
 
   if (m.type === "voice") {
     const peer = player === room.host ? room.guest : room.host;
@@ -383,7 +399,7 @@ export function applyVisitAction({
       fail("That step could not be followed.");
       return;
     }
-    if (playingDash && !hideDashAllowsMove(room.hideDash, player, m)) {
+    if ((playingDash && !hideDashAllowsMove(room.hideDash, player, m)) || (playingBake && m.area !== "village")) {
       send(ws, { type: "correction", x: player.x, z: player.z, yaw: player.yaw });
       return;
     }
@@ -446,8 +462,12 @@ export function applyVisitAction({
       room.benchTea = standAtTeaBench(tea, player.id);
     if (room.hideDash?.endAt) updateDash(advanceHideDash(room.hideDash, room, t));
     if (room.keepsakeBox?.phase === "cords") updateBox(advanceKeepsakeBox(room.keepsakeBox, room, t));
+    const priorBake = room.bakeCarry;
+    const nextBake = trackBakeCarry(priorBake, room, t);
+    if (nextBake && nextBake !== priorBake) room.bakeCarry = nextBake;
+    const bakeMilestone = bakeProgressChanged(priorBake, nextBake);
     broadcast(room);
-    if (leftBench || distance > 0.01) dirty(leftBench);
+    if (leftBench || bakeMilestone || distance > 0.01) dirty(leftBench || bakeMilestone);
   } else if (m.type === "appearance") {
     player.appearance = appearance(m.appearance);
     broadcast(room);

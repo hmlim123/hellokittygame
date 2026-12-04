@@ -131,6 +131,28 @@ screen. One player can complete every step and set a practice picnic without
 spending their gifts or changing the shared table. The original solo recipe
 book and photo keepsakes still use the ordinary village and room flows.
 
+## Bake, Carry & Serve
+
+Start from **Activities → Bake, Carry & Serve** in a signed-in village
+visit. Garden Tea, Berry Gathering and Cocoa Afternoon each have their
+own ingredient lists, route landmarks and place settings. One person
+reads the recipe card while the other adds ingredients at Momo’s café.
+They swap halfway through. Players can call out the ingredients over
+voice or share the card in the activity.
+
+Nancy controls the oven while Melody gets the cooling tray ready. An
+early pull can go back in. Overbaked cookies can still go to the picnic.
+Both players grip the tray. They can steer their own characters or each
+tap the route button to start walking together. Uneven movement tilts
+the tray. They can steady it or stop to recover a fallen cookie. At the table they each match a cookie and
+tea to their own picture card, then ready both cups for the toast.
+
+Scores reflect recipe corrections, bake timing, spills and serving
+corrections. The challenge uses the existing visit service and saves
+the round at its milestones. Regular café baking and picnics are still
+available in a visit. The new tray, oven, picnic table, and cup poses
+appear in the existing 3D village.
+
 ## Village photo album
 
 Nancy and My Melody can make a three-photo album in the garden, at the café,

@@ -1,3 +1,5 @@
+import { BakeCarryScene } from "./BakeCarryScene";
+import { carrierStop, serviceSeated } from "../../shared/bake-carry.mjs";
 import { VILLAGE_PATHS, VILLAGE_PAVING } from "../../shared/village-world.mjs";
 import { activeNightDash } from "../../shared/hide-dash.mjs";
 import { VillageNightDetails, VillagePathDetails } from "./VillageNight";
@@ -436,7 +438,8 @@ function PicnicTable() {
     inVisit = useVisitsStore((s) => !!s.role),
     practice = useVillageMotion((s) => s.picnic === "practice"),
     practiceSlots = useCafeWorkshop((s) => s.practiceSlots),
-    placed = !inVisit || practice ? practiceSlots : slots;
+    banquet = useVisitsStore((s) => ["serve", "toast", "done"].includes(s.bakeCarry?.phase ?? "")),
+    placed = banquet ? [false, false, false] : !inVisit || practice ? practiceSlots : slots;
   return (
     <group
       position={[-5.5, 0, 5.8]}
@@ -662,6 +665,8 @@ function Player() {
     (s) => s.players.find((p) => p.id === s.role)?.character,
   );
   const ownRole = useVisitsStore(s => s.role);
+  const banquetSeat = useVisitsStore((s) => serviceSeated(s.bakeCarry, s.players.find((p) => p.id === s.role)));
+  const banquetCounter = useVisitsStore((s) => ["recipe", "oven", "lift"].includes(s.bakeCarry?.phase ?? ""));
   const benchRole = useVisitsStore((s) => s.role && s.benchTea?.seated[s.role] ? s.role : undefined);
   const onRoute = useVillageMotion((s) => s.path.length > 0);
   const seatedRole = onRoute ? undefined : benchRole;
@@ -772,7 +777,20 @@ function Player() {
         dz = (target.z - p.z) / distance;
       }
     }
-    const next = moveVillage(p, (dx * 2.65) / 60, (dz * 2.65) / 60);
+    let speed = 2.65;
+    if (visit.bakeCarry?.phase === "carry") {
+      speed = 2.3;
+      const friend = visit.players.find((player) => player.id !== visit.role);
+      if (m.path.length && visit.bakeCarry.walkAt && visit.role && friend) {
+        const gap = Math.hypot(p.x - friend.x, p.z - friend.z);
+        const target = carrierStop(visit.bakeCarry, visit.role);
+        const friendTarget = carrierStop(visit.bakeCarry, friend.id);
+        const ahead = Math.hypot(friend.x - friendTarget.x, friend.z - friendTarget.z) -
+          Math.hypot(p.x - target.x, p.z - target.z);
+        if (ahead > 0.37 && gap > 1.95) speed *= THREE.MathUtils.clamp((2.65 - gap) / 0.7, 0.16, 1);
+      }
+    }
+    const next = moveVillage(p, (dx * speed) / 60, (dz * speed) / 60);
     body.current!.setNextKinematicTranslation({ x: next.x, y: 0, z: next.z });
     locomotion.current.speed = Math.hypot(next.x - p.x, next.z - p.z) * 60;
     if (locomotion.current.speed > 0.03)
@@ -788,12 +806,12 @@ function Player() {
   useFrame(({ camera, size, gl }, dt) => {
     const game = useGameStore.getState();
     const motion = useVillageMotion.getState();
-    const seated = motion.picnic && !motion.path.length;
+    const seated = (motion.picnic || banquetSeat) && !motion.path.length;
     if (seated || seatedRole) yaw.current = 0;
     if (game.panel || game.dialogue || seated || seatedRole)
       locomotion.current.speed = 0;
     const p = latest.current;
-    const bakingSpot = baking ? villageBakingSpot(ownRole ?? "host") : null;
+    const bakingSpot = baking || banquetCounter ? villageBakingSpot(ownRole ?? "host") : null;
     const atCounter = bakingSpot && !motion.path.length &&
       Math.hypot(p.x - bakingSpot.x, p.z - bakingSpot.z) <= 0.25;
     const album = useVillageAlbum.getState().active;
@@ -898,24 +916,24 @@ function Player() {
       <group ref={anchor} rotation={[0, spawn.yaw, 0]}>
         <Suspense fallback={null}>
           {character === "melody" ? (
-            <Melody locomotion={locomotion} holdingCup={!!picnic || !!seatedRole}
+            <Melody locomotion={locomotion} holdingCup={!!picnic || banquetSeat || !!seatedRole}
               villageRole={performRole || undefined} practiceBaking={baking === "practice"} practiceAlbum={albumPractice} benchRole={seatedRole}
-              picnicRole={picnic && !onRoute && !seatedRole ? ownRole ?? "host" : undefined} />
+              picnicRole={(picnic || banquetSeat) && !onRoute && !seatedRole ? ownRole ?? "host" : undefined} />
           ) : (
             <Kitty
               equipment={
                 !baking && effect?.kind === "water"
                   ? { ...equipment, item: "watering" }
-                  : baking || packed || giving || seatedRole || picnic
+                  : baking || packed || giving || seatedRole || picnic || banquetSeat
                     ? { ...equipment, item: "none" }
                     : equipment
               }
-              holding={picnic || seatedRole ? "cup" : !baking && (packed || giving) ? "parcel" : undefined}
+              holding={picnic || banquetSeat || seatedRole ? "cup" : !baking && (packed || giving) ? "parcel" : undefined}
               animate
               scale={0.78}
               villageRole={performRole || undefined} practiceBaking={baking === "practice"} practiceAlbum={albumPractice}
               benchRole={seatedRole}
-              picnicRole={picnic && !onRoute && !seatedRole ? ownRole ?? "host" : undefined}
+              picnicRole={(picnic || banquetSeat) && !onRoute && !seatedRole ? ownRole ?? "host" : undefined}
               locomotion={locomotion}
             />
           )}
@@ -1009,6 +1027,7 @@ export function VillageScene() {
       <VillageClueRibbons />
       <Player />
       <Destination />
+      <BakeCarryScene />
       <DashBell />
       <VisitAvatars />
     </>

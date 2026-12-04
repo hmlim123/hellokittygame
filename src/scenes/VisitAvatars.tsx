@@ -1,3 +1,4 @@
+import { serviceSeated } from "../../shared/bake-carry.mjs";
 import { Melody } from "./Melody";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -194,7 +195,8 @@ function MelodyVisitor({ actor, bench, picnic }: VisitorProps) {
 }
 function Visitor({ actor }: { actor: VisitPlayer }) {
   const bench = useVisitsStore((s) => !!s.benchTea?.seated[actor.id]);
-  const picnic = !bench && atVillagePicnicSeat(actor);
+  const banquetSeat = useVisitsStore((s) => serviceSeated(s.bakeCarry, actor));
+  const picnic = !bench && (atVillagePicnicSeat(actor) || banquetSeat);
   return actor.character === "melody" ? (
     <MelodyVisitor actor={actor} bench={bench} picnic={picnic} />
   ) : (

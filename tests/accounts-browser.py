@@ -6,6 +6,131 @@ from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
 
+def play_bake_carry(host, guest, results):
+    pages = [host, guest]
+    rounds = [page.get_by_role('region', name='Bake, Carry & Serve round', exact=True) for page in pages]
+    nancy, melody = rounds
+
+    def button(panel, name):
+        return panel.get_by_role('button', name=name, exact=True)
+
+    def phase(name):
+        for panel in rounds:
+            expect(panel).to_have_attribute('data-banquet-phase', name, timeout=30000)
+
+    def move_both(name):
+        for panel in rounds:
+            button(panel, name).tap(timeout=20000)
+
+    host.get_by_text('Activities', exact=True).tap()
+    host.get_by_text('Bake, Carry & Serve', exact=True).tap()
+    button(host, 'Garden tea').tap()
+    phase('invite')
+    button(melody, 'Accept café challenge').tap()
+    phase('recipe')
+    for panel in rounds:
+        walk = button(panel, 'Walk to my café spot')
+        if walk.count():
+            walk.tap()
+    expect(button(nancy, 'Share recipe card')).to_be_enabled(timeout=25000)
+    assert melody.get_by_role('list', name='Recipe card').count() == 0
+    button(nancy, 'Share recipe card').tap()
+    expect(melody.get_by_role('list', name='Recipe card')).to_contain_text('Lemon zest')
+    button(melody, 'Add Cocoa').tap()
+    expect(nancy.get_by_text('Recipe corrections 1', exact=True)).to_be_visible()
+    for ingredient in ['Flour', 'Butter', 'Lemon zest']:
+        button(melody, f'Add {ingredient}').tap()
+    expect(melody.get_by_role('list', name='Recipe card')).to_contain_text('Vanilla')
+    assert nancy.get_by_role('list', name='Recipe card').count() == 0
+    for ingredient in ['Honey', 'Oats', 'Vanilla']:
+        button(nancy, f'Add {ingredient}').tap()
+    phase('oven')
+    print('PASS each player gets a different recipe card, an ingredient mistake is counted, and the baker swaps', flush=True)
+
+    button(nancy, 'Put cookies in the oven').tap()
+    expect(button(nancy, 'Pull the cookies')).to_be_disabled()
+    button(melody, 'Get the cooling tray ready').tap()
+    button(nancy, 'Pull the cookies').tap()
+    expect(nancy.get_by_text('Too pale. Put the tray back to finish the bake.', exact=True)).to_be_visible()
+    button(nancy, 'Return cookies to the oven').tap()
+    expect(nancy.get_by_text('Golden edges · pull now', exact=True)).to_be_visible(timeout=14000)
+    button(nancy, 'Pull the cookies').tap()
+    phase('lift')
+    expect(melody.get_by_text('Golden cookies! Each player takes one side of the tray.', exact=True)).to_be_visible()
+    move_both('Grip my side')
+    phase('carry')
+    print('PASS Melody prepares the cooling tray, and Nancy recovers an early pull and gets a golden batch', flush=True)
+
+    host.bring_to_front()
+    host.keyboard.down('s')
+    try:
+        for panel in rounds:
+            expect(panel.get_by_text('A cookie fell! Meet at the dropped cookie to pick it up.', exact=True)).to_be_visible(timeout=20000)
+    finally:
+        host.keyboard.up('s')
+    # Each account can walk to the cookie separately before lifting it together.
+    for page, panel in [(guest, melody), (host, nancy)]:
+        page.bring_to_front()
+        canvas = page.locator('#world canvas')
+        before = [float(canvas.get_attribute(name)) for name in ['data-village-x', 'data-village-z']]
+        button(panel, 'Walk to fallen cookie').tap()
+        page.wait_for_function("""([x, z]) => {
+            const d = document.querySelector('#world canvas').dataset;
+            return d.villageRoute === '0' && Math.hypot(d.villageX - x, d.villageZ - z) > .5;
+        }""", arg=before, timeout=20000)
+    expect(button(nancy, 'Pick up cookie')).to_be_enabled(timeout=12000)
+    button(nancy, 'Pick up cookie').tap()
+    for panel in rounds:
+        expect(panel.get_by_text('1 spill', exact=True)).to_be_visible()
+    print('PASS walking away with one side spills a visible cookie that the pair can recover', flush=True)
+
+    for place in ['Plaza lane', 'Willow bend', 'Picnic table']:
+        button(nancy, f'Walk to {place}').tap(timeout=30000)
+        expect(button(nancy, 'Waiting for My Melody to walk')).to_be_disabled()
+        button(melody, f'Walk to {place}').tap(timeout=30000)
+        print(f'Both players agreed to walk to {place}', flush=True)
+    phase('serve')
+    for panel, cookie, tea in [(nancy, 'Flower', 'Mint tea'), (melody, 'Heart', 'Honey tea')]:
+        walk = button(panel, 'Walk to my place setting')
+        if walk.count():
+            walk.tap()
+        panel.get_by_label('Cookie', exact=True).select_option(cookie)
+        panel.get_by_label('Tea', exact=True).select_option(tea)
+        button(panel, 'Serve my setting').tap()
+    phase('toast')
+    for page in pages:
+        page.evaluate("""() => {
+            const canvas = document.querySelector('#world canvas');
+            window.bakeToastSeen = false;
+            new MutationObserver((_, observer) => {
+                if (canvas.dataset.hostPicnic === 'toast' && canvas.dataset.guestPicnic === 'toast') {
+                    window.bakeToastSeen = true;
+                    observer.disconnect();
+                }
+            }).observe(canvas, { attributes: true, attributeFilter: ['data-host-picnic', 'data-guest-picnic'] });
+        }""")
+    button(nancy, 'Ready to toast').tap()
+    expect(nancy.get_by_text('Cup ready. Waiting for My Melody.', exact=True)).to_be_visible()
+    button(melody, 'Ready to toast').tap()
+    phase('done')
+    for page, panel in zip(pages, rounds):
+        expect(panel.get_by_text('Cheers! You served the picnic together.', exact=True)).to_be_visible()
+        page.wait_for_function('window.bakeToastSeen', timeout=12000)
+        for score in ['88/100', '100/100', '85/100']:
+            expect(panel.get_by_text(score, exact=True).first).to_be_visible()
+        assert page.evaluate('window.finishVillageWatch()') == []
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    host.screenshot(path=str(results/'nancy-bake-carry-mobile.png'))
+    button(nancy, 'Choose another order').tap()
+    host.get_by_text('Activities', exact=True).tap()
+    host.get_by_text('Bake, Carry & Serve', exact=True).tap()
+    button(host, 'Berry gathering').tap()
+    expect(melody.get_by_text('Berry gathering', exact=True)).to_be_visible()
+    button(melody, 'Decline order').tap()
+    expect(nancy).to_have_count(0)
+    print('PASS both carry to their seats, serve different settings, toast and score in the same canvas, and can choose a new order', flush=True)
+
+
 def play_minigames(host, guest, ready, back, results):
     def open_activity(page, name):
         page.bring_to_front()
@@ -766,6 +891,8 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             }"""
             if os.environ.get('KITTY_HIDE_DASH_ONLY') or os.environ.get('KITTY_DETAIL_ONLY'):
                 nancy_seed = nancy_seed.replace("village:{greeted", "village:{x:-7, z:-2.95, yaw:0, greeted")
+            if os.environ.get('KITTY_BAKE_ONLY'):
+                nancy_seed = nancy_seed.replace("village:{greeted", "village:{x:6.15, z:-3.04, yaw:0, greeted")
             host.add_init_script(nancy_seed)
             host.goto(BASE+'/adventure.html?visits='+quote(SERVICE,safe=''));ready(host);visits(host)
             host.get_by_label('Service setup key',exact=True).fill(setup_key)
@@ -806,6 +933,21 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             idle_start=time.monotonic();host.wait_for_timeout(2100)
             assert len([row for row in sent if row[0]>=idle_start])<=2,'Idle avatars must not send ten packets per second'
             print('PASS idle connection traffic stays quiet while movement and final stops remain immediate',flush=True)
+            if os.environ.get('KITTY_BAKE_ONLY'):
+                try:
+                    play_bake_carry(host, guest, results)
+                except Exception:
+                    for page, name in [(host, 'nancy'), (guest, 'melody')]:
+                        print(name, page.evaluate("""() => {
+                            const d = document.querySelector('#world canvas')?.dataset;
+                            return { x: d?.villageX, z: d?.villageZ, route: d?.villageRoute,
+                                partnerX: d?.remoteX, partnerZ: d?.remoteZ,
+                                phase: document.querySelector('.bake-carry')?.innerText };
+                        }"""), flush=True)
+                        page.screenshot(path=str(results/f'{name}-bake-carry-failure.png'))
+                    raise
+                assert not errors, errors
+                raise SystemExit(0)
             if os.environ.get('KITTY_DETAIL_ONLY'):
                 play_detail_activities(host, guest, ready, results)
                 assert not errors, errors

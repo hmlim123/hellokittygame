@@ -1,0 +1,53 @@
+.bake-carry {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 11px 13px;
+  border: 1px solid #d8bba8;
+  border-radius: 17px;
+  background: #fff9ef;
+  color: #593b46;
+}
+.bake-carry[data-banquet-phase="carry"] { background: #fff4da; border-color: #d9b779; }
+.bake-carry[data-banquet-phase="done"] { background: #f7f8e8; border-color: #b8bf91; }
+.bake-carry p { margin: 0; font-size: 13px; line-height: 1.42; }
+.banquet-header, .banquet-actions, .banquet-setting, .banquet-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+}
+.bake-carry .banquet-header { margin: 0; padding: 0; justify-content: space-between; border: 0; }
+.banquet-header > span { padding: 2px 8px; border-radius: 99px; background: #f1e5dc; font-size: 12px; font-weight: 650; }
+.bake-carry :is(button,select), .bake-carry-entry button { min-height: 44px; padding: 5px 11px; font-size: 12px; }
+.bake-carry button { justify-self: start; }
+.bake-carry select { max-width: 100%; border-radius: 9px; border: 1px solid #c8a8aa; background: #fffcf5; color: #553646; }
+.bake-carry .banquet-primary { background: #873c5a; color: #fff9f4; border-color: #873c5a; font-weight: 700; }
+.bake-carry .banquet-primary:disabled { opacity: .5; }
+.banquet-recipe { display: flex; flex-wrap: wrap; gap: 8px 25px; margin: 0; padding-left: 22px; }
+.banquet-recipe li { font-size: 13px; font-weight: 650; }
+.banquet-recipe [data-used="true"] { color: #695c56; text-decoration: line-through; }
+.banquet-setting span { border: 1px solid #ecd2b5; padding: 3px 8px; border-radius: 99px; background: #fff2de; font-size: 13px; }
+.bake-carry meter, .banquet-heat { width: min(100%, 430px); height: 13px; }
+.banquet-heat { position: relative; }
+.banquet-heat progress { position: absolute; inset: 0; width: 100%; height: 13px; accent-color: #b76368; }
+.banquet-heat span { position: absolute; top: 0; height: 13px; border-inline: 2px solid #2e5d40; background: #6da86734; pointer-events: none; }
+.banquet-score { margin: 0; }
+.banquet-score div { background: #fffaf0; border: 1px solid #e8d8bf; border-radius: 9px; padding: 4px 8px; }
+.banquet-score dt { text-transform: capitalize; font-size: 12px; }
+.banquet-score dd { margin: 0; font-weight: 700; font-size: 13px; }
+.bake-carry-entry p { font-size: 13px; }
+.banquet-world-label { white-space: nowrap; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 12px; background: #fff4d9; color: #5d3e45; border: 1px solid #c7a16f; }
+@media (max-width: 440px) {
+  .bake-carry { padding: 8px; }
+  .bake-carry :is(button,select), .bake-carry-entry button { padding-inline: 8px; }
+}
+
+@media (max-width: 640px) {
+  .scene-container > .village-controls.bake-carry-steer {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    right: auto;
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+}

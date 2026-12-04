@@ -61,7 +61,9 @@ function SyncedBenchPose({ hero, role, picnic, clips }: SharedProps & { clips: B
         sip.current = { id: gesture.id, at: sip.current && gesture.kind === "sip" ? now : 0 };
       // Reuse the existing server-timed pair gesture when both players have cups at the table.
       const moment = visit.together;
-      elapsed = moment?.action === "highfive" && visit.players.length === 2 &&
+      elapsed = visit.bakeCarry?.phase === "done" && visit.bakeCarry.toastAt
+        ? serverNow - visit.bakeCarry.toastAt
+        : moment?.action === "highfive" && visit.players.length === 2 &&
         visit.picnic[2] && visit.players.every(atVillagePicnicSeat)
         ? serverNow - moment.at : now - (sip.current?.at ?? 0);
     }

@@ -1,3 +1,4 @@
+import { BakeCarryEntry } from "./BakeCarry";
 import { HideDashEntry } from "./HideDash";
 import { playActivitySound } from "../game/cozy-audio";
 import { useEffect, useRef, useState } from "react";
@@ -282,6 +283,7 @@ export function TogetherActivities() {
             </p>
           ) : (
             <>
+              <BakeCarryEntry />
               <HideDashEntry />
               {marketAvailable && (
                 <button onClick={() => {

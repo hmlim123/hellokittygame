@@ -1,3 +1,4 @@
+import { isBakeActive, type bakeCarryView } from "../../shared/bake-carry.mjs";
 import type { keepsakeBoxView } from "../../shared/keepsake-box.mjs";
 import { activeNightDash, hideDashHeld, restoreHideDash } from "../../shared/hide-dash.mjs";
 import { receiveVoiceSignal, stopVoiceCall, useVoiceCall, type VoiceSignal } from "./voice-call";
@@ -27,6 +28,9 @@ export type HideDashAction = "invite-hide" | "invite-seek" | "accept" | "decline
 type HideDashView = ReturnType<typeof restoreHideDash> & { available: boolean; night: boolean };
 type KeepsakeBoxAction = "invite" | "accept" | "cancel" | "read" | "share" | "mark" | "clear" | "pull" | "tick";
 type KeepsakeBoxView = ReturnType<typeof keepsakeBoxView>;
+type BakeCarryView = ReturnType<typeof bakeCarryView>;
+type BakeCarryAction = "invite" | "accept" | "cancel" | "share" | "add" | "tray" |
+  "oven" | "pull" | "grip" | "walk" | "hold" | "pickup" | "serve" | "cheers";
 export interface VisitPlayer {
   id: "host" | "guest";
   name: string;
@@ -74,6 +78,8 @@ interface Visits {
   voiceAvailable: boolean;
   hideDash: HideDashView | null;
   keepsakeBox: KeepsakeBoxView | null;
+  bakeCarry: BakeCarryView | null;
+  bakeCarryAction(action: BakeCarryAction, value?: string, tea?: string): void;
   keepsakeBoxAction(action: KeepsakeBoxAction, mark?: string): void;
   hideDashAction(action: HideDashAction): void;
   clockOffset: number;
@@ -260,6 +266,7 @@ function connect(server: string, hello: object) {
           ...hello,
           hideDash: true,
           detailPlay: true,
+          bakeCarry: true,
           ...(accountSession(server)
             ? { accountToken: accountSession(server)!.token }
             : {}),
@@ -306,7 +313,7 @@ function connect(server: string, hello: object) {
         role: m.role,
         roomId: m.roomId,
         voiceAvailable: m.voiceAvailable === true,
-        ...(rejoining ? {} : { clueTrail: null, petalMatch: null, benchTea: null, villageMarket: null, hideDash: null, keepsakeBox: null }),
+        ...(rejoining ? {} : { clueTrail: null, petalMatch: null, benchTea: null, villageMarket: null, hideDash: null, keepsakeBox: null, bakeCarry: null }),
         error: "",
         link:
           m.role === "host" && m.invite
@@ -461,9 +468,12 @@ function connect(server: string, hello: object) {
         Number.isSafeInteger(m.together.id) && Number.isFinite(m.together.at) ? m.together : null;
       if ((together?.action === "stir" || together?.action === "present") && typeof m.roomId === "string")
         useCafeWorkshop.getState().syncHandoff(m.roomId, together.action, together.at);
+      const bakeCarry: BakeCarryView | null = typeof m.bakeCarry?.available === "boolean" && Number.isSafeInteger(m.bakeCarry.round)
+        ? m.bakeCarry : null;
       useVisitsStore.setState({
         together,
         hideDash,
+        bakeCarry,
         keepsakeBox: typeof m.keepsakeBox?.available === "boolean" && Number.isSafeInteger(m.keepsakeBox.round)
           ? m.keepsakeBox : null,
         togetherAvailable: m.togetherAvailable === true,
@@ -494,6 +504,13 @@ function connect(server: string, hello: object) {
         benchTea,
         villageMarket,
       });
+      if (isBakeActive(bakeCarry) && !isBakeActive(previous.bakeCarry)) {
+        useVillageMotion.getState().stop();
+        useVillageMotion.setState({ picnic: null, baking: null });
+      }
+      if (bakeCarry?.dropped && !previous.bakeCarry?.dropped) useVillageMotion.getState().stop();
+      if (bakeCarry?.phase === "carry" && previous.bakeCarry?.walkAt && !bakeCarry.walkAt &&
+          bakeCarry.leg === previous.bakeCarry.leg) useVillageMotion.getState().stop();
       if (hideDashHeld(hideDash, previous.role) && !hideDashHeld(previous.hideDash, previous.role)) {
         useVillageMotion.getState().stop();
         useHomeMotion.getState().stop();
@@ -569,6 +586,7 @@ function connect(server: string, hello: object) {
         role: null,
         hideDash: null,
         keepsakeBox: null,
+        bakeCarry: null,
         roomId: null,
         error: "This visit has ended. Your own home and memories are safe.",
       });
@@ -623,6 +641,7 @@ function connect(server: string, hello: object) {
         role: null,
         hideDash: null,
         keepsakeBox: null,
+        bakeCarry: null,
         roomId: null,
         link: "",
         error:
@@ -639,6 +658,12 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   voiceAvailable: false,
   hideDash: null,
   keepsakeBox: null,
+  bakeCarry: null,
+  bakeCarryAction(action, value, tea) {
+    const { status, bakeCarry } = get();
+    if (status === "online" && bakeCarry)
+      transmit({ type: "bake-carry", action, value, tea, round: bakeCarry.round });
+  },
   keepsakeBoxAction(action, mark) {
     const { status, keepsakeBox } = get();
     if (status === "online" && keepsakeBox)
@@ -751,6 +776,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       clueTrail: null,
       hideDash: null,
       keepsakeBox: null,
+      bakeCarry: null,
       petalMatch: null,
       benchTea: null,
       villageMarket: null,
@@ -829,6 +855,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       clueTrail: null,
       hideDash: null,
       keepsakeBox: null,
+      bakeCarry: null,
       petalMatch: null,
       benchTea: null,
       villageMarket: null,
@@ -855,6 +882,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       role: null,
       hideDash: null,
       keepsakeBox: null,
+      bakeCarry: null,
       roomId: null,
       players: [],
       chat: [],

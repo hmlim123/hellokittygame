@@ -1,3 +1,4 @@
+import { isBakeActive, serviceCounter, serviceSeat } from "../../shared/bake-carry.mjs";
 import { create } from "zustand";
 import { useEffect } from "react";
 import { useGameStore } from "./store";
@@ -35,13 +36,13 @@ interface VillageMotion {
 }
 export const villageRender = { x: VILLAGE_SPAWN.x, z: VILLAGE_SPAWN.z };
 export function villagePicnicSeat(guest: boolean) {
-  return { x: VILLAGE_PICNIC.x + (guest ? 0.95 : -0.95), z: VILLAGE_PICNIC.z };
+  return serviceSeat(guest ? "guest" : "host");
 }
 
 export const VILLAGE_BAKING = { x: 7, z: -1.94 };
 
 export function villageBakingSpot(role: VisitPlayer["id"]) {
-  return { x: VILLAGE_BAKING.x + (role === "host" ? -0.85 : 0.85), z: VILLAGE_BAKING.z - 1.1 };
+  return serviceCounter(role);
 }
 
 export function atVillageBakingSpot(player: VisitPlayer) {
@@ -83,7 +84,8 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
     set({ input: { x: 0, z: 0 }, path: [], pending: null, speed: 0 });
   },
   walkTo(p, action) {
-    if (hideDashMovementHeld() || (action === "home" && nightDashInVillage())) return false;
+    if (hideDashMovementHeld() || (action === "home" && nightDashInVillage()) ||
+        (action && isBakeActive(useVisitsStore.getState().bakeCarry))) return false;
     const s = useGameStore.getState();
     if (
       s.mode !== "village" ||
@@ -139,6 +141,7 @@ export function nearbyVillageAction(position: VillagePoint) {
     .sort((a, b) => a.distance - b.distance)[0];
 }
 export function actInVillage(id?: string) {
+  if (isBakeActive(useVisitsStore.getState().bakeCarry)) return;
   const s = useGameStore.getState(),
     motion = useVillageMotion.getState();
   if (
@@ -307,8 +310,17 @@ export function useVillageInput() {
         update();
       }
     };
+    const releaseFocus = () => {
+      const moving = useVillageMotion.getState().path.length > 0;
+      if (moving && isBakeActive(useVisitsStore.getState().bakeCarry)) {
+        // A focus change releases held keys without discarding a shared walk.
+        pressed.clear();
+        return;
+      }
+      clear();
+    };
     const hidden = () => {
-      if (document.hidden) clear();
+      if (document.hidden) releaseFocus();
     };
     const un = useGameStore.subscribe((s, previous) => {
       if (
@@ -326,7 +338,7 @@ export function useVillageInput() {
     });
     addEventListener("keydown", down);
     addEventListener("keyup", up);
-    addEventListener("blur", clear);
+    addEventListener("blur", releaseFocus);
     document.addEventListener("visibilitychange", hidden);
     return () => {
       un();
@@ -334,7 +346,7 @@ export function useVillageInput() {
       clear();
       removeEventListener("keydown", down);
       removeEventListener("keyup", up);
-      removeEventListener("blur", clear);
+      removeEventListener("blur", releaseFocus);
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);
