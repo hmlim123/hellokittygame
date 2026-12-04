@@ -1,3 +1,4 @@
+import { PhotoCrew, StageCaption } from "./ActivityDock";
 import { PlayTogetherCard, ResumeTogether } from "./PlayTogether";
 import { ActivityAction, ActivityPicker } from "./ActivityPicker";
 import { BakeCarryEntry } from "./BakeCarry";
@@ -6,7 +7,7 @@ import { playActivitySound } from "../game/cozy-audio";
 import { useEffect, useRef, useState } from "react";
 import { togetherDuration, villagePhoto } from "../game/village-together";
 import { atVillageBakingSpot, openVillageBaking, useVillageMotion, walkToVillageCompanion } from "../game/village-motion";
-import { useVisitsStore, villagePartner } from "../game/visits";
+import { useVisitsStore, villagePartner, type TogetherMoment } from "../game/visits";
 import type { PostcardMemory } from "../game/cozy";
 import { PostcardRoute, PostcardWalk } from "./PostcardWalk";
 import { LanternEvening } from "./LanternEvening";
@@ -59,7 +60,7 @@ export function TogetherActivities() {
     status = useVisitsStore((s) => s.status),
     available = useVisitsStore((s) => s.togetherAvailable),
     togetherAction = useVisitsStore((s) => s.togetherAction),
-    [pose, setPose] = useState("wave"),
+    [pose, setPose] = useState<TogetherMoment["pose"]>("wave"),
     [now, setNow] = useState(visitTime),
     [photo, setPhoto] = useState<SharedPhoto | null>(null),
     [notice, setNotice] = useState("");
@@ -89,6 +90,9 @@ export function TogetherActivities() {
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [pendingActivity, setPendingActivity] = useState<"clue" | "petal" | null>(null);
   const partnerName = useVisitsStore((s) => villagePartner(s)?.name);
+  const photoReady = useVisitsStore((s) => s.photoReady);
+  const ownReady = !!role && photoReady?.[role] === "quick";
+  const quickInvite = !!role && photoReady?.[role === "host" ? "guest" : "host"] === "quick";
   const ownBench = useVisitsStore((s) => !!s.role && !!s.benchTea?.seated[s.role]);
   const [marketOpen, setMarketOpen] = useState(false);
   const [photoExpanded, setPhotoExpanded] = useState(false);
@@ -128,6 +132,10 @@ export function TogetherActivities() {
     !!moment &&
     moment.action !== "cancel" &&
     elapsed < togetherDuration(moment.action);
+  const quickCapture = moment?.shot === "quick" && busy;
+  useEffect(() => {
+    if (quickCapture) setOptionsOpen(false);
+  }, [quickCapture]);
   const picnicToast = picnic && busy && moment?.action === "highfive";
   useEffect(() => {
     if (picnic || bakingOpen || picnicToast || albumOpen || ownBench) setOptionsOpen(false);
@@ -146,6 +154,7 @@ export function TogetherActivities() {
   useEffect(() => {
     if (
       albumOpen ||
+      (moment?.shot && moment.shot !== "quick") ||
       moment?.action !== "photo" ||
       !roomId ||
       elapsed < 3 ||
@@ -189,6 +198,13 @@ export function TogetherActivities() {
     useVillageMotion.getState().stop();
     togetherAction(kind, pose);
   };
+  function markQuickPhoto() {
+    const visit = useVisitsStore.getState();
+    useVillageMotion.getState().stop();
+    if (photoReady) visit.checkPhoto(ownReady ? "cancel" : "ready", "quick", pose);
+    else togetherAction("photo", pose);
+  }
+
   const keep = async () => {
     if (!photo || photoKept || role !== "host") return;
     const { png, ...frame } = photo;
@@ -282,6 +298,14 @@ export function TogetherActivities() {
             {clueWaiting || "Pick your petal"}
           </button>
         )}
+        {available && !optionsOpen && quickInvite && !ownReady && <button className="activity-turn primary"
+          disabled={disabled || busy || !nearForPhoto || benchOccupied}
+          onClick={markQuickPhoto}>Ready for their photo</button>}
+        {available && !optionsOpen && !busy && photo && <button className="activity-turn" onClick={() => {
+          setPendingActivity(null);
+          setPhotoExpanded(true);
+          setOptionsOpen(true);
+        }}>Review our photo</button>}
         {available && !optionsOpen && <ResumeTogether />}
       </PlayTogetherCard>
       <div className="village-social-buttons">
@@ -307,15 +331,12 @@ export function TogetherActivities() {
           High-five!
         </span>
       )}
-      {countdown > 0 && (
-        <span className="village-social-status" role="status">
-          Photo in {countdown}…
-        </span>
-      )}
+      {quickCapture && <StageCaption>{countdown > 0 ? `Photo in ${countdown}…` : "Hold that pose."}</StageCaption>}
+      {!quickCapture && countdown > 0 && <span className="village-social-status" role="status">Photo in {countdown}…</span>}
       <PostcardRoute />
       <ClueTrailRoute />
       {optionsOpen && <ActivityPicker
-        initial={pendingActivity ? "games" : "all"}
+        initial={pendingActivity ? "games" : photoExpanded ? "photos" : "all"}
         returnFocus={activityButton.current}
         onClose={() => setOptionsOpen(false)}
         onFilter={() => setPhotoExpanded(false)}
@@ -339,7 +360,7 @@ export function TogetherActivities() {
                 setOptionsOpen(false);
                 openVillageAlbum("shared");
               }} />
-            <details name="village-activity" onToggle={(e) => setPhotoExpanded(e.currentTarget.open)}>
+            <details name="village-activity" open={photoExpanded || undefined} onToggle={(e) => setPhotoExpanded(e.currentTarget.open)}>
               <summary data-pace="Quick">A photo together</summary>
               <p>Take one keepsake photo wherever you’re standing together.</p>
               {photoExpanded && atmosphere}
@@ -349,15 +370,20 @@ export function TogetherActivities() {
                   Walk to {photoPartner.name} for the photo
                 </button>}
                 <label>Our pose
-                  <select aria-label="Our pose" value={pose} disabled={busy} onChange={(e) => setPose(e.target.value)}>
+                  <select aria-label="Our pose" value={pose} disabled={busy} onChange={(e) => {
+                    useVisitsStore.getState().checkPhoto("cancel", "quick");
+                    setPose(e.target.value as TogetherMoment["pose"]);
+                  }}>
                     <option value="wave">Wave</option>
                     <option value="lean">Lean together</option>
                     <option value="still">Stand together</option>
                   </select>
                 </label>
                 <button className="primary" disabled={disabled || busy || !nearForPhoto || benchOccupied}
-                  onClick={() => action("photo")}>Take our photo</button>
+                  onClick={markQuickPhoto}>{photoReady ? ownReady ? "Cancel ready" : "Ready for our photo" : "Take our photo"}</button>
               </div>
+              {photoReady && <PhotoCrew host={photoReady.host === "quick" ? "Ready" : nearForPhoto ? "In position" : "Move closer"}
+                guest={photoReady.guest === "quick" ? "Ready" : nearForPhoto ? "In position" : "Move closer"} />}
               {countdown > 0 && <p role="status">Photo in {countdown}…</p>}
               {photo && <>
                 <a href={photo.png} download="Nancy-and-Melody.png">Download our photo PNG</a>

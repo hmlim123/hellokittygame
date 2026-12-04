@@ -114,14 +114,17 @@ def play_bake_carry(host, guest, results):
     phase('oven')
     print('PASS each player gets a different recipe card, an ingredient mistake is counted, and the baker swaps', flush=True)
 
-    button(nancy, 'Put cookies in the oven').tap()
-    expect(button(nancy, 'Pull the cookies')).to_be_disabled()
+    dock = nancy.get_by_role('group', name='Current activity action', exact=True)
+    button(dock, 'Put cookies in the oven').tap()
+    expect(button(dock, 'Pull the cookies')).to_be_disabled()
+    expect(guest.locator('.activity-stage-caption')).to_contain_text('put the cookies in the oven')
     button(melody, 'Get the cooling tray ready').tap()
     button(nancy, 'Pull the cookies').tap()
     expect(nancy.get_by_text('Too pale. Put the tray back to finish the bake.', exact=True)).to_be_visible()
     button(nancy, 'Return cookies to the oven').tap()
-    expect(nancy.get_by_text('Golden edges · pull now', exact=True)).to_be_visible(timeout=14000)
-    button(nancy, 'Pull the cookies').tap()
+    expect(dock.get_by_text('Golden edges · Pull now', exact=True)).to_be_visible(timeout=14000)
+    assert dock.bounding_box()['y'] + dock.bounding_box()['height'] <= host.viewport_size['height']
+    button(dock, 'Pull the cookies').tap()
     phase('lift')
     expect(melody.get_by_text('Golden cookies! Each player takes one side of the tray.', exact=True)).to_be_visible()
     move_both('Grip my side')
@@ -526,14 +529,21 @@ def play_photo_album(host, guest, ready, back, results):
                 panel(page).get_by_role('group', name='Choose a shoot', exact=True).get_by_role('button', name=re.compile(title)).tap()
             dresser.bring_to_front()
             panel(dresser).get_by_role('button', name=setup, exact=True).tap()
-        assert panel(dresser).get_by_role('button', name='Take album photo', exact=True).count() == 0
+        dresser_ready = panel(dresser).get_by_role('button', name='Ready for photo', exact=True)
         photographer.bring_to_front()
-        shutter = panel(photographer).get_by_role('button', name='Take album photo', exact=True)
+        shutter = panel(photographer).get_by_role('button', name='Ready for photo', exact=True)
         assert shutter.is_disabled()
         panel(photographer).get_by_role('button', name=frame, exact=True).tap()
         panel(photographer).get_by_label('Pose',exact=True).select_option(pose)
         panel(photographer).get_by_text('The scene is ready to photograph.', exact=True).wait_for(timeout=60000)
         shutter.tap(timeout=25000)
+        expect(panel(photographer).get_by_role('button', name='Cancel ready', exact=True)).to_be_visible()
+        assert draft(photographer)['shots'].get(shot_id) is None
+        assert photographer.locator('.activity-stage-caption').count() == 0
+        dresser.bring_to_front()
+        dresser_ready.tap(timeout=25000)
+        for page in (host, guest):
+            expect(page.locator('.activity-stage-caption')).to_contain_text('Photo in')
         for page in (host, guest):
             panel(page).get_by_text(f'{title} is in the album. You can retake it.', exact=True).wait_for(timeout=25000)
             assert page.locator('dialog[open]').count()==0
@@ -1234,11 +1244,11 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 if page == guest:
                     open_activities(guest)
                     guest.get_by_text('A photo together',exact=True).tap()
-                    shutter = guest.get_by_role('button',name='Take our photo',exact=True)
+                    shutter = guest.get_by_role('button',name='Ready for our photo',exact=True)
                     assert shutter.is_disabled(), 'Both players need to be in frame'
                     guest.get_by_role('button',name='Walk to Nancy for the photo',exact=True).tap()
                     guest.wait_for_function("""() => [...document.querySelectorAll('button')]
-                        .some(button => button.textContent.trim() === 'Take our photo' && !button.disabled)
+                        .some(button => button.textContent.trim() === 'Ready for our photo' && !button.disabled)
                     """,timeout=60000)
                     guest.get_by_text('A photo together',exact=True).tap()
                     close_activities(guest)
@@ -1294,6 +1304,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             host.wait_for_function("""document.querySelector('#world canvas').dataset.guestTogether === 'decorate'
                 && Number(document.querySelector('#world canvas').dataset.guestTogetherPhase) > 0.5""", timeout=15000)
             host_baking.get_by_role('button',name='Slide the tray into the oven',exact=True).click(timeout=20000)
+            expect(guest.locator('.activity-stage-caption')).to_have_text('Nancy slid the tray into the oven.')
             tray = host_baking.get_by_role('button',name='Take the tray out',exact=True)
             tray.wait_for()
             assert tray.is_disabled()
@@ -1310,7 +1321,13 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             host.get_by_label('Our pose',exact=True).select_option('lean')
             host.get_by_label('Our atmosphere',exact=True).select_option('sunset')
             host.wait_for_function("[...document.querySelectorAll('select')].some(s=>s.value==='sunset')")
-            host.get_by_role('button',name='Take our photo',exact=True).click(timeout=20000)
+            host.get_by_role('button',name='Ready for our photo',exact=True).click(timeout=20000)
+            expect(host.get_by_role('button',name='Cancel ready',exact=True)).to_be_visible()
+            guest.bring_to_front()
+            guest.get_by_role('button',name='Ready for their photo',exact=True).tap(timeout=20000)
+            expect(guest.locator('.activity-stage-caption')).to_contain_text('Photo in')
+            host.bring_to_front()
+            host.get_by_role('button',name='Review our photo',exact=True).tap(timeout=20000)
             host.get_by_role('link',name='Download our photo PNG',exact=True).wait_for(timeout=20000)
             with host.expect_download() as download:
                 host.get_by_role('link',name='Download our photo PNG',exact=True).tap()

@@ -3,7 +3,9 @@ import { useAccounts } from "./accounts";
 import { useGameStore } from "./store";
 import { useVillageMotion } from "./village-motion";
 import { useVisitsStore, villagePartner } from "./visits";
-import { useVillageAlbum, type ShootId } from "./village-album";
+import { togetherDuration } from "./village-together";
+import { visitTime } from "./visit-clock";
+import { albumMark, albumShoot, useVillageAlbum, type AlbumOption, type ShootId } from "./village-album";
 
 export function openVillageAlbum(mode: "shared" | "practice", scene?: ShootId) {
   const game = useGameStore.getState();
@@ -20,4 +22,20 @@ export function openVillageAlbum(mode: "shared" | "practice", scene?: ShootId) {
   useVillageMotion.setState({ picnic: null, baking: null });
   useVillageAlbum.getState().open(mode, scope, scene);
   if (mode === "shared") rememberTogetherActivity(visit, "album");
+}
+
+export function walkToAlbumMark(dresser: boolean, option: AlbumOption) {
+  const album = useVillageAlbum.getState();
+  if (!album.active) return;
+  const visit = useVisitsStore.getState();
+  const shot = albumShoot(album.active.scene);
+  const practice = album.active.mode === "practice";
+  if (practice && !dresser && album.active.practiceSetup === null) return;
+  if (!practice && (visit.status !== "online" || dresser !== (visit.role === shot.dresser))) return;
+  const at = practice ? album.active.shutterAt : visit.together?.action === "photo"
+    && (!visit.together.shot || visit.together.shot === shot.id) ? visit.together.at - visit.clockOffset : null;
+  if (at && visitTime() < at + togetherDuration("photo") * 1000) return;
+  if (!useVillageMotion.getState().walkTo(albumMark(shot, dresser, option))) return;
+  if (practice) album.adjust(dresser ? { practiceSetup: option, practiceFrame: null } : { practiceFrame: option });
+  else visit.checkPhoto("cancel", shot.id);
 }

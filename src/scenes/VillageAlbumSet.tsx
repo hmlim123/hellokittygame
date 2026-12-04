@@ -1,3 +1,4 @@
+import { walkToAlbumMark } from "../game/village-album-entry";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
@@ -93,10 +94,20 @@ export function VillageAlbumSet() {
       <group ref={marks}>{(practice ? [true, false] : [role === shot.dresser]).flatMap((dresser) =>
         ([0, 1] as const).map((option) => {
           const mark = albumMark(shot, dresser, option);
-          return <mesh key={`${dresser}:${option}`} position={[mark.x, 0.017, mark.z]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.24, 0.31, 24]} />
-            <meshBasicMaterial color={dresser ? "#ba789e" : "#6b8c9a"} transparent opacity={0.75} />
-          </mesh>;
+          return <group key={`${dresser}:${option}`} position={[mark.x, 0.027, mark.z]} onClick={(event) => {
+            if (event.delta >= 8 || !marks.current?.visible) return;
+            event.stopPropagation();
+            walkToAlbumMark(dresser, option);
+          }}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[0.39, 24]} />
+              <meshBasicMaterial color={dresser ? "#e0a2c7" : "#a8cfdb"} transparent opacity={0.32} depthWrite={false} />
+            </mesh>
+            <mesh position-y={0.002} rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[0.26, 0.34, 24]} />
+              <meshBasicMaterial color={dresser ? "#9b4778" : "#42788b"} />
+            </mesh>
+          </group>;
         })
       )}</group>
       {setup !== null && <group position={[shot.x, 0, shot.z - shot.side * 1.24]}>

@@ -1,3 +1,4 @@
+import { visitPhotoId } from "../../shared/visit-photo.mjs";
 import { isBakeActive, type bakeCarryView } from "../../shared/bake-carry.mjs";
 import type { keepsakeBoxView } from "../../shared/keepsake-box.mjs";
 import { activeNightDash, hideDashHeld, restoreHideDash } from "../../shared/hide-dash.mjs";
@@ -64,7 +65,9 @@ interface ChatLine {
   name: string;
   text: string;
 }
+export type PhotoCheckId = NonNullable<ReturnType<typeof visitPhotoId>>;
 export interface TogetherMoment {
+  shot?: PhotoCheckId;
   id: number;
   action: string;
   at: number;
@@ -75,6 +78,10 @@ export interface TogetherMoment {
 interface Visits {
   together: TogetherMoment | null;
   togetherAvailable: boolean;
+  photoReady: { host: PhotoCheckId | null; guest: PhotoCheckId | null } | null;
+  cafeOven: { stage: "warming" | "out"; at: number } | null;
+  showCafeOven(stage: "warming" | "out"): void;
+  checkPhoto(action: "ready" | "cancel", shot: PhotoCheckId, pose?: TogetherMoment["pose"]): void;
   voiceAvailable: boolean;
   hideDash: HideDashView | null;
   keepsakeBox: KeepsakeBoxView | null;
@@ -267,6 +274,7 @@ function connect(server: string, hello: object) {
           hideDash: true,
           detailPlay: true,
           bakeCarry: true,
+          photoCheck: true,
           ...(accountSession(server)
             ? { accountToken: accountSession(server)!.token }
             : {}),
@@ -309,6 +317,8 @@ function connect(server: string, hello: object) {
       if (!rejoining) useVoiceCall.setState({ notice: "" });
       useVisitsStore.setState({
         status: "online",
+        photoReady: null,
+        cafeOven: null,
         server,
         role: m.role,
         roomId: m.roomId,
@@ -472,6 +482,11 @@ function connect(server: string, hello: object) {
         ? m.bakeCarry : null;
       useVisitsStore.setState({
         together,
+        cafeOven: (m.cafeOven?.stage === "warming" || m.cafeOven?.stage === "out") && Number.isFinite(m.cafeOven.at)
+          ? { stage: m.cafeOven.stage, at: m.cafeOven.at } : null,
+        photoReady: m.photoReady && typeof m.photoReady === "object"
+          ? { host: visitPhotoId(m.photoReady.host) ?? null, guest: visitPhotoId(m.photoReady.guest) ?? null }
+          : null,
         hideDash,
         bakeCarry,
         keepsakeBox: typeof m.keepsakeBox?.available === "boolean" && Number.isSafeInteger(m.keepsakeBox.round)
@@ -655,6 +670,8 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   status: "idle",
   together: null,
   togetherAvailable: false,
+  photoReady: null,
+  cafeOven: null,
   voiceAvailable: false,
   hideDash: null,
   keepsakeBox: null,
@@ -705,6 +722,14 @@ export const useVisitsStore = create<Visits>((set, get) => ({
     } catch {}
     set({ server, error: "" });
     return true;
+  },
+  showCafeOven(stage) {
+    if (get().status === "online") transmit({ type: "cafe-oven", stage });
+  },
+  checkPhoto(action, shot, pose) {
+    const { status, photoReady, together } = get();
+    if (status === "online" && (photoReady || action === "cancel"))
+      transmit({ type: "photo-check", action, shot, pose, revision: together?.id ?? 0 });
   },
   togetherAction(action, pose) {
     const s = get();

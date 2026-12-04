@@ -61,23 +61,34 @@ export function CafeWorktop() {
   const reduced = useReducedMotion();
   const whisk = useRef<THREE.Group>(null);
   const oven = useRef<THREE.MeshStandardMaterial>(null);
+  const tray = useRef<THREE.Group>(null);
+  const sharedOven = useVisitsStore((s) => s.cafeOven);
   const practice = mode === "practice";
   const stage = practice ? practicePhase
     : moment?.action === "present" && restartAt !== moment.at ? "served" : moment?.baking ?? "mix";
   const working = !!mode && (practice || visitRole === "host");
-  const inOven = stage === "ready" && working && draft.ovenAt !== null && !draft.trayOut;
+  const ovenStage = stage !== "ready" ? null : working
+    ? draft.trayOut ? "out" : draft.ovenAt !== null ? "warming" : null
+    : sharedOven?.stage ?? null;
   const ingredients = working ? draft.ingredients : 0;
   const decorator = !!mode && (practice || visitRole === "guest");
   const cuts = stage === "decorate" ? decorator ? draft.cuts : 0 : 3;
   const iced = stage === "decorate" ? decorator ? draft.iced : 0 : 3;
   useFrame(() => {
-    if (oven.current)
-      oven.current.emissiveIntensity = inOven && draft.ovenAt !== null && visitTime() < draft.ovenAt + CAFE_OVEN_MS
-        ? 1.7 : 0.15;
-    if (!whisk.current) return;
-    const motion = useCafeWorkshop.getState().motion;
-    const elapsed = motion?.action === "stir" ? (visitTime() - motion.at) / 1000 : 3;
     const visit = useVisitsStore.getState();
+    const motion = useCafeWorkshop.getState().motion;
+    const ovenAt = working ? ovenStage === "out" ? motion?.at : draft.ovenAt
+      : sharedOven ? sharedOven.at - visit.clockOffset : null;
+    const age = ovenAt ? visitTime() - ovenAt : Infinity;
+    if (oven.current) oven.current.emissiveIntensity = ovenStage === "warming" ? age < CAFE_OVEN_MS ? 1.7 : 2.1 : 0.15;
+    if (tray.current) {
+      const slide = reduced ? 1 : THREE.MathUtils.smoothstep(age, 0, 680);
+      const progress = ovenStage === "warming" ? slide : ovenStage === "out" ? 1 - slide : 0;
+      tray.current.position.set(0.06 + progress * 1.12, 0.655 + progress * 0.1, 0.07 - progress * 0.08);
+      tray.current.visible = ovenStage !== "warming" || slide < 1;
+    }
+    if (!whisk.current) return;
+    const elapsed = motion?.action === "stir" ? (visitTime() - motion.at) / 1000 : 3;
     const sharedElapsed = !practice && visit.role && moment?.action === "stir"
       ? togetherElapsed(moment, visit.clockOffset) : Infinity;
     const stirring = !reduced && ((working && elapsed < 1) || (sharedElapsed >= 0.6 && sharedElapsed < 2.6));
@@ -111,7 +122,7 @@ export function CafeWorktop() {
         </mesh>
       </group>
     </group>
-    <group position={[0.06, 0.655, 0.07]}>
+    <group ref={tray} position={[0.06, 0.655, 0.07]}>
       <RoundedBox args={[1.38, 0.055, 0.55]} radius={0.025}>
         <meshStandardMaterial color="#8a617a" />
       </RoundedBox>
@@ -119,8 +130,8 @@ export function CafeWorktop() {
         <cylinderGeometry args={[0.22, 0.24, 0.06, 18]} />
         <meshStandardMaterial color="#e2bc86" />
       </mesh>}
-      {stage !== "mix" && !inOven && <group position={[0, 0.04, 0]}>
-        <CafeCookies count={cuts} iced={iced} baked={stage === "served" || (working && draft.trayOut)} />
+      {stage !== "mix" && <group position={[0, 0.04, 0]}>
+        <CafeCookies count={cuts} iced={iced} baked={stage === "served" || ovenStage === "out"} />
       </group>}
     </group>
     <group position={[1.19, 0.747, -0.13]}>
