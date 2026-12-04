@@ -1,3 +1,4 @@
+import { ActivityAction, ActivityPicker } from "./ActivityPicker";
 import { BakeCarryEntry } from "./BakeCarry";
 import { HideDashEntry } from "./HideDash";
 import { playActivitySound } from "../game/cozy-audio";
@@ -18,6 +19,7 @@ import { useGameStore } from "../game/store";
 import { visitTime } from "../game/visit-clock";
 import { inVillagePhotoRange } from "../../shared/village-world.mjs";
 import { atMarketSpot } from "../../shared/village-market.mjs";
+import { VILLAGE_PICNIC } from "../game/village";
 
 type SharedPhoto = Omit<PostcardMemory, "image" | "place"> & {
   png: string;
@@ -80,11 +82,15 @@ export function TogetherActivities() {
     const player = s.players.find((p) => p.id === s.role);
     return !!player && atMarketSpot(player, player.id);
   });
-  const options = useRef<HTMLDetailsElement>(null);
+  const pickerTrigger = useRef<HTMLElement | null>(null);
   const cluePanel = useRef<HTMLDetailsElement>(null);
   const petalPanel = useRef<HTMLDetailsElement>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [pendingActivity, setPendingActivity] = useState<"clue" | "petal" | null>(null);
+  const partnerName = useVisitsStore((s) => villagePartner(s)?.name);
+  const ownBench = useVisitsStore((s) => !!s.role && !!s.benchTea?.seated[s.role]);
   const [marketOpen, setMarketOpen] = useState(false);
+  const [photoExpanded, setPhotoExpanded] = useState(false);
   const sceneReady = useGameStore((s) => s.sceneReady);
   const photoPartner = useVisitsStore(villagePartner);
   const nearForPhoto = useVisitsStore((s) => {
@@ -123,9 +129,20 @@ export function TogetherActivities() {
     elapsed < togetherDuration(moment.action);
   const picnicToast = picnic && busy && moment?.action === "highfive";
   useEffect(() => {
-    if ((picnic || bakingOpen || picnicToast || albumOpen) && options.current)
-      options.current.open = false;
-  }, [picnic, bakingOpen, picnicToast, albumOpen]);
+    if (picnic || bakingOpen || picnicToast || albumOpen || ownBench) setOptionsOpen(false);
+  }, [picnic, bakingOpen, picnicToast, albumOpen, ownBench]);
+  useEffect(() => {
+    if (!optionsOpen || !pendingActivity) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = pendingActivity === "clue" ? cluePanel.current : petalPanel.current;
+      if (!panel) return;
+      panel.open = true;
+      const summary = panel.querySelector("summary");
+      summary?.scrollIntoView({ block: "nearest" });
+      summary?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [optionsOpen, pendingActivity]);
   const disabled = status !== "online";
   useEffect(() => {
     if (
@@ -216,23 +233,47 @@ export function TogetherActivities() {
     }
   };
   function goBake() {
-    if (options.current) options.current.open = false;
+    setOptionsOpen(false);
     openVillageBaking();
   }
-  function openPendingActivity() {
-    const menu = options.current;
-    const panel = clueWaiting ? cluePanel.current : petalPanel.current;
-    if (!menu || !panel) return;
-    menu.open = true;
-    panel.open = true;
-    requestAnimationFrame(() => {
-      const summary = panel.querySelector("summary");
-      summary?.focus({ preventScroll: true });
-      summary?.scrollIntoView({ block: "nearest" });
-    });
+  function openPendingActivity(trigger: HTMLButtonElement) {
+    pickerTrigger.current = trigger;
+    setPhotoExpanded(false);
+    setPendingActivity(clueWaiting ? "clue" : "petal");
+    setOptionsOpen(true);
   }
+  const unavailable = disabled || !sceneReady || benchOccupied;
+  const atmosphere = (
+    <div className="activity-preferences">
+      <label>
+        Our atmosphere
+        <select aria-label="Our atmosphere" value={moment?.weather || "sunshine"} disabled={disabled}
+          onChange={(e) => togetherAction(e.target.value)}>
+          <option value="sunshine">Sunshine</option>
+          <option value="sunset">Sunset</option>
+          <option value="rain">Gentle rain</option>
+        </select>
+      </label>
+      <label>
+        <input type="checkbox" checked={rainSound} onChange={(e) => {
+          const g = useGameStore.getState();
+          g.setWeather(g.cozy.weather, e.target.checked);
+        }} />
+        Gentle rain sounds
+      </label>
+    </div>
+  );
   return (
     <section className="together-activities" aria-label="Time together">
+      <button type="button" className="activity-launch" aria-haspopup="dialog" aria-expanded={optionsOpen}
+        onClick={(event) => {
+          pickerTrigger.current = event.currentTarget;
+          setPhotoExpanded(false);
+          setPendingActivity(null);
+          setOptionsOpen(true);
+        }}>
+        Activities
+      </button>
       <div className="village-social-buttons">
         <button
           disabled={disabled || busy || !available || benchOccupied || picnic}
@@ -251,7 +292,7 @@ export function TogetherActivities() {
         <button className="activity-turn" disabled={disabled || !sceneReady} onClick={goBake}>Join at the café</button>
       )}
       {available && !optionsOpen && (clueWaiting || petalWaiting) && (
-        <button className="activity-turn" disabled={disabled} onClick={openPendingActivity}>
+        <button className="activity-turn" disabled={disabled} onClick={(event) => openPendingActivity(event.currentTarget)}>
           {clueWaiting || "Pick your petal"}
         </button>
       )}
@@ -271,121 +312,76 @@ export function TogetherActivities() {
       )}
       <PostcardRoute />
       <ClueTrailRoute />
-      <details ref={options} className="together-options" onToggle={(event) => {
-        if (event.target === event.currentTarget) setOptionsOpen(event.currentTarget.open);
-      }}>
-        <summary>Activities</summary>
-        <div>
-          {!available ? (
-            <p>
-              The village service needs the together update before shared
-              activities are available. Chat and invitations still work.
-            </p>
-          ) : (
-            <>
-              <BakeCarryEntry />
-              <HideDashEntry />
-              {marketAvailable && (
-                <button onClick={() => {
-                  if (options.current) options.current.open = false;
-                  setMarketOpen(true);
-                }}>Little Village Market</button>
-              )}
-              {benchOccupied && <p>Stand up from the bench together to dance, bake, or take a photo.</p>}
-              <div className="visit-emotes">
-                <button
-                  disabled={disabled || busy || benchOccupied || picnic}
-                  onClick={() => action("wave")}
-                >
-                  Wave together
-                </button>
-                <button
-                  disabled={disabled || busy || benchOccupied || picnic}
-                  onClick={() => action("highfive")}
-                >
-                  High-five ♡
-                </button>
-              </div>
-              <button disabled={disabled || benchOccupied || !sceneReady} onClick={goBake}>Bake together</button>
-              <button disabled={disabled || !sceneReady || benchOccupied} onClick={() => openVillageAlbum("shared")}>
-                Village photo album
-              </button>
-              <details>
-                <summary>A photo together</summary>
-                {!nearForPhoto && photoPartner && (
-                  <button
-                    disabled={disabled || busy || !sceneReady || benchOccupied}
-                    onClick={() => walkToVillageCompanion(photoPartner)}
-                  >
-                    Walk to {photoPartner.name} for the photo
-                  </button>
-                )}
-                <label>
-                  Our pose{" "}
-                  <select
-                    aria-label="Our pose"
-                    value={pose}
-                    disabled={busy}
-                    onChange={(e) => setPose(e.target.value)}
-                  >
+      {optionsOpen && <ActivityPicker
+        initial={pendingActivity ? "games" : "all"}
+        returnFocus={pickerTrigger.current}
+        onClose={() => setOptionsOpen(false)}
+        onFilter={() => setPhotoExpanded(false)}
+        description={available ? `Choose something to play with ${partnerName ?? "your friend"}.` : "Shared activities are unavailable on this village service."}
+        groups={available ? {
+          food: <>
+            <BakeCarryEntry onStart={() => setOptionsOpen(false)} />
+            <ActivityAction title="Bake together" description="Mix, decorate, and bake one tray of cookies."
+              disabled={unavailable} onClick={goBake} />
+            <ActivityAction title="Picnic" description="Set the table, share cookies, and raise your cups."
+              disabled={disabled || !sceneReady || picnic} onClick={() => {
+                setOptionsOpen(false);
+                useVillageMotion.getState().walkTo(VILLAGE_PICNIC, VILLAGE_PICNIC.id);
+              }} />
+            <BenchTea busy={busy} />
+            {benchOccupied && <p>Stand up from the bench together to bake or take a photo.</p>}
+          </>,
+          photos: <>
+            <ActivityAction title="Village photo album" description="Set up, pose for, and save three village photos."
+              disabled={unavailable} onClick={() => {
+                setOptionsOpen(false);
+                openVillageAlbum("shared");
+              }} />
+            <details name="village-activity" onToggle={(e) => setPhotoExpanded(e.currentTarget.open)}>
+              <summary>A photo together</summary>
+              <p>Take one keepsake photo wherever you’re standing together.</p>
+              {photoExpanded && atmosphere}
+              <div className="photo-preview-actions">
+                {!nearForPhoto && photoPartner && <button disabled={unavailable || busy}
+                  onClick={() => walkToVillageCompanion(photoPartner)}>
+                  Walk to {photoPartner.name} for the photo
+                </button>}
+                <label>Our pose
+                  <select aria-label="Our pose" value={pose} disabled={busy} onChange={(e) => setPose(e.target.value)}>
                     <option value="wave">Wave</option>
                     <option value="lean">Lean together</option>
                     <option value="still">Stand together</option>
                   </select>
                 </label>
-                <button
-                  disabled={disabled || busy || !nearForPhoto || benchOccupied}
-                  onClick={() => action("photo")}
-                >
-                  Take our photo
-                </button>
-                {photo && (
-                  <>
-                    <a href={photo.png} download="Nancy-and-Melody.png">
-                      Download our photo PNG
-                    </a>
-                    {role === "host" && (
-                      <button disabled={photoKept} onClick={() => void keep()}>
-                        Keep on Nancy’s wall
-                      </button>
-                    )}
-                  </>
-                )}
-              </details>
-              <PostcardWalk />
-              <LanternEvening />
-              <ClueTrail panelRef={cluePanel} />
-              <PetalMatch panelRef={petalPanel} />
-              <BenchTea busy={busy} />
-              <label>
-                Our atmosphere{" "}
-                <select
-                  aria-label="Our atmosphere"
-                  value={moment?.weather || "sunshine"}
-                  disabled={disabled}
-                  onChange={(e) => togetherAction(e.target.value)}
-                >
-                  <option value="sunshine">Sunshine</option>
-                  <option value="sunset">Sunset</option>
-                  <option value="rain">Gentle rain</option>
-                </select>
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={rainSound}
-                  onChange={(e) => {
-                    const g = useGameStore.getState();
-                    g.setWeather(g.cozy.weather, e.target.checked);
-                  }}
-                />{" "}
-                Gentle rain sounds (turn Sound on)
-              </label>
+                <button className="primary" disabled={disabled || busy || !nearForPhoto || benchOccupied}
+                  onClick={() => action("photo")}>Take our photo</button>
+              </div>
+              {countdown > 0 && <p role="status">Photo in {countdown}…</p>}
+              {photo && <>
+                <a href={photo.png} download="Nancy-and-Melody.png">Download our photo PNG</a>
+                {role === "host" && <button disabled={photoKept} onClick={() => void keep()}>Keep on Nancy’s wall</button>}
+              </>}
               {notice && <p role="status">{notice}</p>}
-            </>
-          )}
-        </div>
-      </details>
+            </details>
+          </>,
+          games: <>
+            <HideDashEntry onStart={() => setOptionsOpen(false)} />
+            <ClueTrail panelRef={cluePanel} />
+            <PetalMatch panelRef={petalPanel} />
+          </>,
+          village: <>
+            {marketAvailable && <ActivityAction title="Little Village Market" description="Fill your partner’s order and hand over the parcel."
+              disabled={disabled} onClick={() => { setOptionsOpen(false); setMarketOpen(true); }} />}
+            <PostcardWalk />
+            <LanternEvening />
+            <div className="activity-reactions">
+              <button disabled={disabled || busy || benchOccupied || picnic} onClick={() => action("wave")}>Wave together</button>
+              <button disabled={disabled || busy || benchOccupied || picnic} onClick={() => action("highfive")}>High-five ♡</button>
+            </div>
+            {!photoExpanded && atmosphere}
+          </>,
+        } : {}}
+      />}
     </section>
   );
 }

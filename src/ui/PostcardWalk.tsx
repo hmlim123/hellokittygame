@@ -143,7 +143,7 @@ export function PostcardWalk() {
   }
 
   return (
-    <details>
+    <details name="village-activity">
       <summary>Postcard walk</summary>
       {walk.stamps === 2 ? (
         <>

@@ -51,7 +51,7 @@ export function ClueTrail({ panelRef }: { panelRef: Ref<HTMLDetailsElement> }) {
   const otherGuess = clueStop(trail.partnerGuess);
 
   return (
-    <details ref={panelRef}>
+    <details name="village-activity" ref={panelRef}>
       <summary>Village clue trail</summary>
       {completed ? (
         <>

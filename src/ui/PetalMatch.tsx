@@ -13,7 +13,7 @@ export function PetalMatch({ panelRef }: { panelRef: Ref<HTMLDetailsElement> }) 
   const partner = petal(match.partner);
 
   return (
-    <details ref={panelRef}>
+    <details name="village-activity" ref={panelRef}>
       <summary>Petal match</summary>
       {!match.round ? (
         <>
