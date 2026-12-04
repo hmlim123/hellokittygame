@@ -112,6 +112,8 @@ def play_bake_carry(host, guest, results):
         button(melody, f'Walk to {place}').tap(timeout=30000)
         print(f'Both players agreed to walk to {place}', flush=True)
     phase('serve')
+    for page in pages:
+        page.wait_for_function("document.querySelector('#world canvas').dataset.villageRoute === '0'")
     for panel, cookie, tea in [(nancy, 'Flower', 'Mint tea'), (melody, 'Heart', 'Honey tea')]:
         walk = button(panel, 'Walk to my place setting')
         if walk.count():
