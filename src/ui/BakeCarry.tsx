@@ -151,8 +151,10 @@ export function BakeCarryHUD() {
           {round.recipe.map((ingredient: string, i: number) => <li key={i} data-used={i < round.step % 3}>{ingredient}</li>)}
         </ol>}
         {!bakingRole && <button disabled={!bothCafe || round.shared} onClick={() => action("share")}>{round.shared ? "Card shared" : "Share recipe card"}</button>}
-        {bakingRole && ownCafe && <div className="banquet-actions" aria-label="Ingredients">
-          {INGREDIENTS.map((item) => <button key={item} disabled={!bothCafe} onClick={() => action("add", item)}>Add {item}</button>)}
+        {bakingRole && ownCafe && <div className="banquet-actions banquet-ingredients" role="group" aria-label="Ingredients">
+          {INGREDIENTS.map((item) => <button key={item} aria-label={`Add ${item}`} disabled={!bothCafe} onClick={() => action("add", item)}>
+            <span className="banquet-add-label">Add </span>{item}
+          </button>)}
         </div>}
         {round.recipeMisses > 0 && <small role="status">Recipe corrections {round.recipeMisses}</small>}
       </>}

@@ -37,13 +37,25 @@ def play_bake_carry(host, guest, results):
         for panel in rounds:
             button(panel, name).tap(timeout=20000)
 
+    for page in pages:
+        page.evaluate("window.originalRoundCanvas = document.querySelector('#world canvas')")
     picker = open_activities(host)
+    filters = picker.get_by_role('group', name='Filter activities')
+    filter_y = [button.bounding_box()['y'] for button in filters.get_by_role('button').all()]
+    assert max(filter_y) - min(filter_y) < 2, filter_y
     picker.get_by_role('button', name='Food & tea', exact=True).tap()
     expect(picker.get_by_role('button', name='Food & tea', exact=True)).to_have_attribute('aria-pressed', 'true')
     host.screenshot(path=str(results/'nancy-activity-picker.png'))
     picker.get_by_text('Bake, Carry & Serve', exact=True).tap()
     button(host, 'Garden tea').tap()
     phase('invite')
+    for page in pages:
+        # Entering the phone layout changes the canvas dimensions once.
+        page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        assert page.evaluate("document.querySelector('#world canvas') === window.originalRoundCanvas")
+        issues = page.evaluate('window.finishVillageWatch()')
+        assert set(issues) <= {'back buffer resized', 'back buffer reset'}, issues
+        page.evaluate('window.finishVillageWatch = watchVillage()')
     button(melody, 'Accept café challenge').tap()
     phase('recipe')
     expect(nancy.locator('[aria-current=step]')).to_have_text('Recipe')
@@ -59,6 +71,12 @@ def play_bake_carry(host, guest, results):
     button(nancy, 'Share recipe card').tap()
     expect(melody.get_by_role('list', name='Recipe card')).to_contain_text('Lemon zest')
     button(melody, 'Add Cocoa').tap()
+    portrait_scene = guest.locator('#world').bounding_box()
+    panel = guest.locator('.visit-rounds').bounding_box()
+    assert 150 <= portrait_scene['height'] and portrait_scene['y'] >= -1
+    assert portrait_scene['y'] + portrait_scene['height'] <= panel['y'] + 1
+    assert panel['y'] + panel['height'] <= guest.viewport_size['height'] + 1
+    guest.screenshot(path=str(results/'nancy-mobile-recipe.png'))
     expect(nancy.get_by_text('Recipe corrections 1', exact=True)).to_be_visible()
     for ingredient in ['Flour', 'Butter', 'Lemon zest']:
         button(melody, f'Add {ingredient}').tap()
@@ -84,12 +102,19 @@ def play_bake_carry(host, guest, results):
     print('PASS Melody prepares the cooling tray, and Nancy recovers an early pull and gets a golden batch', flush=True)
 
     host.bring_to_front()
-    host.keyboard.down('s')
+    pad = host.get_by_role('group', name='Thumb control for walking', exact=True)
+    rect = pad.bounding_box()
+    x, y = rect['x'] + rect['width'] / 2, rect['y'] + rect['height'] / 2
+    assert x >= 0 and y >= 0 and y + 22 < host.viewport_size['height']
+    cdp = host.context.new_cdp_session(host)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y, 'id': 1}]})
     try:
-        for panel in rounds:
-            expect(panel.get_by_text('A cookie fell! Meet at the dropped cookie to pick it up.', exact=True)).to_be_visible(timeout=20000)
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': y + 22, 'id': 1}]})
+        expect(nancy.get_by_text('A cookie fell! Meet at the dropped cookie to pick it up.', exact=True)).to_be_visible(timeout=20000)
     finally:
-        host.keyboard.up('s')
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        cdp.detach()
+    expect(melody.get_by_text('A cookie fell! Meet at the dropped cookie to pick it up.', exact=True)).to_be_visible(timeout=10000)
     # Each account can walk to the cookie separately before lifting it together.
     for page, panel in [(guest, melody), (host, nancy)]:
         page.bring_to_front()
@@ -145,6 +170,19 @@ def play_bake_carry(host, guest, results):
         assert page.evaluate('window.finishVillageWatch()') == []
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     host.screenshot(path=str(results/'nancy-bake-carry-mobile.png'))
+    host.set_viewport_size({'width': 812, 'height': 375})
+    host.evaluate('window.scrollTo(0, 0)')
+    assert host.evaluate("document.querySelector('#world canvas') === window.originalRoundCanvas")
+    landscape_scene = host.locator('#world').bounding_box()
+    landscape_actions = host.locator('.visit-rounds').bounding_box()
+    assert landscape_scene['x'] + landscape_scene['width'] <= landscape_actions['x'] + 1
+    assert abs(landscape_scene['y'] - landscape_actions['y']) < 4
+    assert landscape_scene['y'] + landscape_scene['height'] <= 376
+    assert landscape_actions['y'] + landscape_actions['height'] <= 376
+    expect(host.get_by_role('button', name='Activities', exact=True)).to_be_visible()
+    host.screenshot(path=str(results/'nancy-mobile-landscape.png'))
+    host.set_viewport_size({'width': 320, 'height': 568})
+    print('PASS the scene and touch controls fit a narrow portrait and a short landscape screen', flush=True)
     button(nancy, 'Choose another order').tap()
     open_activities(host)
     host.get_by_text('Bake, Carry & Serve', exact=True).tap()
@@ -859,8 +897,9 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                       '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
             host_browser=p.chromium.launch(**launch)
             guest_browser=p.chromium.launch(**launch)
-            host_context=host_browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)
-            guest_context=guest_browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)
+            phone = {'width':320,'height':568} if os.environ.get('KITTY_BAKE_ONLY') else {'width':390,'height':844}
+            host_context=host_browser.new_context(viewport=phone,is_mobile=True,has_touch=True,device_scale_factor=2)
+            guest_context=guest_browser.new_context(viewport=phone,is_mobile=True,has_touch=True,device_scale_factor=2)
             host=host_context.new_page();guest=guest_context.new_page();errors=[]
             sent=[]; together_received=[]; corrections=[]; dance_starts={}
             def on_socket(ws, page):
