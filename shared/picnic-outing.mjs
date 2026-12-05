@@ -3,6 +3,7 @@ import { text } from "./visit-actors.mjs";
 
 export const OUTING_FOOD = { cookies: "Café cookies", berries: "Berry sandwiches", tart: "Lemon tarts" };
 export const OUTING_FLOWERS = { roses: "Pink roses", daisies: "Daisies", lavender: "Lavender" };
+export const OUTING_POSES = { wave: "Wave", lean: "Lean together", still: "Stand together" };
 export const OUTING_MUSIC = { waltz: "Picnic waltz", garden: "Garden melody", quiet: "Quiet picnic" };
 export const OUTING_SPOTS = {
   table: { name: "Picnic table", x: VILLAGE_PICNIC.x, z: 5.8, seatZ: VILLAGE_PICNIC.z },
@@ -41,7 +42,7 @@ export function outingView(outing) {
   return {
     id: outing.id, started: outing.started, food: outing.food, spot: outing.spot,
     flowers: outing.flowers, music: outing.music, served: outing.served,
-    photos: outing.photos.map(({ at }) => at), favorite: outing.favorite, pending: outing.pending,
+    photos: outing.photos.map(({ at }) => at), favorite: outing.favorite, pending: outing.pending, pose: outing.pose ?? "lean",
     ready: outing.ready, saved: outing.saved, phase: outingPhase(outing),
   };
 }
@@ -88,7 +89,7 @@ export function playOuting(room, player, message, now, journal, makeId) {
   if (action === "start" && (!o || o.saved)) {
     return { outing: {
       id: makeId(), started: now, food: null, spot: null, flowers: null, music: null, served: false,
-      photos: [], pending: 0, ready: { host: false, guest: false }, favorite: null, saved: false,
+      photos: [], pending: 0, pose: "lean", ready: { host: false, guest: false }, favorite: null, saved: false,
     } };
   }
   if (!o || o.id !== message.id || o.saved) return null;
@@ -111,6 +112,9 @@ export function playOuting(room, player, message, now, journal, makeId) {
   if (action === "unready" && o.ready[role]) return { outing: { ...o, ready: { ...o.ready, [role]: false } } };
   const moment = room.together;
   const elapsed = now - (moment?.at ?? 0);
+  if (action === "pose" && has(OUTING_POSES, value) && value !== o.pose &&
+      !(moment?.shot === "outing" && elapsed < 6200))
+    return { outing: { ...o, pose: value, ready: { host: false, guest: false } } };
   if (action === "upload" && o.pending === message.at && moment?.shot === "outing" && moment.at === o.pending &&
       elapsed >= 2900 && elapsed < 12000 && o.photos.length < 3 && validOutingPhoto(message.image) &&
       !o.photos.some(({ at }) => at === o.pending)) {
@@ -128,7 +132,7 @@ export function playOuting(room, player, message, now, journal, makeId) {
   if (!ready.host || !ready.guest || !atOutingSeat(room.host, spot, "host") || !atOutingSeat(room.guest, spot, "guest"))
     return { outing: { ...o, ready } };
   const at = now + 450;
-  const photo = { id: (moment?.id ?? 0) + 1, at, action: "photo", shot: "outing", pose: "lean",
+  const photo = { id: (moment?.id ?? 0) + 1, at, action: "photo", shot: "outing", pose: o.pose ?? "lean",
     weather: moment?.weather ?? "sunshine", baking: moment?.baking ?? "mix" };
   return { outing: { ...o, ready: { host: false, guest: false }, pending: at }, photo };
 }

@@ -208,7 +208,8 @@ continue to load. Solo practice keeps its single shutter button.
 
 Start a picnic outing from Food & Tea. Nancy chooses a treat and sets it out.
 Melody chooses the picnic table or Pip’s garden, the flowers, and the music.
-Both walk to their own spots and can fill up to three shared photo slots. The
+Both walk to their own spots and can fill up to three shared photo slots
+with different poses. The
 favorite photo and picnic choices stay in the shared keepsake journal, with
 one note and sticker per player. Both signed-in accounts can reopen the
 journal from Kitty’s house after the visit ends.

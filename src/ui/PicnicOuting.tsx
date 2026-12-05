@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   atOutingSeat, MEETUP_DURATION, MEETUP_REPLIES, OUTING_FLOWERS, OUTING_FOOD, OUTING_MUSIC,
-  OUTING_PHOTO_LIMIT, OUTING_SPOTS, validOutingPhoto,
+  OUTING_PHOTO_LIMIT, OUTING_POSES, OUTING_SPOTS, validOutingPhoto,
 } from "../../shared/picnic-outing.mjs";
 import { useVisitsStore, villagePartner } from "../game/visits";
 import { openPicnicOuting, useOutingUI, walkToOuting } from "../game/picnic-outing";
@@ -244,6 +244,9 @@ export function PicnicOuting() {
       {outing?.phase === "photo" && <>
         <PhotoCrew host={outing.ready.host ? "Ready" : atSeat("host") ? "In position" : "Walking to the picnic"}
           guest={outing.ready.guest ? "Ready" : atSeat("guest") ? "In position" : "Walking to the picnic"} />
+        {here && outing.photos.length < 3 && <OutingChoices title="Photo pose"
+          options={OUTING_POSES} selected={outing.pose} disabled={!online || capturing}
+          action={(value) => action("pose", value)} />}
         {!!outing.photos.length && <div className="outing-photo-choices" role="group" aria-label="Choose a favorite picnic photo">
           {outing.photos.map((stamp, index) => <button type="button" key={stamp} disabled={!online || capturing}
             aria-pressed={outing.favorite === stamp} onClick={() => action("favorite", stamp)}>

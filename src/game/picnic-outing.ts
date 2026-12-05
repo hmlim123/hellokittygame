@@ -14,6 +14,7 @@ export type OutingView = {
   music: keyof typeof import("../../shared/picnic-outing.mjs").OUTING_MUSIC | null;
   served: boolean;
   photos: number[];
+  pose: keyof typeof import("../../shared/picnic-outing.mjs").OUTING_POSES;
   favorite: number | null;
   pending: number;
   ready: { host: boolean; guest: boolean };

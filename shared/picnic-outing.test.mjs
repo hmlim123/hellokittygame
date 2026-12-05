@@ -40,7 +40,11 @@ test("two seats own the outing choices and archive a chosen photo once", () => {
   assert.equal(outingView(room.outing).phase, "photo");
   assert.equal(play("host", "ready").photo, undefined);
   assert.deepEqual(restoreOuting(room.outing).ready, { host: false, guest: false });
+  play("guest", "pose", { value: "wave" });
+  assert.equal(outingView(room.outing).ready.host, false);
+  play("host", "ready");
   const photo = play("guest", "ready", {}, 1200).photo;
+  assert.equal(photo.pose, "wave");
   assert.equal(photo.shot, "outing");
   assert.equal(photo.at, 1650);
   const image = "data:image/jpeg;base64,/9j/4AAA";

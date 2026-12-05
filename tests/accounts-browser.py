@@ -576,6 +576,9 @@ def play_picnic_outing(host, guest, results):
     for index in range(1, 3):
         title = 'Ready for picnic photo' if index == 1 else 'Ready for another photo'
         host.bring_to_front()
+        if index == 2:
+            button(outing(host), 'Wave').tap()
+            expect(button(outing(guest), '✓ Wave')).to_have_attribute('aria-pressed', 'true')
         button(outing(host), title).tap()
         expect(button(outing(host), 'Cancel ready')).to_be_visible()
         guest.bring_to_front()
@@ -1312,7 +1315,11 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             host.wait_for_function('window.picnicStepsWithheld > 0',timeout=15000)
             previous_corrections=len(corrections)
             host.evaluate('window.requestPicnicCorrection()')
-            guest_picnic=open_picnic(guest)
+            guest.bring_to_front()
+            expect(guest.get_by_text('Nancy is setting the table.', exact=True)).to_be_visible(timeout=25000)
+            guest.get_by_role('button', name='Walk to Nancy at the picnic', exact=True).tap()
+            guest_picnic = guest.get_by_role('region',name='At the picnic table',exact=True)
+            guest_picnic.wait_for(timeout=60000)
             assert len(corrections)>previous_corrections
             host.bring_to_front()
             host_picnic.get_by_role('button',name='Lay the cloth').tap()
