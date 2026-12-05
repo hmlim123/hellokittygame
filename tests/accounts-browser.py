@@ -614,14 +614,17 @@ def play_picnic_outing(host, guest, results):
     expect(journal(guest).get_by_text('Lemon tarts together', exact=True)).to_be_visible()
     host.bring_to_front()
     host.keyboard.press('Escape')
-    button(host, 'Our visit ♡').tap()
+    button(host, 'Visit the village').tap()
+    button(host, 'Private visits ♡').tap(timeout=45000)
     button(host, 'Close this private visit').tap()
     host.keyboard.press('Escape')
-    button(host, 'Our keepsake journal').tap()
+    button(host, '← Her room').tap()
+    button(host, 'Our keepsake journal').tap(timeout=45000)
     expect(journal(host).get_by_text('Lavender in the garden', exact=True)).to_be_visible()
     expect(journal(host).get_by_role('img')).to_have_attribute('src', guest_image)
 
-    print('PASS two synchronized picnic photos, a shared favorite and separate notes and stickers in Kitty’s house', flush=True)
+    assert host.context.request.get(SERVICE + '/outing-journal', headers={'Origin': origin}).status == 401
+    print('PASS two synchronized picnic photos and one private journal that survives closing the visit', flush=True)
 
 
 def play_photo_album(host, guest, ready, back, results):
