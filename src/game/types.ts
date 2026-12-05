@@ -170,6 +170,7 @@ export interface SaveState {
 export type Panel =
   | "village"
   | "visits"
+  | "outing-journal"
   | "friend-tales"
   | "cozy"
   | "missions"

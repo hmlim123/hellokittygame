@@ -1,3 +1,4 @@
+import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
 import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
 import { bakeCarryView, bakePair, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
 import { advanceKeepsakeBox, keepsakeBoxView, keepsakePair, newKeepsakeBox, restoreKeepsakeBox } from "../shared/keepsake-box.mjs";
@@ -149,8 +150,10 @@ export class PrivateVillage extends DurableObject {
         save: (next) => this.write("accounts", next),
       },
     });
+    this.journal = this.read("outing-journal") ?? [];
     this.room = this.read("room");
     if (this.room) {
+      this.room.outing = restoreOuting(this.room.outing);
       this.room.postcardWalk = normalizePostcardWalk(this.room.postcardWalk);
       this.room.lanternEvening = normalizeLanternEvening(this.room.lanternEvening);
       this.room.clueTrail = restoreClueTrail(this.room.clueTrail);
@@ -216,6 +219,13 @@ export class PrivateVillage extends DurableObject {
       room ? { ...room, host: pack(room.host), guest: pack(room.guest) } : null,
     );
   }
+  saveJournal(entries) {
+    this.write("outing-journal", entries);
+    this.journal = entries;
+    for (const p of [this.room?.host, this.room?.guest]) {
+      if (p?.outingsReady) send(p.socket, { type: "outing-journal-changed" });
+    }
+  }
   publicActor(p) {
     if (!p) return null;
     const {
@@ -244,6 +254,7 @@ export class PrivateVillage extends DurableObject {
       area,
       gesture,
       holding: p.holding || null,
+      outingId: p.outingId ?? null,
       tool: p.tool || null,
       connected: open(p.socket),
     };
@@ -275,6 +286,9 @@ export class PrivateVillage extends DurableObject {
         .map((p) => this.publicActor(p)),
       chat: room.chat,
       picnic: room.picnic,
+      outing: outingView(room.outing),
+      outingsAvailable: [room.host, room.guest].every((p) => p?.outingsReady === true && p.socket?.readyState === 1),
+      meetup: !room.hideDash?.endAt && room.meetup?.at + MEETUP_DURATION > Date.now() ? room.meetup : null,
       garden: room.garden,
       together: room.together || null,
       photoReady: visitPhotoView(room),
@@ -381,6 +395,7 @@ export class PrivateVillage extends DurableObject {
           keepsakeBoxAvailable: true,
           bakeCarryAvailable: true,
           photoCheckAvailable: true,
+          outingsAvailable: true,
           provider: "cloudflare",
           storage: "sqlite",
           freeTierCompatible: true,
@@ -407,6 +422,21 @@ export class PrivateVillage extends DurableObject {
         if (path === "/account/logout" || path === "/account/login")
           this.revokeSockets();
         return json(200, { ...result, togetherAvailable: true }, origin);
+      }
+      if (path === "/outing-journal") {
+        const identity = this.accounts.authenticate(secret);
+        if (!identity) return json(401, { error: "Sign in to open your shared journal." }, origin);
+        if (request.method === "POST") {
+          const entries = writeJournalNote(this.journal, await body(request), identity.role);
+          if (!entries) return json(400, { error: "That journal entry could not be updated." }, origin);
+          this.saveJournal(entries);
+        } else if (request.method !== "GET") return json(405, { error: "Method not allowed." }, origin);
+        const id = new URL(request.url).searchParams.get("photo");
+        if (id) {
+          const page = this.journal.find((entry) => entry.id === id);
+          return page ? json(200, { image: page.image }, origin) : json(404, { error: "That photo is unavailable." }, origin);
+        }
+        return json(200, { entries: journalCards(this.journal) }, origin);
       }
       if (path === "/meeting" && request.method === "GET") {
         const identity = this.accounts.authenticate(secret);
@@ -520,7 +550,8 @@ export class PrivateVillage extends DurableObject {
       return;
     }
     let c = this.connections.get(ws);
-    if (bytes > MAX_VISIT_MESSAGE_BYTES && (m.type !== "voice" || !c?.role)) {
+    const trustedUpload = !!c?.role && (m.type === "voice" || (m.type === "outing" && m.action === "upload"));
+    if (bytes > MAX_VISIT_MESSAGE_BYTES && !trustedUpload) {
       ws.close(1008, "That message is too large.");
       return;
     }
@@ -593,6 +624,9 @@ export class PrivateVillage extends DurableObject {
       player.detailReady = m.detailPlay === true;
       clearPhotoReady(room);
       player.photoCheck = m.photoCheck === true;
+      player.outingsReady = m.outings === true;
+      player.outingId = null;
+      if (room.outing) room.outing.ready = { host: false, guest: false };
       player.bakeCarryReady = m.bakeCarry === true;
       player.disconnectedAt = 0;
       player.lastMove = now;
@@ -654,6 +688,8 @@ export class PrivateVillage extends DurableObject {
       },
       fail,
       ws,
+      readJournal: () => this.journal,
+      saveJournal: (entries) => this.saveJournal(entries),
       endRoom: () => {
         this.room = null;
       },

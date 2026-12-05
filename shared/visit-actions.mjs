@@ -1,3 +1,4 @@
+import { atOutingSeat, MAX_JOURNAL_ENTRIES, OUTING_SPOTS, playMeetup, playOuting } from "./picnic-outing.mjs";
 import { checkVisitPhoto, invalidatePhotoReady, visitPhotoId, visitPhotoView } from "./visit-photo.mjs";
 import { atServiceSpot, serviceCounter, bakeProgressChanged, isBakeActive, newBakeCarry, pauseBakeCarry, playBakeCarry, trackBakeCarry } from "./bake-carry.mjs";
 import { advanceKeepsakeBox, newKeepsakeBox, playKeepsakeBox } from "./keepsake-box.mjs";
@@ -76,6 +77,8 @@ export function applyVisitAction({
   fail,
   ws,
   endRoom,
+  readJournal = () => [],
+  saveJournal = () => {},
 }) {
   const updateDash = (next) => {
     if (!next || next === room.hideDash) return false;
@@ -126,7 +129,48 @@ export function applyVisitAction({
   const playingDash = isHideDashActive(room.hideDash);
   if ((playingDash || playingBake) && !["move", "voice", "chat", "appearance", "leave", "end"].includes(m.type)) return;
 
-  if (m.type === "voice") {
+  if (m.type === "outing") {
+    if (!player.outingsReady || reservingBake || room.hideDash?.endAt ||
+        room.host.profile !== "nancy" || room.guest?.profile !== "melody") return;
+    if (m.action === "join" || m.action === "pause") {
+      const outing = room.outing;
+      if (!outing || m.id !== outing.id || player.area !== "village") return;
+      const active = m.action === "join" ? outing.id : null;
+      if (player.outingId === active) return;
+      player.outingId = active;
+      if (!active && outing.ready[player.id]) {
+        outing.ready[player.id] = false;
+        dirty(true);
+      }
+      broadcast(room);
+      return;
+    }
+    if (m.action === "thumbnail") {
+      const o = room.outing;
+      const frame = o?.id === m.id && o.photos.find(({ at }) => at === m.at);
+      if (frame) send(ws, { type: "outing-thumbnail", id: o.id, ...frame });
+      return;
+    }
+    const journal = m.action === "save" ? readJournal() : [];
+    if (m.action === "save" && journal.length >= MAX_JOURNAL_ENTRIES && !journal.some((entry) => entry.id === m.id)) {
+      fail("Your journal already has 100 picnics. Your earlier pages are still available.");
+      return;
+    }
+    const next = playOuting(room, player, m, now(), journal,
+      () => `${room.id}-${randomBytes(4).toString("hex")}`);
+    if (!next) return;
+    if (next.journal) saveJournal(next.journal);
+    room.outing = next.outing;
+    if (m.action === "start") player.outingId = next.outing.id;
+    if (next.photo) room.together = next.photo;
+    dirty(true);
+    broadcast(room);
+  } else if (m.type === "meetup") {
+    const marker = playMeetup(room, player, m, now());
+    if (!marker) return;
+    room.meetup = marker;
+    broadcast(room);
+  } else if (m.type === "voice") {
     const peer = player === room.host ? room.guest : room.host;
     if (room.host?.profile !== "nancy" || room.guest?.profile !== "melody" || !peer?.socket) return;
     const signal = visitVoiceSignal(m);
@@ -471,6 +515,7 @@ export function applyVisitAction({
     player.area = ["village", "home", "story"].includes(m.area)
       ? m.area
       : "village";
+    if (player.area !== "village") player.outingId = null;
     player.dashSceneReady = m.dashSceneReady !== false;
     player.holding = ["parcel", "cup"].includes(m.holding) ? m.holding : null;
     player.tool = m.tool === "watering" ? "watering" : null;
@@ -482,6 +527,10 @@ export function applyVisitAction({
     player.z = next.z;
     player.yaw = yaw(m.yaw);
     invalidatePhotoReady(player);
+    if (room.outing?.ready[player.id] && !atOutingSeat(player, OUTING_SPOTS[room.outing.spot], player.id)) {
+      room.outing.ready[player.id] = false;
+      dirty(true);
+    }
     const tea = room.benchTea;
     const leftBench = tea?.seated[player.id] && !atTeaBenchSeat(player, player.id);
     if (leftBench)

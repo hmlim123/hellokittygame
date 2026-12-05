@@ -1,3 +1,6 @@
+import { MeetupMarker, PicnicOutingScene } from "./PicnicOutingScene";
+import { OUTING_SPOTS, atOutingSeat } from "../../shared/picnic-outing.mjs";
+import { useOutingUI, villageGroundTap, walkToOuting } from "../game/picnic-outing";
 import { BakeCarryScene } from "./BakeCarryScene";
 import { carrierStop, serviceSeated } from "../../shared/bake-carry.mjs";
 import { VILLAGE_PATHS, VILLAGE_PAVING } from "../../shared/village-world.mjs";
@@ -447,7 +450,8 @@ function PicnicTable() {
       onClick={(e) => {
         if (e.delta < 8) {
           e.stopPropagation();
-          walkToPicnicChair(practice);
+          if (useOutingUI.getState().open && useVisitsStore.getState().outing?.spot === "table") walkToOuting();
+          else walkToPicnicChair(practice);
         }
       }}
     >
@@ -593,7 +597,7 @@ function Landscape({ night }: { night: boolean }) {
         onClick={(e) => {
           if (e.delta < 8) {
             e.stopPropagation();
-            useVillageMotion.getState().walkTo({ x: e.point.x, z: e.point.z });
+            villageGroundTap({ x: e.point.x, z: e.point.z });
           }
         }}
       >
@@ -612,9 +616,7 @@ function Landscape({ night }: { night: boolean }) {
           onClick={(e) => {
             if (e.delta < 8) {
               e.stopPropagation();
-              useVillageMotion
-                .getState()
-                .walkTo({ x: e.point.x, z: e.point.z });
+              villageGroundTap({ x: e.point.x, z: e.point.z });
             }
           }}
         >
@@ -864,9 +866,26 @@ function Player() {
     const composition = shot && albumAtMark && (album?.mode === "practice"
       ? { frame: album.practiceFrame }
       : albumComposition(visit.players, shot));
+    const outing = visit.outing;
+    const picnicPlace = outing?.spot && OUTING_SPOTS[outing.spot];
+    const outingHere = !!visit.role && !!picnicPlace && useOutingUI.getState().open && !motion.path.length &&
+      atOutingSeat({ ...p, area: "village", speed: locomotion.current.speed }, picnicPlace, visit.role);
+    const wideCafe = useOutingUI.getState().wideCafe;
+    const activeBake = visit.bakeCarry?.phase;
+    const cafeHandoff = activeBake === "lift" || (!banquetCounter &&
+      (moment?.action === "stir" || moment?.action === "decorate" || moment?.action === "present") &&
+      togetherElapsed(moment, visit.clockOffset) < togetherDuration(moment.action));
+    const cafePhase = baking === "practice" ? useCafeWorkshop.getState().practicePhase : moment?.baking;
+    const cafeFocus = !photoPartner && atCounter
+      ? wideCafe || cafeHandoff ? "wide"
+        : activeBake === "oven" || (baking && cafePhase === "ready") ? "oven"
+        : baking && cafePhase === "decorate" ? "icing" : "counter"
+      : "";
     const focusFood = !photoPartner && !seatedRole && (seated || atCounter);
     const target = shot && albumAtMark
       ? new THREE.Vector3(shot.x, 0.95, shot.z - shot.side * 0.1)
+      : picnicPlace && outingHere
+        ? new THREE.Vector3(picnicPlace.x, 0.85, (picnicPlace.z + picnicPlace.seatZ) / 2)
       : photoPartner
         ? new THREE.Vector3((p.x + photoPartner.x) / 2, 0.9, (p.z + photoPartner.z) / 2)
         : seatedRole
@@ -874,7 +893,8 @@ function Player() {
           : seated
             ? new THREE.Vector3(VILLAGE_PICNIC.x, 1.02, VILLAGE_PICNIC.z + 0.66)
             : atCounter
-              ? new THREE.Vector3(VILLAGE_BAKING.x, 0.96, VILLAGE_BAKING.z - 0.69)
+              ? new THREE.Vector3(VILLAGE_BAKING.x + (cafeFocus === "oven" ? 0.57 : 0),
+                cafeFocus === "icing" || cafeFocus === "oven" ? 0.84 : 0.96, VILLAGE_BAKING.z - 0.69)
               : new THREE.Vector3(p.x, 0.9, p.z);
     follow.current.lerp(
       target,
@@ -888,15 +908,21 @@ function Player() {
     const zoom = composition
       ? Math.min(size.width / (composition.frame === 1 ? 5.4 : 4.1),
           size.height / (composition.frame === 1 ? 3.95 : 3.25))
+      : cafeFocus === "icing" || cafeFocus === "oven" ? Math.min(size.width / 3.18, size.height / 3.25)
+      : cafeFocus === "wide" ? Math.min(size.width / 4.65, size.height / 4.25)
+      : outingHere ? Math.min(size.width / 4.4, size.height / 3.85)
       : focusFood ? Math.min(size.width / 3.78, size.height / 3.8)
       : Math.min(size.width / 5, (size.height - 110) / 5.4);
     if (Math.abs(cam.zoom - zoom) > 0.01) {
-      cam.zoom = zoom;
+      cam.zoom = cafeFocus && !reduced
+        ? THREE.MathUtils.lerp(cam.zoom, zoom, 1 - Math.exp(-Math.min(dt, 0.1) * 9)) : zoom;
       cam.updateProjectionMatrix();
     }
     if (character !== "melody")
       gl.domElement.dataset.playerCharacter = "kitty";
     gl.domElement.dataset.village = "true";
+    gl.domElement.dataset.cafeCamera = cafeFocus;
+    gl.domElement.dataset.outingSpot = outingHere && outing?.spot ? outing.spot : "";
     gl.domElement.dataset.villageX = String(p.x);
     gl.domElement.dataset.villageZ = String(p.z);
     gl.domElement.dataset.villageSpeed = String(locomotion.current.speed);
@@ -1066,6 +1092,8 @@ export function VillageScene() {
       {night && <VillageNightDetails />}
       <VillageLanterns />
       <VillageAlbumSet />
+      {!night && <PicnicOutingScene />}
+      {!night && <MeetupMarker />}
       <VillageClueRibbons />
       <Player />
       <Destination />

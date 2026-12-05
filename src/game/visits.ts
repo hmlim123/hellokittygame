@@ -1,3 +1,5 @@
+import { validOutingPhoto } from "../../shared/picnic-outing.mjs";
+import type { Meetup, OutingView } from "./picnic-outing";
 import { visitPhotoId } from "../../shared/visit-photo.mjs";
 import { isBakeActive, type bakeCarryView } from "../../shared/bake-carry.mjs";
 import type { keepsakeBoxView } from "../../shared/keepsake-box.mjs";
@@ -43,6 +45,7 @@ export interface VisitPlayer {
   speed: number;
   connected: boolean;
   area?: string;
+  outingId?: string | null;
   holding?: "parcel" | "cup" | null;
   tool?: "watering" | null;
   appearance: { outfit: OutfitId; plush: PlushId | null; item?: ItemId };
@@ -78,6 +81,14 @@ export interface TogetherMoment {
 interface Visits {
   together: TogetherMoment | null;
   togetherAvailable: boolean;
+  outing: OutingView | null;
+  outingsAvailable: boolean;
+  meetup: Meetup | null;
+  outingImages: Record<number, string>;
+  journalChange: number;
+  outingAction(action: string, value?: string | number, extra?: { at: number; image?: string }): void;
+  placeMeetup(point: { x: number; z: number }): boolean;
+  replyMeetup(value: keyof typeof import("../../shared/picnic-outing.mjs").MEETUP_REPLIES): void;
   photoReady: { host: PhotoCheckId | null; guest: PhotoCheckId | null } | null;
   cafeOven: { stage: "warming" | "out"; at: number } | null;
   showCafeOven(stage: "warming" | "out"): void;
@@ -275,6 +286,7 @@ function connect(server: string, hello: object) {
           detailPlay: true,
           bakeCarry: true,
           photoCheck: true,
+          outings: true,
           ...(accountSession(server)
             ? { accountToken: accountSession(server)!.token }
             : {}),
@@ -319,6 +331,7 @@ function connect(server: string, hello: object) {
         status: "online",
         photoReady: null,
         cafeOven: null,
+        ...(!rejoining ? { outing: null, meetup: null, outingImages: {}, outingsAvailable: false } : {}),
         server,
         role: m.role,
         roomId: m.roomId,
@@ -480,8 +493,17 @@ function connect(server: string, hello: object) {
         useCafeWorkshop.getState().syncHandoff(m.roomId, together.action, together.at);
       const bakeCarry: BakeCarryView | null = typeof m.bakeCarry?.available === "boolean" && Number.isSafeInteger(m.bakeCarry.round)
         ? m.bakeCarry : null;
+      const outing: OutingView | null = typeof m.outing?.id === "string" &&
+        ["plan", "setup", "photo", "saved"].includes(m.outing.phase) && Array.isArray(m.outing.photos)
+        ? m.outing : null;
+      const meetup: Meetup | null = m.meetup && Number.isFinite(m.meetup.at) &&
+        ["host", "guest"].includes(m.meetup.from) && villageWalkable(m.meetup.x, m.meetup.z) ? m.meetup : null;
       useVisitsStore.setState({
         together,
+        outing,
+        meetup,
+        outingsAvailable: m.outingsAvailable === true,
+        ...(outing?.id !== previous.outing?.id ? { outingImages: {} } : {}),
         cafeOven: (m.cafeOven?.stage === "warming" || m.cafeOven?.stage === "out") && Number.isFinite(m.cafeOven.at)
           ? { stage: m.cafeOven.stage, at: m.cafeOven.at } : null,
         photoReady: m.photoReady && typeof m.photoReady === "object"
@@ -563,6 +585,13 @@ function connect(server: string, hello: object) {
           !(priorTrail.ownSearched && priorTrail.partnerSearched)) {
         useGameStore.getState().react("softHappy", "You found both ribbons together. ♡");
       }
+    } else if (m.type === "outing-thumbnail") {
+      const s = useVisitsStore.getState();
+      if (s.outing && s.outing.id === m.id && s.outing.photos.includes(m.at) && validOutingPhoto(m.image)) {
+        useVisitsStore.setState({ outingImages: { ...s.outingImages, [m.at]: m.image } });
+      }
+    } else if (m.type === "outing-journal-changed") {
+      useVisitsStore.setState((s) => ({ journalChange: s.journalChange + 1 }));
     } else if (m.type === "correction" && villageWalkable(m.x, m.z)) {
       if (useGameStore.getState().mode === "room" && useHomeVisit.getState().arrival) {
         const pose = unpackHousePose(m);
@@ -595,6 +624,10 @@ function connect(server: string, hello: object) {
       useVillageMotion.setState({ guestVisit: false, picnic: null, baking: null });
       useVisitsStore.setState({
         status: "ended",
+        outing: null,
+        meetup: null,
+        outingsAvailable: false,
+        outingImages: {},
         players: [],
         link: "",
         invitation: null,
@@ -670,6 +703,26 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   status: "idle",
   together: null,
   togetherAvailable: false,
+  outingsAvailable: false,
+  outing: null,
+  meetup: null,
+  outingImages: {},
+  journalChange: 0,
+  outingAction(action, value, extra) {
+    const s = get();
+    if (s.status === "online" && (s.outingsAvailable || action === "thumbnail" || action === "pause"))
+      transmit({ type: "outing", id: s.outing?.id, action, value, ...extra });
+  },
+  placeMeetup(point) {
+    const s = get();
+    if (s.status !== "online" || !s.outingsAvailable || s.hideDash?.endAt || !villageWalkable(point.x, point.z)) return false;
+    transmit({ type: "meetup", action: "place", x: point.x, z: point.z });
+    return true;
+  },
+  replyMeetup(value) {
+    const { status, meetup } = get();
+    if (status === "online" && meetup) transmit({ type: "meetup", action: "reply", at: meetup.at, value });
+  },
   photoReady: null,
   cafeOven: null,
   voiceAvailable: false,
@@ -905,6 +958,10 @@ export const useVisitsStore = create<Visits>((set, get) => ({
     set({
       status: "idle",
       role: null,
+      outing: null,
+      meetup: null,
+      outingsAvailable: false,
+      outingImages: {},
       hideDash: null,
       keepsakeBox: null,
       bakeCarry: null,

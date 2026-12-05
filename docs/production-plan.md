@@ -204,6 +204,21 @@ the common countdown time. Moving away, changing an album choice, or
 reconnecting clears the ready confirmation. Existing albums and keepsakes
 continue to load. Solo practice keeps its single shutter button.
 
+## A picnic outing for Nancy and Melody
+
+Start a picnic outing from Food & Tea. Nancy chooses a treat and sets it out.
+Melody chooses the picnic table or Pip’s garden, the flowers, and the music.
+Both walk to their own spots and can fill up to three shared photo slots
+with different poses. The
+favorite photo and picnic choices stay in the shared keepsake journal, with
+one note and sticker per player. Both signed-in accounts can reopen the
+journal from Kitty’s house after the visit ends.
+
+Come here shares a temporary ground marker with the other player, with
+one-tap walking directions and three quick replies. The Play together card
+offers to join a picnic already underway. Café close-ups follow the icing and
+oven steps, with a Wide view button to keep both players in frame.
+
 ## Village photo album
 
 Nancy and My Melody can make a three-photo album in the garden, at the café,

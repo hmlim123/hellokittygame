@@ -1,3 +1,4 @@
+import { OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
 import { homeFloorHeight } from "./home-world";
 import { onVillagePath } from "../../shared/village-world.mjs";
 import { useVisitsStore } from "./visits";
@@ -42,6 +43,17 @@ const SCORE = {
   },
 };
 
+const OUTING_SCORE = {
+  waltz: {
+    melody: [72, 76, 79, 81, 79, 76, 74, 77, 81, 84, 81, 77, 76, 74, 72, 67],
+    bass: [48, 53, 50, 43],
+  },
+  garden: {
+    melody: [76, 79, 84, 79, 77, 81, 86, 81, 74, 77, 81, 77, 72, 76, 79, 72],
+    bass: [48, 53, 50, 48],
+  },
+};
+
 function readOptions(): AudioOptions {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(storageKey) || "null"); } catch {}
@@ -64,7 +76,12 @@ export class CozyAudio extends RoomSound {
 
   override musicNote() {
     if (document.hidden || !this.options.music) return;
-    const { melody, bass } = SCORE[this.area];
+    const outing = this.area === "village" ? useVisitsStore.getState().outing : null;
+    const spot = outing?.spot && OUTING_SPOTS[outing.spot];
+    const pos = useVillageMotion.getState().position;
+    const song = spot && !outing?.saved && Math.hypot(pos.x - spot.x, pos.z - spot.z) < 3.15 ? outing?.music : null;
+    if (song === "quiet") return;
+    const { melody, bass } = song ? OUTING_SCORE[song] : SCORE[this.area];
     const beat = this.step++ % melody.length;
     const level = useVoiceCall.getState().phase === "connected" ? 0.3 : 1;
     this.note(midi(melody[beat]), level * (this.area === "room" ? 0.012 : 0.015), 1.06);

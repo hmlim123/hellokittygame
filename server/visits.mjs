@@ -1,3 +1,4 @@
+import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
 import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
 import { bakeCarryView, bakePair, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
 import { advanceKeepsakeBox, keepsakeBoxView, keepsakePair, newKeepsakeBox, restoreKeepsakeBox } from "../shared/keepsake-box.mjs";
@@ -45,6 +46,7 @@ export function createVisitService({
     rooms = new Map(),
     creationRates = new Map();
   let saveTimer;
+  let journal = [];
   const publicActor = (a) =>
     a
       ? {
@@ -58,6 +60,7 @@ export function createVisitService({
           speed: a.speed,
           area: a.area,
           holding: a.holding || null,
+          outingId: a.outingId ?? null,
           tool: a.tool || null,
           gesture: a.gesture,
           connected: a.socket?.readyState === WebSocket.OPEN,
@@ -70,6 +73,9 @@ export function createVisitService({
     players: [room.host, room.guest].filter(Boolean).map(publicActor),
     chat: room.chat,
     picnic: room.picnic,
+    outing: outingView(room.outing),
+    outingsAvailable: [room.host, room.guest].every((p) => p?.outingsReady === true && p.socket?.readyState === 1),
+    meetup: !room.hideDash?.endAt && room.meetup?.at + MEETUP_DURATION > now() ? room.meetup : null,
     garden: room.garden,
     together: room.together || null,
     photoReady: visitPhotoView(room),
@@ -83,6 +89,13 @@ export function createVisitService({
   const send = (ws, message) => {
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
   };
+  function saveJournal(entries) {
+    journal = entries;
+    dirty();
+    for (const room of rooms.values())
+      for (const p of [room.host, room.guest])
+        if (p?.outingsReady) send(p.socket, { type: "outing-journal-changed" });
+  }
   const broadcast = (room) => {
     const updatedDash = advanceHideDash(room.hideDash, room, now());
     if (updatedDash !== room.hideDash) {
@@ -130,7 +143,7 @@ export function createVisitService({
         guest: serializeActor(r.guest),
       }));
     mkdirSync(dirname(storeFile), { recursive: true, mode: 0o700 });
-    writeFileSync(storeFile + ".tmp", JSON.stringify(values), { mode: 0o600 });
+    writeFileSync(storeFile + ".tmp", JSON.stringify({ rooms: values, journal }), { mode: 0o600 });
     renameSync(storeFile + ".tmp", storeFile);
   }
   function dirty() {
@@ -147,7 +160,9 @@ export function createVisitService({
   }
   if (storeFile) {
     try {
-      const values = JSON.parse(readFileSync(storeFile, "utf8"));
+      const checkpoint = JSON.parse(readFileSync(storeFile, "utf8"));
+      if (Array.isArray(checkpoint?.journal)) journal = checkpoint.journal;
+      const values = Array.isArray(checkpoint) ? checkpoint : checkpoint?.rooms;
       for (const r of Array.isArray(values) ? values.slice(0, maxRooms) : []) {
         if (
           !/^[0-9a-f]{16}$/.test(r.id) ||
@@ -188,6 +203,7 @@ export function createVisitService({
                 text: text(m.text, 240),
               }))
             : [],
+          outing: restoreOuting(r.outing),
           picnic: [0, 1, 2].map((i) => r.picnic?.[i] === true),
           garden: [0, 1, 2].map((i) => r.garden?.[i] === true),
           together: restoreTogetherMoment(r.together),
@@ -316,6 +332,36 @@ export function createVisitService({
       return;
     }
     const identity = accounts?.authenticate(accountToken);
+    const requestURL = new URL(req.url, "http://localhost");
+    if (requestURL.pathname === "/outing-journal") {
+      if (!identity) {
+        response(res, 401, { error: "Sign in to open your shared journal." }, origin);
+        return;
+      }
+      if (req.method === "POST") {
+        try {
+          let data = "";
+          for await (const part of req) {
+            data += part;
+            if (Buffer.byteLength(data) > 4096) throw Error();
+          }
+          const entries = writeJournalNote(journal, JSON.parse(data), identity.role);
+          if (!entries) throw Error();
+          saveJournal(entries);
+        } catch {
+          response(res, 400, { error: "That journal entry could not be updated." }, origin);
+          return;
+        }
+      } else if (req.method !== "GET") {
+        response(res, 405, { error: "Method not allowed." }, origin);
+        return;
+      }
+      const id = requestURL.searchParams.get("photo");
+      const page = id && journal.find((entry) => entry.id === id);
+      if (id) response(res, page ? 200 : 404, page ? { image: page.image } : { error: "That photo is unavailable." }, origin);
+      else response(res, 200, { entries: journalCards(journal) }, origin);
+      return;
+    }
     if (accounts && req.url === "/rooms" && identity?.id !== "nancy") {
       response(
         res,
@@ -490,7 +536,8 @@ export function createVisitService({
         ws.close(1008, "Invalid message.");
         return;
       }
-      if (bytes.length > MAX_VISIT_MESSAGE_BYTES && (m.type !== "voice" || !player?.profile)) {
+      const trustedUpload = !!player?.profile && (m.type === "voice" || (m.type === "outing" && m.action === "upload"));
+      if (bytes.length > MAX_VISIT_MESSAGE_BYTES && !trustedUpload) {
         ws.close(1009, "That message is too large.");
         return;
       }
@@ -598,6 +645,9 @@ export function createVisitService({
         player.detailReady = !!player.profile && m.detailPlay === true;
         clearPhotoReady(room);
         player.photoCheck = m.photoCheck === true;
+        player.outingsReady = !!player.profile && m.outings === true;
+        player.outingId = null;
+        if (room.outing) room.outing.ready = { host: false, guest: false };
         player.bakeCarryReady = !!player.profile && m.bakeCarry === true;
         player.disconnectedAt = 0;
         player.budget = 1.5;
@@ -628,6 +678,8 @@ export function createVisitService({
         dirty,
         fail,
         ws,
+        readJournal: () => journal,
+        saveJournal,
         endRoom: (id) => rooms.delete(id),
       });
     });

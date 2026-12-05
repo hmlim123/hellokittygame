@@ -1,3 +1,5 @@
+import { JoinPicnicInProgress, MeetupControls } from "./PicnicOuting";
+import { openPicnicOuting, useOutingUI } from "../game/picnic-outing";
 import { PhotoCrew, StageCaption } from "./ActivityDock";
 import { PlayTogetherCard, ResumeTogether } from "./PlayTogether";
 import { ActivityAction, ActivityPicker } from "./ActivityPicker";
@@ -64,6 +66,9 @@ export function TogetherActivities() {
     [now, setNow] = useState(visitTime),
     [photo, setPhoto] = useState<SharedPhoto | null>(null),
     [notice, setNotice] = useState("");
+  const outing = useOutingUI((s) => s.open);
+  const outingsAvailable = useVisitsStore((s) => s.outingsAvailable);
+  const unfinishedOuting = useVisitsStore((s) => !!s.outing && !s.outing.saved);
   const rainSound = useGameStore((s) => s.cozy.rainSound);
   const benchOccupied = useVisitsStore((s) => !!(s.benchTea?.seated.host || s.benchTea?.seated.guest));
   const picnic = useVillageMotion((s) => !!s.picnic);
@@ -140,8 +145,8 @@ export function TogetherActivities() {
   }, [quickCapture]);
   const picnicToast = picnic && busy && moment?.action === "highfive";
   useEffect(() => {
-    if (picnic || bakingOpen || picnicToast || albumOpen || ownBench) setOptionsOpen(false);
-  }, [picnic, bakingOpen, picnicToast, albumOpen, ownBench]);
+    if (picnic || bakingOpen || picnicToast || albumOpen || ownBench || outing) setOptionsOpen(false);
+  }, [picnic, bakingOpen, picnicToast, albumOpen, ownBench, outing]);
   useEffect(() => {
     if (!optionsOpen || !pendingActivity) return;
     const frame = requestAnimationFrame(() => {
@@ -309,6 +314,7 @@ export function TogetherActivities() {
           setOptionsOpen(true);
         }}>Review our photo</button>}
         {available && !optionsOpen && <ResumeTogether />}
+        {outingsAvailable && !optionsOpen && <JoinPicnicInProgress />}
       </PlayTogetherCard>
       <div className="village-social-buttons">
         <button
@@ -335,6 +341,7 @@ export function TogetherActivities() {
       )}
       {quickCapture && <StageCaption>{countdown > 0 ? `Photo in ${countdown}…` : "Hold that pose."}</StageCaption>}
       {!quickCapture && countdown > 0 && <span className="village-social-status" role="status">Photo in {countdown}…</span>}
+      {!outing && !optionsOpen && !picnic && !bakingOpen && !albumOpen && <MeetupControls />}
       <PostcardRoute />
       <ClueTrailRoute />
       {optionsOpen && <ActivityPicker
@@ -345,6 +352,9 @@ export function TogetherActivities() {
         description={available ? `Choose something to play with ${partnerName ?? "your friend"}.` : "Shared activities are unavailable on this village service."}
         groups={available ? {
           food: <>
+            {outingsAvailable && <ActivityAction pace="Multi-step" title={unfinishedOuting ? "Resume picnic outing" : "Plan a picnic"}
+              description="Pick a spot and food together, set up, and keep a photo in your journal."
+              disabled={unavailable} onClick={() => { setOptionsOpen(false); openPicnicOuting(); }} />}
             <BakeCarryEntry onStart={() => setOptionsOpen(false)} />
             <ActivityAction pace="Multi-step" title="Bake together" description="Mix, decorate, and bake one tray of cookies."
               disabled={unavailable} onClick={goBake} />
