@@ -45,6 +45,7 @@ export interface VisitPlayer {
   speed: number;
   connected: boolean;
   area?: string;
+  outingId?: string | null;
   holding?: "parcel" | "cup" | null;
   tool?: "watering" | null;
   appearance: { outfit: OutfitId; plush: PlushId | null; item?: ItemId };
@@ -709,7 +710,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   journalChange: 0,
   outingAction(action, value, extra) {
     const s = get();
-    if (s.status === "online" && (s.outingsAvailable || action === "thumbnail"))
+    if (s.status === "online" && (s.outingsAvailable || action === "thumbnail" || action === "pause"))
       transmit({ type: "outing", id: s.outing?.id, action, value, ...extra });
   },
   placeMeetup(point) {

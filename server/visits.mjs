@@ -60,6 +60,7 @@ export function createVisitService({
           speed: a.speed,
           area: a.area,
           holding: a.holding || null,
+          outingId: a.outingId ?? null,
           tool: a.tool || null,
           gesture: a.gesture,
           connected: a.socket?.readyState === WebSocket.OPEN,
@@ -645,6 +646,7 @@ export function createVisitService({
         clearPhotoReady(room);
         player.photoCheck = m.photoCheck === true;
         player.outingsReady = !!player.profile && m.outings === true;
+        player.outingId = null;
         if (room.outing) room.outing.ready = { host: false, guest: false };
         player.bakeCarryReady = !!player.profile && m.bakeCarry === true;
         player.disconnectedAt = 0;

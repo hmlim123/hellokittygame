@@ -254,6 +254,7 @@ export class PrivateVillage extends DurableObject {
       area,
       gesture,
       holding: p.holding || null,
+      outingId: p.outingId ?? null,
       tool: p.tool || null,
       connected: open(p.socket),
     };
@@ -624,6 +625,7 @@ export class PrivateVillage extends DurableObject {
       clearPhotoReady(room);
       player.photoCheck = m.photoCheck === true;
       player.outingsReady = m.outings === true;
+      player.outingId = null;
       if (room.outing) room.outing.ready = { host: false, guest: false };
       player.bakeCarryReady = m.bakeCarry === true;
       player.disconnectedAt = 0;

@@ -83,7 +83,7 @@ export function JoinPicnicInProgress() {
   const open = useOutingUI((s) => s.open);
   const tea = useVisitsStore((s) => s.picnic[2]);
   if (!partner || open || ownPicnic) return null;
-  if (outing && !outing.saved) {
+  if (outing && !outing.saved && partner.outingId === outing.id) {
     const spot = outing.spot ? OUTING_SPOTS[outing.spot] : null;
     return <div className="outing-join">
       <p>{outing.phase === "plan" ? `${partner.name} is planning a picnic.`
@@ -163,6 +163,14 @@ export function PicnicOuting() {
   const spot = outing?.spot ? OUTING_SPOTS[outing.spot] : null;
   const atSeat = (seat: "host" | "guest") => atOutingSeat(players.find((p) => p.id === seat), spot, seat);
   const here = !!role && atSeat(role);
+
+  useEffect(() => {
+    if (!online || !outing?.id || outing.saved) return;
+    action("join");
+    return () => {
+      if (useVisitsStore.getState().outing?.id === outing.id) action("pause");
+    };
+  }, [online, outing?.id, outing?.saved, action]);
 
   useEffect(() => {
     setNow(visitTime());

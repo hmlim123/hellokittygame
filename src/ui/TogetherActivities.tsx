@@ -68,6 +68,7 @@ export function TogetherActivities() {
     [notice, setNotice] = useState("");
   const outing = useOutingUI((s) => s.open);
   const outingsAvailable = useVisitsStore((s) => s.outingsAvailable);
+  const unfinishedOuting = useVisitsStore((s) => !!s.outing && !s.outing.saved);
   const rainSound = useGameStore((s) => s.cozy.rainSound);
   const benchOccupied = useVisitsStore((s) => !!(s.benchTea?.seated.host || s.benchTea?.seated.guest));
   const picnic = useVillageMotion((s) => !!s.picnic);
@@ -351,7 +352,7 @@ export function TogetherActivities() {
         description={available ? `Choose something to play with ${partnerName ?? "your friend"}.` : "Shared activities are unavailable on this village service."}
         groups={available ? {
           food: <>
-            {outingsAvailable && <ActivityAction pace="Multi-step" title="Plan a picnic"
+            {outingsAvailable && <ActivityAction pace="Multi-step" title={unfinishedOuting ? "Resume picnic outing" : "Plan a picnic"}
               description="Pick a spot and food together, set up, and keep a photo in your journal."
               disabled={unavailable} onClick={() => { setOptionsOpen(false); openPicnicOuting(); }} />}
             <BakeCarryEntry onStart={() => setOptionsOpen(false)} />
