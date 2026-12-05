@@ -1,3 +1,5 @@
+import { JournalButton, OutingJournal } from "./ui/OutingJournal";
+import { useOutingUI } from "./game/picnic-outing";
 import { useActivityControls } from "./game/activity-controls";
 import { BakeCarryHUD, playingBakeCarry } from "./ui/BakeCarry";
 import { KeepsakeBoxHUD } from "./ui/KeepsakeBox";
@@ -413,6 +415,7 @@ export default function App() {
       useGameStore.getState().greet();
     }
   }, []);
+  const placingMeetup = useOutingUI((s) => s.placing);
   const mode = useGameStore((s) => s.mode),
     textSize = useGameStore((s) => s.preferences.textSize),
     largeControls = useActivityControls((s) => s.large),
@@ -502,6 +505,7 @@ export default function App() {
       data-large-controls={largeControls}
       data-view-only={viewOnly}
       data-mode={mode}
+      data-placing-meetup={placingMeetup || undefined}
       data-home-camera={homeCameraMode}
     >
       {viewOnly && (
@@ -720,6 +724,7 @@ export default function App() {
           <AdventureControls />
         )}
       </section>
+      {mode === "room" && <JournalButton />}
       <SaveStatus />
       {mode === "room" && !guestVisit ? (
         <>
@@ -770,6 +775,7 @@ export default function App() {
       {panel === "missions" && <MissionsPanel />}
       {panel === "together" && <TogetherPanel />}
       {panel === "letter" && <LetterPanel />}
+      {panel === "outing-journal" && <OutingJournal />}
       {panel === "settings" && (
         <SettingsPanel sound={soundOn} setSound={toggleSound} audioOptions={audio.options} setAudioOption={audio.update} />
       )}

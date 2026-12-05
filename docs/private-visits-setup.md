@@ -188,7 +188,8 @@ npx wrangler deploy --name hellokittygame
 ```
 
 The `/health` response includes `photoCheckAvailable: true` when the new shared
-photo ready check is deployed. No new secret or account initialization is required.
+photo ready check is deployed. It also reports `outingsAvailable: true` when
+shared picnic plans, meetup markers, and the paired keepsake journal are available. No new secret or account initialization is required.
 On the updated service,
 an authenticated `GET /account` reports `togetherAvailable: true`. The game uses
 this flag to enable **Meet together**. Room snapshots enable shared reactions,

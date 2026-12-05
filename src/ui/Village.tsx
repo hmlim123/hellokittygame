@@ -1,3 +1,5 @@
+import { PicnicOuting } from "./PicnicOuting";
+import { useOutingUI } from "../game/picnic-outing";
 import { playingBakeCarry } from "./BakeCarry";
 import { hideDashHeld, isHideDashActive } from "../../shared/hide-dash.mjs";
 import { useEffect, useRef, useState } from "react";
@@ -75,6 +77,13 @@ export function VillageControls() {
   const dashPlaying = useVisitsStore((s) => isHideDashActive(s.hideDash));
   const held = useVisitsStore((s) => hideDashHeld(s.hideDash, s.role));
   useVillageInput();
+  const outingOpen = useOutingUI((s) => s.open);
+  const inVisit = useVisitsStore((s) => !!s.role);
+  const outing = outingOpen && inVisit;
+  useEffect(() => {
+    if (!inVisit && outingOpen) useOutingUI.setState({ open: false, placing: false });
+  }, [inVisit, outingOpen]);
+  useEffect(() => () => useOutingUI.setState({ open: false, placing: false }), []);
   const album = useVillageAlbum((s) => !!s.active);
   useEffect(() => () => useVillageAlbum.getState().close(), []);
   const partner = useVisitsStore((s) => s.status === "online" ? villagePartner(s) : undefined);
@@ -101,7 +110,7 @@ export function VillageControls() {
   );
   return (
     <>
-      {benchSeated ? <BenchTeaControls /> : picnic ? <VillagePicnic /> : baking ? <VillageBaking /> : album ? <PhotoAlbum /> : (
+      {benchSeated ? <BenchTeaControls /> : outing ? <PicnicOuting /> : picnic ? <VillagePicnic /> : baking ? <VillageBaking /> : album ? <PhotoAlbum /> : (
         <div className="village-controls">
           <div className="village-steer">
             <ThumbControl mode="village" />
@@ -154,7 +163,7 @@ export function VillageControls() {
           </div>
         </div>
       )}
-      {practicePicker && !picnic && !baking && !album && <ActivityPicker
+      {practicePicker && !picnic && !baking && !album && !outing && <ActivityPicker
         onClose={() => setPracticePicker(false)}
         returnFocus={practiceTrigger.current}
         description="Play on your own while your friend is away."
@@ -165,7 +174,7 @@ export function VillageControls() {
             onClick={() => { setPracticePicker(false); openVillageAlbum("practice"); }} />,
         }}
       />}
-      {!picnic && !baking && !album && <p className="village-input-note">
+      {!picnic && !baking && !album && !outing && <p className="village-input-note">
         Tap a place to walk there · Arrow keys / WASD also work
       </p>}
     </>

@@ -26,7 +26,9 @@ export function markOption(position, shot, dresser) {
 const eligible = (actor) => actor?.socket?.readyState === 1 && actor.photoCheck === true;
 const village = (actor) => eligible(actor) && actor.area === "village";
 const shotFor = (id) => ALBUM_SHOOTS.find((shot) => shot.id === id);
-export const visitPhotoId = (id) => id === "quick" ? id : shotFor(id)?.id;
+
+/** @param {unknown} id */
+export const visitPhotoId = (id) => id === "quick" || id === "outing" ? id : shotFor(id)?.id;
 
 export function clearPhotoReady(room) {
   for (const actor of [room.host, room.guest]) {
@@ -63,7 +65,7 @@ export function checkVisitPhoto(room, actor, message, now) {
   }
   const revision = room.together?.id ?? 0;
   const id = visitPhotoId(message.shot);
-  if (message.action !== "ready" || message.revision !== revision || !id ||
+  if (message.action !== "ready" || message.revision !== revision || !id || id === "outing" ||
       !village(host) || !village(guest) || !inVillagePhotoRange(host, guest) ||
       (actor.speed ?? 0) >= 0.25 || room.benchTea?.seated.host || room.benchTea?.seated.guest) return null;
   const shot = shotFor(id);

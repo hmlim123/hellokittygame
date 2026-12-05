@@ -1,3 +1,4 @@
+import { CafeCameraButton } from "./PicnicOuting";
 import { ActivityDock, ActivitySheet, StageCaption } from "./ActivityDock";
 import { PlayTogetherCard, RoundOptions, SelectedLabel } from "./PlayTogether";
 import { useEffect, useRef, useState } from "react";
@@ -224,6 +225,7 @@ export function BakeCarryHUD() {
           <progress max={DARK_AT + 3200} value={heat} aria-label="Baking progress" />
           <span style={{ left: `${GOLD_AT / (DARK_AT + 3200) * 100}%`, width: `${(DARK_AT - GOLD_AT) / (DARK_AT + 3200) * 100}%` }} />
         </div>
+        <CafeCameraButton />
         {role === "host" && !round.trayReady && <small>{friendName} gets the cooling tray ready.</small>}
       </>}
       {round.phase === "lift" && <>

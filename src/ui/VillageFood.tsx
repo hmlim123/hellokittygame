@@ -1,3 +1,4 @@
+import { CafeCameraButton } from "./PicnicOuting";
 import { ActivityDock, ActivitySheet, StageCaption } from "./ActivityDock";
 import { RoundOptions } from "./PlayTogether";
 import { clearTogetherActivity } from "../game/together-checkpoint";
@@ -215,6 +216,7 @@ export function VillageBaking() {
     <section className="village-food cafe-workshop" aria-label="Bake together at the café" data-phase={shown}>
       <div className="village-food-heading">
         <h2>{practice ? "Baking practice" : "Bake together"}</h2>
+        <CafeCameraButton />
       </div>
       {caption && <StageCaption signal={caption.startsWith("Golden cookies")}>{caption}</StageCaption>}
       {ownTurn && (available || (stage === "mix" && !practice)) && stage !== "served" && !moving

@@ -1,0 +1,61 @@
+import { create } from "zustand";
+import { OUTING_SPOTS, outingSeat } from "../../shared/picnic-outing.mjs";
+import { useGameStore } from "./store";
+import { useVillageAlbum } from "./village-album";
+import { useVillageMotion, type VillagePoint } from "./village-motion";
+import { useVisitsStore } from "./visits";
+
+export type OutingView = {
+  id: string;
+  started: number;
+  food: keyof typeof import("../../shared/picnic-outing.mjs").OUTING_FOOD | null;
+  spot: keyof typeof OUTING_SPOTS | null;
+  flowers: keyof typeof import("../../shared/picnic-outing.mjs").OUTING_FLOWERS | null;
+  music: keyof typeof import("../../shared/picnic-outing.mjs").OUTING_MUSIC | null;
+  served: boolean;
+  photos: number[];
+  favorite: number | null;
+  pending: number;
+  ready: { host: boolean; guest: boolean };
+  saved: boolean;
+  phase: "plan" | "setup" | "photo" | "saved";
+};
+
+export type Meetup = VillagePoint & {
+  at: number;
+  from: "host" | "guest";
+  reply: keyof typeof import("../../shared/picnic-outing.mjs").MEETUP_REPLIES | null;
+};
+
+export const useOutingUI = create<{ open: boolean; placing: boolean; invalidMarker: boolean; wideCafe: boolean }>(() => ({
+  open: false,
+  placing: false,
+  invalidMarker: false,
+  wideCafe: false,
+}));
+
+export function openPicnicOuting(walk = false) {
+  const visit = useVisitsStore.getState();
+  if ((!visit.outing || visit.outing.saved) && (!visit.outingsAvailable || visit.status !== "online")) return;
+  const motion = useVillageMotion.getState();
+  motion.stop();
+  useVillageMotion.setState({ picnic: null, baking: null });
+  useVillageAlbum.getState().close();
+  useOutingUI.setState({ open: true, placing: false });
+  if (!visit.outing || visit.outing.saved) visit.outingAction("start");
+  else if (walk) walkToOuting();
+}
+
+export function walkToOuting() {
+  const { outing, role } = useVisitsStore.getState();
+  if (role && outing?.spot) useVillageMotion.getState().walkTo(outingSeat(OUTING_SPOTS[outing.spot], role));
+}
+
+export function villageGroundTap(point: VillagePoint) {
+  if (!useOutingUI.getState().placing) return useVillageMotion.getState().walkTo(point);
+  const game = useGameStore.getState();
+  if (game.panel || game.dialogue || game.viewOnly || !game.sceneReady) return false;
+  const placed = useVisitsStore.getState().placeMeetup(point);
+  useOutingUI.setState({ placing: !placed, invalidMarker: !placed });
+  return placed;
+}

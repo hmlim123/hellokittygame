@@ -516,6 +516,114 @@ def play_market(host, guest, ready, back, results):
 
 ROOT=Path(__file__).resolve().parent.parent
 BASE=os.environ.get('KITTY_BASE_URL','http://127.0.0.1:8081').rstrip('/')
+
+def play_picnic_outing(host, guest, results):
+    def button(page, name):
+        return page.get_by_role('button', name=name, exact=True)
+
+    def outing(page):
+        return page.get_by_role('region', name='Picnic outing', exact=True)
+
+    def journal(page):
+        return page.get_by_role('dialog', name='Our keepsake journal', exact=True)
+
+    host.bring_to_front()
+    button(host, 'Come here').tap()
+    expect(host.get_by_text('Tap the ground to place your marker.', exact=True)).to_be_visible()
+    button(host, 'Mark my spot').tap()
+    expect(host.locator('.outing-world-target')).to_be_visible()
+    guest.bring_to_front()
+    button(guest, 'Walk to marker').tap()
+    guest.get_by_text('Quick reply', exact=True).tap()
+    button(guest, 'On my way').tap()
+    expect(host.get_by_text('My Melody · On my way', exact=True)).to_be_visible()
+    button(guest, 'Come here').tap()
+    floor = guest.locator('#world canvas')
+    bounds = floor.bounding_box()
+    for fx, fy in [(.42, .64), (.34, .69), (.52, .72), (.22, .60)]:
+        x = bounds['x'] + bounds['width'] * fx
+        y = min(bounds['y'] + bounds['height'] * fy, guest.viewport_size['height'] - 20)
+        if not floor.evaluate("(canvas, point) => document.elementFromPoint(...point) === canvas", [x, y]):
+            continue
+        guest.touchscreen.tap(x, y)
+        if guest.locator('main').get_attribute('data-placing-meetup') != 'true':
+            break
+    expect(host.get_by_text('My Melody marked a spot to meet.', exact=True)).to_be_visible()
+
+
+    host.bring_to_front()
+    open_activities(host)
+    button(host, 'Plan a picnic').tap()
+    expect(outing(host)).to_have_attribute('data-outing-phase', 'plan')
+    button(outing(host), 'Lemon tarts').tap()
+    guest.bring_to_front()
+    expect(guest.get_by_text('Nancy is planning a picnic.', exact=True)).to_be_visible()
+    button(guest, 'Help plan the picnic').tap()
+    button(outing(guest), 'Pip’s garden').tap()
+    for page in [host, guest]:
+        page.bring_to_front()
+        button(outing(page), 'Walk to my picnic spot').tap()
+        page.wait_for_function("document.querySelector('#world canvas').dataset.outingSpot === 'garden'", timeout=65000)
+    host.bring_to_front()
+    button(outing(host), 'Set out the food').tap()
+    guest.bring_to_front()
+    button(outing(guest), 'Lavender').tap()
+    button(outing(guest), 'Garden melody').tap()
+    expect(outing(host)).to_have_attribute('data-outing-phase', 'photo')
+    expect(outing(host).get_by_text('Garden melody', exact=True)).to_be_visible()
+    print('PASS the meetup pin, quick reply, join-in-progress and both independent picnic jobs', flush=True)
+
+    for index in range(1, 3):
+        title = 'Ready for picnic photo' if index == 1 else 'Ready for another photo'
+        host.bring_to_front()
+        button(outing(host), title).tap()
+        expect(button(outing(host), 'Cancel ready')).to_be_visible()
+        guest.bring_to_front()
+        button(outing(guest), title).tap()
+        for page in [host, guest]:
+            expect(page.locator('.activity-stage-caption')).to_contain_text('Photo in')
+        for page in [host, guest]:
+            expect(outing(page).get_by_role('button', name=re.compile(rf'Photo {index}$')).locator('img')).to_be_visible(timeout=18000)
+    guest.bring_to_front()
+    button(outing(guest), 'Photo 2').tap()
+    expect(button(outing(host), '✓ Photo 2')).to_have_attribute('aria-pressed', 'true')
+    button(outing(guest), 'Save to our journal').tap()
+    expect(outing(host)).to_have_attribute('data-outing-phase', 'saved')
+    button(outing(guest), 'Open our journal').tap()
+    expect(journal(guest).get_by_role('img')).to_be_visible()
+    guest_image = journal(guest).get_by_role('img').get_attribute('src')
+    journal(guest).get_by_label('Your note', exact=True).fill('Lavender in the garden')
+    button(journal(guest), 'flower sticker').tap()
+    button(journal(guest), 'Save my note').tap()
+    expect(journal(guest).get_by_text('Your note is saved.', exact=True)).to_be_visible()
+    guest.keyboard.press('Escape')
+    host.bring_to_front()
+    button(outing(host), 'Leave outing').tap()
+    button(host, '← Her room').tap()
+    button(host, 'Our keepsake journal').tap()
+    expect(journal(host).get_by_text('Lavender in the garden', exact=True)).to_be_visible()
+    expect(journal(host).get_by_role('img')).to_have_attribute('src', guest_image)
+    journal(host).get_by_label('Your note', exact=True).fill('Lemon tarts together')
+    button(journal(host), 'heart sticker').tap()
+    button(journal(host), 'Save my note').tap()
+    expect(journal(host).get_by_text('Lemon tarts together', exact=True)).to_be_visible()
+    host.screenshot(path=str(results/'outing-journal.png'))
+    guest.bring_to_front()
+    button(guest, 'Visit Kitty’s house').tap()
+    button(guest, 'Our keepsake journal').tap(timeout=45000)
+    expect(journal(guest).get_by_text('Lemon tarts together', exact=True)).to_be_visible()
+    host.bring_to_front()
+    host.keyboard.press('Escape')
+    button(host, 'Our visit ♡').tap()
+    button(host, 'Close this private visit').tap()
+    host.keyboard.press('Escape')
+    button(host, 'Our keepsake journal').tap()
+    expect(journal(host).get_by_text('Lavender in the garden', exact=True)).to_be_visible()
+    expect(journal(host).get_by_role('img')).to_have_attribute('src', guest_image)
+
+    print('PASS two synchronized picnic photos, a shared favorite and separate notes and stickers in Kitty’s house', flush=True)
+
+
 def play_photo_album(host, guest, ready, back, results):
     def panel(page):
         return page.get_by_role('region', name='Village photo album', exact=True)
@@ -1072,6 +1180,10 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             idle_start=time.monotonic();host.wait_for_timeout(2100)
             assert len([row for row in sent if row[0]>=idle_start])<=2,'Idle avatars must not send ten packets per second'
             print('PASS idle connection traffic stays quiet while movement and final stops remain immediate',flush=True)
+            if os.environ.get('KITTY_OUTING_ONLY'):
+                play_picnic_outing(host, guest, results)
+                assert not errors, errors
+                raise SystemExit(0)
             if os.environ.get('KITTY_BAKE_ONLY'):
                 try:
                     play_bake_carry(host, guest, results)
@@ -1316,6 +1428,10 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             guest.wait_for_function("""document.querySelector('#world canvas').dataset.hostTogether === 'stir'
                 && Number(document.querySelector('#world canvas').dataset.hostTogetherPhase) > 0.5""", timeout=15000)
             guest_baking.get_by_text('Your turn · Decorate the cookies',exact=True).wait_for(timeout=20000)
+            guest.wait_for_function("document.querySelector('#world canvas').dataset.cafeCamera === 'icing'")
+            guest_baking.get_by_role('button', name='Wide view', exact=True).tap()
+            guest.wait_for_function("document.querySelector('#world canvas').dataset.cafeCamera === 'wide'")
+            guest_baking.get_by_role('button', name='Auto close-ups', exact=True).tap()
             host_baking.get_by_text('Waiting for Melody to decorate.',exact=True).wait_for(timeout=20000)
             for step in ['Cut a heart','Cut a star','Cut a flower','Rose','Lemon','Lavender']:
                 guest_baking.get_by_role('button',name=step,exact=True).click()
@@ -1326,6 +1442,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 && Number(document.querySelector('#world canvas').dataset.guestTogetherPhase) > 0.5""", timeout=15000)
             host_baking.get_by_role('button',name='Slide the tray into the oven',exact=True).click(timeout=20000)
             expect(guest.locator('.activity-stage-caption')).to_have_text('Nancy slid the tray into the oven.')
+            host.wait_for_function("document.querySelector('#world canvas').dataset.cafeCamera === 'oven'")
             tray = host_baking.get_by_role('button',name='Take the tray out',exact=True)
             tray.wait_for()
             assert tray.is_disabled()
