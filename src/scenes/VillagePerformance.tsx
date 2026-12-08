@@ -47,7 +47,8 @@ export function VillagePerformance({
   const presenting = propAction === "present" || propAction === "oven-tray";
   const rig = hero.userData.blender;
   const model = rig.model as THREE.Group;
-  const rightEye = useMemo(() => model.getObjectByName("Eye_right") as THREE.Mesh | undefined, [model]);
+  const eyes = useMemo(() => ["Eye_left", "Eye_right"].map((name) =>
+    model.getObjectByName(name) as THREE.Mesh | undefined), [model]);
   const animation = useMemo(() => {
     const mixer = new THREE.AnimationMixer(model);
     const clips = Object.fromEntries(
@@ -224,10 +225,14 @@ export function VillagePerformance({
           : duration - 0.001
         : Math.min(time, duration - 0.001);
     animation.mixer.update(0);
-    if (photo && photoPose === "wink") {
-      if (melody && rightEye?.morphTargetInfluences && rightEye.morphTargetDictionary?.Blink !== undefined)
-        rightEye.morphTargetInfluences[rightEye.morphTargetDictionary.Blink] = 1;
-      else rig.resetEyes?.(true);
+    if (photo) {
+      if (melody) {
+        eyes.forEach((eye, index) => {
+          const blink = eye?.morphTargetDictionary?.Blink;
+          if (blink !== undefined && eye?.morphTargetInfluences)
+            eye.morphTargetInfluences[blink] = photoPose === "wink" && index === 1 ? 1 : 0;
+        });
+      } else rig.resetEyes?.(photoPose === "wink");
     }
     canvas.dataset[attribute] = dance ? "dance" : kind;
     if (dance || cafe || busy) canvas.dataset[`${attribute}Phase`] = String(elapsed);
