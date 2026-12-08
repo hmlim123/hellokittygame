@@ -449,7 +449,7 @@ export class PrivateVillage extends DurableObject {
               409,
               {
                 error:
-                  "Nancy hasn’t opened her village yet. Ask her to choose Meet together.",
+                  "Nancy hasn’t opened her village yet. Ask her to choose Invite Melody.",
               },
               origin,
             );
