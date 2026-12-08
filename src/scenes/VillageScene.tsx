@@ -76,6 +76,10 @@ function Blob({
     </mesh>
   );
 }
+function canTapLandmark(delta = 0) {
+  return !useOutingUI.getState().placing && canTapVillage(delta);
+}
+
 function Label({ text, at }: { text: string; at: [number, number, number] }) {
   return (
     <Html center position={at} zIndexRange={[3, 0]}>
@@ -90,7 +94,7 @@ function House({ cafe = false, night = false }: { cafe?: boolean; night?: boolea
     <group
       position={[x, 0, -6]}
       onClick={(e) => {
-        if (canTapVillage(e.delta)) {
+        if (canTapLandmark(e.delta)) {
           e.stopPropagation();
           const visit = useVisitsStore.getState();
           if (cafe && visit.role && visit.togetherAvailable) {
@@ -246,7 +250,7 @@ function GardenBed({ index }: { index: number }) {
     <group
       position={[x, 0, 5.7]}
       onClick={(e) => {
-        if (canTapVillage(e.delta)) {
+        if (canTapLandmark(e.delta)) {
           e.stopPropagation();
           useVillageMotion.getState().walkTo({ x, z: 3.95 }, "flowers" + index);
         }
@@ -369,7 +373,7 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
       ref={group}
       position={[o.x, 0, o.z]}
       onClick={(e) => {
-        if (canTapVillage(e.delta)) {
+        if (canTapLandmark(e.delta)) {
           e.stopPropagation();
           useVillageMotion.getState().walkTo(o, id);
         }
@@ -388,7 +392,7 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
           <button
             className="village-friend-label"
             onClick={(event) => {
-              if (event.detail && !canTapVillage()) return;
+              if (event.detail && !canTapLandmark()) return;
               if (Math.hypot(p.x - o.x, p.z - o.z) < 1.9) actInVillage(id);
               else useVillageMotion.getState().walkTo(o, id);
             }}
@@ -450,7 +454,7 @@ function PicnicTable() {
     <group
       position={[-5.5, 0, 5.8]}
       onClick={(e) => {
-        if (canTapVillage(e.delta)) {
+        if (canTapLandmark(e.delta)) {
           e.stopPropagation();
           if (useOutingUI.getState().open && useVisitsStore.getState().outing?.spot === "table") walkToOuting();
           else walkToPicnicChair(practice);
@@ -502,7 +506,7 @@ function BakingCounter() {
   const together = useVisitsStore((s) => !!s.role && s.togetherAvailable);
   return (
     <group position={[VILLAGE_BAKING.x, 0, VILLAGE_BAKING.z - 0.23]} onClick={(event) => {
-      if (!canTapVillage(event.delta)) return;
+      if (!canTapLandmark(event.delta)) return;
       event.stopPropagation();
       if (useVillageMotion.getState().baking) return;
       openVillageBaking(together ? "shared" : "practice");
@@ -553,7 +557,7 @@ function VillageMarketStall() {
   const parcels = role === "host" ? [market.partnerHanded, market.own.handed] : [market.own.handed, market.partnerHanded];
   return (
     <group position={[MARKET_STALL.x, 0, MARKET_STALL.z]} onClick={(event) => {
-      if (!canTapVillage(event.delta)) return;
+      if (!canTapLandmark(event.delta)) return;
       event.stopPropagation();
       useVillageMotion.getState().walkTo(marketSpot(role));
     }}>

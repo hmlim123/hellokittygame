@@ -20,7 +20,7 @@ export function VisitVoice() {
   const supported = voiceCallSupported();
   const status = {
     idle: notice || (!online || !partner ? "Waiting for both players. Your mic is off."
-      : supported ? "Ready to call. Your mic is off." : "Voice calls need a browser with microphone access."),
+      : supported ? "Mic off" : "Voice calls need a browser with microphone access."),
     incoming: `${friend} is calling.`,
     preparing: "Allow microphone access to continue.",
     outgoing: `Calling ${friend}…`,

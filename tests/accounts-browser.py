@@ -554,10 +554,12 @@ def play_picnic_outing(host, guest, results):
     guest.get_by_text('Quick reply', exact=True).tap()
     button(guest, 'On my way').tap()
     expect(host.get_by_text('My Melody · On my way', exact=True)).to_be_visible()
+    guest.wait_for_function("document.querySelector('#world canvas').dataset.villageRoute === '0'", timeout=45000)
     button(guest, 'Come here').tap()
     floor = guest.locator('#world canvas')
+    floor.scroll_into_view_if_needed()
     bounds = floor.bounding_box()
-    for fx, fy in [(.42, .64), (.34, .69), (.52, .72), (.22, .60)]:
+    for fx, fy in [(.42, .64), (.34, .69), (.52, .72), (.22, .60), (.5, .51), (.72, .64), (.66, .76)]:
         x = bounds['x'] + bounds['width'] * fx
         y = min(bounds['y'] + bounds['height'] * fy, guest.viewport_size['height'] - 20)
         if not floor.evaluate("(canvas, point) => document.elementFromPoint(...point) === canvas", [x, y]):
@@ -566,7 +568,7 @@ def play_picnic_outing(host, guest, results):
         if guest.locator('main').get_attribute('data-placing-meetup') != 'true':
             break
     expect(host.get_by_text('My Melody marked a spot to meet.', exact=True)).to_be_visible()
-
+    expect(guest.locator('dialog[open]')).to_have_count(0)
 
     host.bring_to_front()
     open_activities(host)
