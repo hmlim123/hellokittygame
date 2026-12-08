@@ -31,8 +31,10 @@ async function requestJournal(server: string, signal: AbortSignal | undefined, p
 
 export function JournalButton() {
   const signedIn = useAccounts((s) => !!s.session);
+  const ready = useGameStore((s) => s.sceneReady && !s.viewOnly && !s.moving && !s.mission?.active && !s.arrival);
   if (!signedIn) return null;
-  return <button type="button" className="outing-journal-link" onClick={() => useGameStore.getState().openPanel("outing-journal")}>
+  return <button type="button" className="outing-journal-link" disabled={!ready}
+    onClick={() => useGameStore.getState().openPanel("outing-journal")}>
     Our keepsake journal
   </button>;
 }
