@@ -157,3 +157,12 @@
 }
 
 .activity-object-target { min-width: 44px; min-height: 44px; cursor: pointer; }
+
+.activity-stage-caption[data-work="true"] {
+  top: 8px;
+  left: 8px;
+  transform: none;
+  max-width: min(300px, calc(100% - 92px));
+  text-align: left;
+  overflow-wrap: anywhere;
+}

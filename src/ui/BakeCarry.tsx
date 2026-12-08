@@ -306,7 +306,7 @@ export function BakeCarryHUD() {
       </button>}
       </ActivitySheet>
       {primary && <ActivityDock cue={ovenCue || (round.phase === "recipe" ? `${round.step} of 6 added` : undefined)}>{primary}</ActivityDock>}
-      {village && isBakeActive(round) && <StageCaption signal={pullNow}>{workCaption || caption || ovenCue}</StageCaption>}
+      {village && isBakeActive(round) && <StageCaption signal={pullNow} work={!!workCaption}>{workCaption || caption || ovenCue}</StageCaption>}
     </section>
   );
 }

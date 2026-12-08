@@ -63,13 +63,13 @@ export function ActivityDock({ children, cue }: { children?: ReactNode; cue?: st
   </div>;
 }
 
-export function StageCaption({ children, signal }: { children?: ReactNode; signal?: boolean }) {
+export function StageCaption({ children, signal, work }: { children?: ReactNode; signal?: boolean; work?: boolean }) {
   const [stage, setStage] = useState<Element | null>(null);
   useLayoutEffect(() => {
     setStage(document.querySelector(".scene-container"));
   }, []);
   return stage && children ? createPortal(
-    <p className="activity-stage-caption" role="status" data-signal={signal || undefined}>{children}</p>, stage,
+    <p className="activity-stage-caption" role="status" data-signal={signal || undefined} data-work={work || undefined}>{children}</p>, stage,
   ) : null;
 }
 

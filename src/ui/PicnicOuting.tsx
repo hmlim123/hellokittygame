@@ -291,7 +291,7 @@ export function PicnicOuting() {
       <h2>Picnic outing</h2>
       <button type="button" disabled={capturing} onClick={close}>Leave outing</button>
     </div>
-    {(photoCue || workCaption) && <StageCaption>{photoCue || workCaption}</StageCaption>}
+    {(photoCue || workCaption) && <StageCaption work={!photoCue}>{photoCue || workCaption}</StageCaption>}
     <ActivitySheet>
 
       {outing?.phase === "plan" && <>

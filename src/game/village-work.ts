@@ -16,7 +16,7 @@ const captions: Record<VillageWorkKind, string> = {
   oven: "put the cookies in the oven.",
   tray: "got the cooling tray ready.",
   icing: "chose the icing.",
-  pull: "carried the cookies out of the oven.",
+  pull: "lifted the cookies out.",
   food: "set out the picnic food.",
   flowers: "set the flowers on the picnic table.",
 };
