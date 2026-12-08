@@ -67,6 +67,10 @@ def play_bake_carry(host, guest, results):
     expect(picker.get_by_role('button', name='Picnic', exact=True)).to_contain_text('Quick')
     host.screenshot(path=str(results/'nancy-activity-picker.png'))
     picker.get_by_text('Bake, Carry & Serve', exact=True).tap()
+    jobs = picker.get_by_role('group', name='Who runs the oven?', exact=True)
+    button(jobs, 'Melody').tap()
+    expect(button(jobs, 'Melody')).to_have_attribute('aria-pressed', 'true')
+    button(jobs, 'Nancy').tap()
     button(host, 'Garden tea').tap()
     phase('invite')
     for page in pages:
@@ -129,16 +133,28 @@ def play_bake_carry(host, guest, results):
     expect(button(dock, 'Pull the cookies')).to_be_disabled()
     expect(guest.locator('.activity-stage-caption')).to_contain_text('put the cookies in the oven')
     button(melody, 'Get the cooling tray ready').tap()
+    button(melody, 'Lavender icing').tap()
+    expect(nancy.get_by_text('Lavender icing selected for this batch.', exact=True)).to_be_visible()
     button(nancy, 'Pull the cookies').tap()
     expect(nancy.get_by_text('Too pale. Put the tray back to finish the bake.', exact=True)).to_be_visible()
     button(nancy, 'Return cookies to the oven').tap()
     dock_box = dock.bounding_box()
     assert dock_box['y'] + dock_box['height'] <= host.viewport_size['height']
     pull_box = button(dock, 'Pull the cookies').bounding_box()
+    guest.evaluate("""() => {
+        const canvas = document.querySelector('#world canvas');
+        window.sawBakerPull = false;
+        new MutationObserver(() => {
+            if (canvas.dataset.hostTogetherWork === 'pull') window.sawBakerPull = true;
+        }).observe(canvas, { attributes: true, attributeFilter: ['data-host-together-work'] });
+    }""")
     host.wait_for_function("document.querySelector('.activity-dock p')?.textContent === 'Golden edges · Pull now'",
                            timeout=14000, polling=80)
     host.touchscreen.tap(pull_box['x'] + pull_box['width'] / 2, pull_box['y'] + pull_box['height'] / 2)
     phase('lift')
+    guest.wait_for_function('window.sawBakerPull', timeout=12000)
+    expect(melody.get_by_text('Lavender icing on the cookies.', exact=True)).to_be_visible()
+    guest.screenshot(path=str(results/'shared-cafe-tray.png'))
     expect(melody.get_by_text('Golden cookies! Each player takes one side of the tray.', exact=True)).to_be_visible()
     move_both('Grip my side')
     phase('carry')
@@ -229,7 +245,13 @@ def play_bake_carry(host, guest, results):
     button(nancy, 'Play again').tap()
     phase('invite')
     expect(melody.get_by_text('Garden tea', exact=True)).to_be_visible()
-    button(melody, 'Decline order').tap()
+    button(melody, 'Swap jobs and accept').tap()
+    phase('recipe')
+    expect(melody.get_by_text('Your job · Run the oven', exact=True)).to_be_visible()
+    expect(nancy.get_by_text('Your job · Cooling tray and icing', exact=True)).to_be_visible()
+    nancy.get_by_text('Round options', exact=True).tap()
+    button(nancy, 'End order').tap()
+    button(nancy, 'End the order').tap()
     expect(nancy).to_have_count(0)
     open_activities(host)
     host.get_by_text('Bake, Carry & Serve', exact=True).tap()
@@ -637,17 +659,26 @@ def play_picnic_outing(host, guest, results):
     expect(outing(host).get_by_text('Daisies', exact=True)).to_be_visible(timeout=20000)
     button(outing(guest), 'Lavender').tap()
     expect(outing(host).get_by_text('Lavender', exact=True)).to_be_visible()
+    expect(host.locator('.activity-stage-caption')).to_have_text('Melody placed lavender on the table.')
     button(outing(guest), 'Garden melody').tap()
     expect(outing(host)).to_have_attribute('data-outing-phase', 'photo')
     expect(outing(host).get_by_text('Garden melody', exact=True)).to_be_visible()
     print('PASS slow choices confirm locally first, and Melody’s flowers survive a reload and a dropped connection', flush=True)
 
+    host.bring_to_front()
+    button(outing(host), 'Wave').tap()
+    button(outing(host), 'Wide framing').tap()
+    guest.bring_to_front()
+    button(outing(guest), 'Wink').tap()
+    for page in [host, guest]:
+        scene = page.locator('#world canvas')
+        expect(scene).to_have_attribute('data-outing-frame', 'wide')
+        expect(scene).to_have_attribute('data-host-together-expression', 'wave')
+        expect(scene).to_have_attribute('data-guest-together-expression', 'wink')
+    guest.screenshot(path=str(results/'shared-picnic-preview.png'))
     for index in range(1, 3):
         title = 'Ready for picnic photo' if index == 1 else 'Ready for another photo'
         host.bring_to_front()
-        if index == 2:
-            button(outing(host), 'Wave').tap()
-            expect(button(outing(guest), '✓ Wave')).to_have_attribute('aria-pressed', 'true')
         button(outing(host), title).tap()
         expect(button(outing(host), 'Cancel ready')).to_be_visible()
         guest.bring_to_front()
@@ -659,11 +690,32 @@ def play_picnic_outing(host, guest, results):
     guest.bring_to_front()
     button(outing(guest), 'Photo 2').tap()
     expect(button(outing(host), '✓ Photo 2')).to_have_attribute('aria-pressed', 'true')
+    button(outing(guest), 'Suggest a retake').tap()
+    expect(outing(host).get_by_text('Melody suggested retaking photo 2.', exact=False)).to_be_visible()
+    expect(button(outing(host), '✓ Photo 2').locator('img')).to_be_visible()
+    button(outing(host), 'Keep the current shot').tap()
+    expect(outing(guest).get_by_text('You suggested retaking photo 2.', exact=False)).to_have_count(0)
+    original = button(outing(host), '✓ Photo 2').locator('img').get_attribute('src')
+    guest.bring_to_front()
+    button(outing(guest), 'Stand still').tap()
+    button(outing(guest), 'Close framing').tap()
+    expect(host.locator('#world canvas')).to_have_attribute('data-outing-frame', 'portrait')
+    button(outing(guest), 'Suggest a retake').tap()
+    host.bring_to_front()
+    button(outing(host), 'Ready to retake').tap()
+    guest.bring_to_front()
+    button(outing(guest), 'Ready to retake').tap()
+    expect(outing(guest).get_by_text('You suggested retaking photo 2.', exact=False)).to_have_count(0, timeout=20000)
+    for page in [host, guest]:
+        photo = button(outing(page), '✓ Photo 2').locator('img')
+        expect(photo).to_be_visible(timeout=18000)
+        assert photo.get_attribute('src') != original, 'Both players should see the closer replacement'
     button(outing(guest), 'Save to our journal').tap()
     expect(outing(host)).to_have_attribute('data-outing-phase', 'saved')
     button(outing(guest), 'Open our journal').tap()
     expect(journal(guest).get_by_role('img')).to_be_visible()
     guest_image = journal(guest).get_by_role('img').get_attribute('src')
+    journal(guest).get_by_label('Photo caption', exact=True).fill('Our lavender picnic')
     note = journal(guest).get_by_label('Your note', exact=True)
     note.fill('Lavender in the garden')
     assert note.evaluate("field => document.activeElement === field")
@@ -674,7 +726,7 @@ def play_picnic_outing(host, guest, results):
     dialog = journal(guest)
     expect(dialog).to_have_attribute('data-clipped-viewport', '')
     button(dialog, 'flower sticker').tap()
-    save_note = button(dialog, 'Save my note')
+    save_note = button(dialog, 'Save my caption and note')
     save_note.scroll_into_view_if_needed()
     assert save_note.evaluate("""button => {
         const rect = button.getBoundingClientRect();
@@ -686,7 +738,7 @@ def play_picnic_outing(host, guest, results):
         delete visualViewport.height;
         visualViewport.dispatchEvent(new Event('resize'));
     }""")
-    expect(journal(guest).get_by_text('Your note is saved.', exact=True)).to_be_visible()
+    expect(journal(guest).get_by_text('Your journal entry is saved.', exact=True)).to_be_visible()
     guest.keyboard.press('Escape')
     host.bring_to_front()
     button(outing(host), 'Leave outing').tap()
@@ -696,7 +748,7 @@ def play_picnic_outing(host, guest, results):
     expect(journal(host).get_by_role('img')).to_have_attribute('src', guest_image)
     journal(host).get_by_label('Your note', exact=True).fill('Lemon tarts together')
     button(journal(host), 'heart sticker').tap()
-    button(journal(host), 'Save my note').tap()
+    button(journal(host), 'Save my caption and note').tap()
     expect(journal(host).get_by_text('Lemon tarts together', exact=True)).to_be_visible()
     host.screenshot(path=str(results/'outing-journal.png'))
     guest.bring_to_front()
@@ -730,6 +782,7 @@ def play_picnic_outing(host, guest, results):
         expect(notes.get_by_text('Lemon tarts together', exact=True)).to_be_visible(timeout=15000)
         expect(notes.get_by_text('Lavender in the garden', exact=True)).to_be_visible()
         expect(journal(page).get_by_role('img')).to_have_attribute('src', guest_image)
+        expect(journal(page).locator('figcaption')).to_contain_text('Our lavender picnic')
         print(f'{player} reopened the photo and both notes the next day', flush=True)
 
     assert host.context.request.get(SERVICE + '/outing-journal', headers={'Origin': origin}).status == 401

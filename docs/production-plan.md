@@ -140,8 +140,12 @@ reads the recipe card while the other adds ingredients at Momo’s café.
 They swap halfway through. Players can call out the ingredients over
 voice or share the card in the activity.
 
-Nancy controls the oven while Melody gets the cooling tray ready. An
-early pull can go back in. Overbaked cookies can still go to the picnic.
+Choose who runs the oven when sending an order. The other player can
+accept those jobs or swap them when accepting. The oven lead watches for
+golden edges while the decorator sets out the cooling tray and picks
+the icing. The icing appears on the cookies during the carry and at
+the table. Both players see the oven lead take the tray out in the
+village, with a caption for the handoff. An early pull can go back in. Overbaked cookies can still go to the picnic.
 Both players grip the tray. They can steer their own characters or each
 tap the route button to start walking together. Uneven movement tilts
 the tray. They can steady it or stop to recover a fallen cookie. At the table they each match a cookie and
@@ -208,10 +212,14 @@ continue to load. Solo practice keeps its single shutter button.
 
 Start a picnic outing from Food & Tea. Nancy chooses a treat and sets it out.
 Melody chooses the picnic table or Pip’s garden, the flowers, and the music.
-Both walk to their own spots and can fill up to three shared photo slots
-with different poses. The
-favorite photo and picnic choices stay in the shared keepsake journal, with
-one note and sticker per player. Both signed-in accounts can reopen the
+Both walk to their own spots. The player setting out the flowers
+places the bouquet in the scene while their partner sees a caption.
+At their spots, both players can preview the shared close or wide framing
+and pick their own expression, including a wink. They can fill up to three
+photo slots. Either player can suggest retaking the selected favorite,
+and the original is kept until both players are ready and a replacement
+is captured. The favorite photo and picnic choices stay in the shared
+keepsake journal, with one caption, note, and sticker per player. Both signed-in accounts can reopen the
 journal from Kitty’s house after the visit ends.
 
 Come here shares a temporary ground marker with the other player, with

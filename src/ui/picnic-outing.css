@@ -39,3 +39,14 @@ dialog.outing-journal { max-width: min(590px, calc(100vw - 22px)); }
 }
 .journal-page button, .journal-nav button { min-height: 44px; }
 .journal-page form > button { justify-self: start; }
+
+.outing-partner-pose { font-size: .82rem; }
+.outing-retake { padding: 6px 9px; border-radius: 10px; background: #f7e7ed; }
+.outing-retake button { min-height: 44px; }
+.journal-page input { min-height: 44px; min-width: 0; width: 100%; padding: 5px 7px; font: inherit; font-size: 16px; color: #643f59; background: #fffbf7; border: 1px solid #dbb7c9; border-radius: 9px; }
+.journal-photo-caption { overflow-wrap: anywhere; }
+
+.scene-container:has(.village-outing[data-outing-phase="photo"]) .stage
+:is(.village-landmark, .village-garden-label, .visitor-name, .village-friend-label) {
+  visibility: hidden;
+}

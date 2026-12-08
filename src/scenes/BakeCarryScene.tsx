@@ -1,9 +1,10 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, MathUtils, Shape } from "three";
-import { isBakeActive, ovenHeat, routeStop } from "../../shared/bake-carry.mjs";
+import { isBakeActive, ovenBaker, ovenHeat, routeStop } from "../../shared/bake-carry.mjs";
 import { atVillageBakingSpot, useVillageMotion, walkToCafeOven, walkToPicnicChair } from "../game/village-motion";
 import { useVisitsStore } from "../game/visits";
+import { ICING_COLORS, WORK_HANDOFF_MS } from "../game/village-work";
 import { visitTime } from "../game/visit-clock";
 import { SceneHtml as Html } from "./SceneHtml";
 import { useReducedMotion } from "./use-reduced-motion";
@@ -41,8 +42,8 @@ const cookieShapes = {
 const pastryDepth = { depth: 0.032, bevelThickness: 0.006, bevelSize: 0.007, bevelSegments: 2 };
 const icingDepth = { depth: 0.004, bevelThickness: 0.003, bevelSize: 0.004, bevelSegments: 1 };
 
-function Cookie({ kind = "Heart", at = [0, 0, 0] }: {
-  kind?: CookieKind; at?: [number, number, number];
+function Cookie({ kind = "Heart", at = [0, 0, 0], icing }: {
+  kind?: CookieKind; at?: [number, number, number]; icing?: string;
 }) {
   return <group position={at}>
     <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -51,7 +52,7 @@ function Cookie({ kind = "Heart", at = [0, 0, 0] }: {
     </mesh>
     <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.85, 0.85, 1]}>
       <extrudeGeometry args={[cookieShapes[kind], icingDepth]} />
-      <meshStandardMaterial color={cookieColors[kind]} roughness={0.64} />
+      <meshStandardMaterial color={icing || cookieColors[kind]} roughness={0.64} />
     </mesh>
     <mesh position={[0.028, 0.057, -0.023]}>
       <sphereGeometry args={[0.014, 8, 6]} />
@@ -121,13 +122,17 @@ function TeaSetting({ tea }: { tea: string }) {
   </group>;
 }
 
-function Tray({ lifted }: { lifted: boolean }) {
+function Tray({ lifted, cooling = false, icing }: { lifted: boolean; cooling?: boolean; icing?: string }) {
   const tray = useRef<Group>(null);
   const reduced = useReducedMotion();
   useFrame(({ clock }, dt) => {
     const state = useVisitsStore.getState();
     const round = state.bakeCarry;
-    if (!tray.current || !round || !lifted) return;
+    if (!tray.current || !round) return;
+    const pull = round.work?.[ovenBaker(round)];
+    tray.current.visible = reduced || round.phase !== "lift" || pull?.kind !== "pull" ||
+      visitTime() + state.clockOffset - pull.at >= WORK_HANDOFF_MS;
+    if (!lifted) return;
     const host = state.players.find((player) => player.id === "host");
     const guest = state.players.find((player) => player.id === "guest");
     if (!host || !guest) return;
@@ -157,7 +162,11 @@ function Tray({ lifted }: { lifted: boolean }) {
       <torusGeometry args={[0.092, 0.024, 9, 20]} />
       <meshStandardMaterial color="#e8bb79" metalness={0.3} roughness={0.38} />
     </mesh>)}
-    {[-0.33, 0, 0.33].map((x, index) => <Cookie key={x} at={[x, 0.05, 0]} kind={cookieKinds[index]} />)}
+    {!cooling && [-0.33, 0, 0.33].map((x, index) => <Cookie key={x} at={[x, 0.05, 0]} kind={cookieKinds[index]} icing={icing} />)}
+    {cooling && icing && <mesh position={[0.2, 0.115, -0.03]} rotation={[0, 0, 0.8]}>
+      <coneGeometry args={[0.09, 0.25, 14]} />
+      <meshStandardMaterial color={icing} />
+    </mesh>}
   </group>;
 }
 
@@ -172,8 +181,9 @@ function Oven() {
     }
   });
   const warming = useVisitsStore((s) => !!s.bakeCarry?.ovenAt);
+  const lead = useVisitsStore((s) => s.bakeCarry && ovenBaker(s.bakeCarry));
   const atCounter = useVisitsStore((s) => s.players.some((p) => p.id === s.role && atVillageBakingSpot(p)));
-  return <group position={[7.74, 0.73, -2.13]} onClick={(event) => {
+  return <group position={[lead === "guest" ? 6.26 : 7.74, 0.73, -2.13]} onClick={(event) => {
     if (event.delta >= 8) return;
     event.stopPropagation();
     if (!atCounter) walkToCafeOven();
@@ -202,14 +212,16 @@ export function BakeCarryScene() {
   const round = useVisitsStore((s) => s.bakeCarry);
   if (!round || (!isBakeActive(round) && round.phase !== "done")) return null;
   const dropped = round.dropped;
+  const icing = round.icing ? ICING_COLORS[round.icing as string] : undefined;
   const route = routeStop(round);
   return <>
     {round.phase === "recipe" && <MixingBowl step={round.step} />}
     {round.phase === "oven" && <Oven />}
-    {round.phase === "lift" && <Tray lifted={false} />}
-    {round.phase === "carry" && !dropped && <Tray lifted />}
+    {round.phase === "oven" && round.trayReady && <Tray lifted={false} cooling icing={icing} />}
+    {round.phase === "lift" && <Tray lifted={false} icing={icing} />}
+    {round.phase === "carry" && !dropped && <Tray lifted icing={icing} />}
     {round.phase === "carry" && dropped && <group position={[dropped.x, 0.041, dropped.z]}>
-      <Cookie />
+      <Cookie icing={icing} />
       <Html center position={[0, 0.47, 0]} zIndexRange={[4, 1]}>
         <span className="banquet-world-label">Fallen cookie</span>
       </Html>
@@ -239,7 +251,7 @@ export function BakeCarryScene() {
             <meshStandardMaterial color={i ? "#e9d6ec" : "#f9dac8"} />
           </mesh>
           {round.servedSettings?.[role] && <>
-            <Cookie kind={round.servedSettings[role].cookie as CookieKind} at={[0, 0.03, 0]} />
+            <Cookie kind={round.servedSettings[role].cookie as CookieKind} at={[0, 0.03, 0]} icing={icing} />
             {round.phase !== "done" && <TeaSetting tea={round.servedSettings[role].tea} />}
           </>}
         </group>)}

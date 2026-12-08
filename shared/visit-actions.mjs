@@ -1,4 +1,4 @@
-import { atOutingSeat, MAX_JOURNAL_ENTRIES, OUTING_SPOTS, playMeetup, playOuting } from "./picnic-outing.mjs";
+import { atOutingSeat, MAX_JOURNAL_ENTRIES, OUTING_FRAMES, OUTING_POSES, OUTING_SPOTS, playMeetup, playOuting } from "./picnic-outing.mjs";
 import { checkVisitPhoto, invalidatePhotoReady, visitPhotoId, visitPhotoView } from "./visit-photo.mjs";
 import { atServiceSpot, serviceCounter, bakeProgressChanged, isBakeActive, newBakeCarry, pauseBakeCarry, playBakeCarry, trackBakeCarry } from "./bake-carry.mjs";
 import { advanceKeepsakeBox, newKeepsakeBox, playKeepsakeBox } from "./keepsake-box.mjs";
@@ -54,7 +54,17 @@ export function restoreTogetherMoment(value) {
   )
     return null;
   const { id, action, at, weather, baking, pose } = value;
-  return { id, action, at, weather, baking, pose, ...(action === "photo" && visitPhotoId(value.shot) ? { shot: visitPhotoId(value.shot) } : {}) };
+  const shot = action === "photo" ? visitPhotoId(value.shot) : null;
+  const result = { id, action, at, weather, baking, pose, ...(shot ? { shot } : {}) };
+  if (shot !== "outing") return result;
+  const looks = value.expressions;
+  return {
+    ...result,
+    ...(Object.hasOwn(OUTING_POSES, looks?.host) && Object.hasOwn(OUTING_POSES, looks?.guest)
+      ? { expressions: { host: looks.host, guest: looks.guest } } : {}),
+    ...(Object.hasOwn(OUTING_FRAMES, value.framing) ? { framing: value.framing } : {}),
+    ...(Number.isSafeInteger(value.retakeAt) && value.retakeAt > 0 ? { retakeAt: value.retakeAt } : {}),
+  };
 }
 
 function bothInVillage(room) {

@@ -5,6 +5,10 @@ import { useVillageAlbum } from "./village-album";
 import { useVillageMotion, type VillagePoint } from "./village-motion";
 import { useVisitsStore } from "./visits";
 
+export type OutingPose = keyof typeof import("../../shared/picnic-outing.mjs").OUTING_POSES;
+export type OutingFrame = keyof typeof import("../../shared/picnic-outing.mjs").OUTING_FRAMES;
+type OutingRole = "host" | "guest";
+
 export type OutingView = {
   id: string;
   started: number;
@@ -14,7 +18,11 @@ export type OutingView = {
   music: keyof typeof import("../../shared/picnic-outing.mjs").OUTING_MUSIC | null;
   served: boolean;
   photos: number[];
-  pose: keyof typeof import("../../shared/picnic-outing.mjs").OUTING_POSES;
+  pose: OutingPose;
+  expressions?: Record<OutingRole, OutingPose>;
+  framing?: OutingFrame;
+  retake?: { at: number; by: OutingRole } | null;
+  work?: Partial<Record<OutingRole, { at: number; kind: "flowers" | "food" }>> | null;
   favorite: number | null;
   pending: number;
   ready: { host: boolean; guest: boolean };

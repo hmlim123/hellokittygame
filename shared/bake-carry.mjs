@@ -2,6 +2,7 @@ import { VILLAGE_PICNIC, villageWalkable } from "./village-world.mjs";
 
 export const INGREDIENTS = ["Flour", "Butter", "Honey", "Lemon zest", "Cocoa", "Vanilla", "Berry jam", "Oats"];
 export const COOKIES = ["Heart", "Star", "Flower"];
+export const BAKING_ICINGS = { rose: "Rose icing", lemon: "Lemon icing", lavender: "Lavender icing" };
 export const TEAS = ["Mint tea", "Berry tea", "Honey tea"];
 export const GOLD_AT = 7600;
 export const DARK_AT = 11500;
@@ -65,11 +66,20 @@ export function serviceSeated(round, actor) {
   return !!actor && ["serve", "toast", "done"].includes(round?.phase) &&
     atServiceSpot(actor, serviceSeat(actor.id), 0.38);
 }
-export const recipeBaker = (step) => step < 3 ? GUEST : HOST;
+export const ovenBaker = (round) => round.lead === GUEST ? GUEST : HOST;
+export const trayDecorator = (round) => peer(ovenBaker(round));
+export const recipeBaker = (step, lead = HOST) => step < 3 ? peer(lead) : lead;
+const hasIcing = (value) => typeof value === "string" && Object.hasOwn(BAKING_ICINGS, value);
+const worked = (round, actor, kind, at) => ({
+  ...round, work: { ...round.work, [actor]: { kind, at } },
+});
+const workKinds = ["mix", "oven", "tray", "icing", "pull"];
+export const bakeJobsAvailable = (room) => room.host?.workReady === true && room.guest?.workReady === true;
 
 export function newBakeCarry() {
   return {
     round: 0, phase: "idle", order: "garden", inviter: null, step: 0, shared: false, recipeMisses: 0,
+    lead: HOST, icing: null, work: both(null),
     ovenAt: 0, heat: 0, ovenResult: "", trayReady: false, grip: both(false),
     ...clearWalk, leg: 0, strain: 0, sampleAt: 0, warmupUntil: 0, dropped: null, spills: 0,
     served: both(false), tableMisses: both(0), cheers: both(false), toastAt: 0,
@@ -84,6 +94,11 @@ export function restoreBakeCarry(raw) {
     ...state, phase: raw.phase, order: raw.order, round: count(raw.round, Number.MAX_SAFE_INTEGER),
     inviter: ROLES.includes(raw.inviter) ? raw.inviter : null, step: count(raw.step, 6),
     shared: raw.shared === true, recipeMisses: count(raw.recipeMisses),
+    lead: ovenBaker(raw), icing: hasIcing(raw.icing) ? raw.icing : null,
+    work: Object.fromEntries(ROLES.map((role) => {
+      const action = raw.work?.[role];
+      return [role, workKinds.includes(action?.kind) && clock(action?.at) ? { kind: action.kind, at: action.at } : null];
+    })),
     ovenAt: clock(raw.ovenAt), heat: Math.min(60000, clock(raw.heat)),
     ovenResult: ["golden", "toasty"].includes(raw.ovenResult) ? raw.ovenResult : "",
     trayReady: raw.trayReady === true,
@@ -101,13 +116,13 @@ export function ovenHeat(round, now) {
   return round.heat + (round.ovenAt ? Math.max(0, now - round.ovenAt) : 0);
 }
 
-export function bakeCarryView(round, role, available) {
+export function bakeCarryView(round, role, available, jobsAvailable = false) {
   const order = orderById(round.order);
   const partIndex = Math.min(1, Math.floor(round.step / 3));
-  const showCard = round.phase === "recipe" && (round.shared || recipeBaker(round.step) !== role);
+  const showCard = round.phase === "recipe" && (round.shared || recipeBaker(round.step, ovenBaker(round)) !== role);
   const { sampleAt, warmupUntil, ...view } = round;
   return {
-    ...view, available, name: order.name,
+    ...view, available, jobsAvailable, name: order.name,
     recipe: showCard ? order.parts[partIndex] : [],
     stop: routeStop(round),
     setting: order.settings[role === HOST ? 0 : 1],
@@ -173,29 +188,37 @@ export function playBakeCarry(round, room, role, message, now) {
   if (!bakePair(room) || !ROLES.every((id) => room[id].area === "village")) return round;
   if (action === "invite" && ["idle", "done"].includes(round.phase) && orderById(value) &&
       !ROLES.some((id) => room.benchTea?.seated[id])) {
-    return { ...newBakeCarry(), round: round.round + 1, inviter: role, order: value, phase: "invite" };
+    return { ...newBakeCarry(), round: round.round + 1, inviter: role, lead: bakeJobsAvailable(room) && ROLES.includes(message.lead) ? message.lead : HOST, order: value, phase: "invite" };
   }
   if (round.phase === "invite" && action === "accept" && role !== round.inviter &&
-      !ROLES.some((id) => room.benchTea?.seated[id])) return { ...round, phase: "recipe" };
+      !ROLES.some((id) => room.benchTea?.seated[id])) return { ...round, lead: bakeJobsAvailable(room) ? (value === "swap" ? trayDecorator(round) : ovenBaker(round)) : HOST, phase: "recipe" };
   const order = orderById(round.order);
   const atCafe = withinBoth(room, serviceCounter, 0.64);
   if (round.phase === "recipe" && atCafe) {
-    const baker = recipeBaker(round.step);
+    const baker = recipeBaker(round.step, ovenBaker(round));
     if (action === "share" && role === peer(baker) && !round.shared) return { ...round, shared: true };
     if (action === "add" && role === baker && INGREDIENTS.includes(value)) {
       const expected = order.parts[Math.floor(round.step / 3)][round.step % 3];
       if (value !== expected) return { ...round, recipeMisses: Math.min(99, round.recipeMisses + 1) };
       const step = round.step + 1;
-      return { ...round, step, shared: step === 3 ? false : round.shared, phase: step === 6 ? "oven" : "recipe" };
+      return worked({ ...round, step, shared: step === 3 ? false : round.shared,
+        phase: step === 6 ? "oven" : "recipe" }, role, "mix", now);
     }
   }
   if (round.phase === "oven" && atCafe) {
-    if (action === "tray" && role === GUEST && !round.trayReady) return { ...round, trayReady: true };
-    if (action === "oven" && role === HOST && !round.ovenAt) return { ...round, ovenAt: now };
-    if (action === "pull" && role === HOST && round.ovenAt && round.trayReady) {
+    if (role === trayDecorator(round)) {
+      if (action === "tray" && !round.trayReady)
+        return worked({ ...round, trayReady: true }, role, "tray", now);
+      if (action === "icing" && round.trayReady && hasIcing(value) && value !== round.icing)
+        return worked({ ...round, icing: value }, role, "icing", now);
+    }
+    if (action === "oven" && role === ovenBaker(round) && !round.ovenAt)
+      return worked({ ...round, ovenAt: now }, role, "oven", now);
+    if (action === "pull" && role === ovenBaker(round) && round.ovenAt && round.trayReady) {
       const heat = ovenHeat(round, now);
       return heat < GOLD_AT ? { ...round, heat, ovenAt: 0 }
-        : { ...round, phase: "lift", heat, ovenAt: 0, ovenResult: heat <= DARK_AT ? "golden" : "toasty" };
+        : worked({ ...round, phase: "lift", heat, ovenAt: 0,
+          ovenResult: heat <= DARK_AT ? "golden" : "toasty" }, role, "pull", now);
     }
   }
   if (round.phase === "lift" && action === "grip" && atCafe && !round.grip[role]) {
