@@ -1,5 +1,6 @@
 """Two independent phone-sized logins use the actual Kitty/Melody Blender models."""
 import json, os, re, socket, subprocess, tempfile, time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, quote
 from urllib.request import urlopen
@@ -714,10 +715,12 @@ def play_picnic_outing(host, guest, results):
     expect(journal(host).get_by_text('Lavender in the garden', exact=True)).to_be_visible()
     expect(journal(host).get_by_role('img')).to_have_attribute('src', guest_image)
 
+    tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
     for page in [host, guest]:
         page.bring_to_front()
-        page.clock.set_fixed_time(int(time.time() * 1000) + 86400000)
+        page.clock.set_fixed_time(tomorrow)
         page.reload(wait_until='domcontentloaded')
+        assert abs(page.evaluate('Date.now()') / 1000 - tomorrow.timestamp()) < 1
         page.locator('main[data-mode]').wait_for(timeout=60000)
         if page.locator('main').get_attribute('data-mode') == 'village':
             button(page, 'Private visits ♡').tap(timeout=60000)
