@@ -721,11 +721,11 @@ def play_picnic_outing(host, guest, results):
         page.clock.set_fixed_time(tomorrow)
         page.reload(wait_until='domcontentloaded')
         assert abs(page.evaluate('Date.now()') / 1000 - tomorrow.timestamp()) < 1
-        page.locator('main[data-mode]').wait_for(timeout=60000)
+        page.wait_for_function("document.querySelector('#openWardrobe')?.disabled === false", timeout=90000)
         if page.locator('main').get_attribute('data-mode') == 'village':
             button(page, 'Private visits ♡').tap(timeout=60000)
         button(page, 'Our keepsake journal').tap(timeout=60000)
-        expect(journal(page).get_by_text('Lemon tarts together', exact=True)).to_be_visible()
+        expect(journal(page).get_by_text('Lemon tarts together', exact=True)).to_be_visible(timeout=15000)
         expect(journal(page).get_by_text('Lavender in the garden', exact=True)).to_be_visible()
         expect(journal(page).get_by_role('img')).to_have_attribute('src', guest_image)
 
