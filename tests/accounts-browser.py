@@ -1,6 +1,5 @@
 """Two independent phone-sized logins use the actual Kitty/Melody Blender models."""
 import json, os, re, socket, subprocess, tempfile, time
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, quote
 from urllib.request import urlopen
@@ -715,19 +714,23 @@ def play_picnic_outing(host, guest, results):
     expect(journal(host).get_by_text('Lavender in the garden', exact=True)).to_be_visible()
     expect(journal(host).get_by_role('img')).to_have_attribute('src', guest_image)
 
-    tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
-    for page in [host, guest]:
+    # Move the app’s wall clock forward while keeping native touch and
+    # rendering timers running on the browser’s real clock.
+    for page, player in [(host, 'Nancy'), (guest, 'Melody')]:
         page.bring_to_front()
-        page.clock.set_fixed_time(tomorrow)
-        page.reload(wait_until='domcontentloaded')
-        assert abs(page.evaluate('Date.now()') / 1000 - tomorrow.timestamp()) < 1
-        page.wait_for_function("document.querySelector('#openWardrobe')?.disabled === false", timeout=90000)
-        if page.locator('main').get_attribute('data-mode') == 'village':
-            button(page, 'Private visits ♡').tap(timeout=60000)
-        button(page, 'Our keepsake journal').tap(timeout=60000)
-        expect(journal(page).get_by_text('Lemon tarts together', exact=True)).to_be_visible(timeout=15000)
-        expect(journal(page).get_by_text('Lavender in the garden', exact=True)).to_be_visible()
+        page.add_init_script(
+            "Date.now = ((now) => () => now() + 86400000)(Date.now.bind(Date));"
+        )
+        page.goto(BASE + '/', wait_until='domcontentloaded')
+        assert abs(page.evaluate('Date.now()') / 1000 - (time.time() + 86400)) < 5
+        action = button(page, 'Our keepsake journal')
+        expect(action).to_be_enabled(timeout=90000)
+        action.click()
+        notes = journal(page).locator('.journal-notes')
+        expect(notes.get_by_text('Lemon tarts together', exact=True)).to_be_visible(timeout=15000)
+        expect(notes.get_by_text('Lavender in the garden', exact=True)).to_be_visible()
         expect(journal(page).get_by_role('img')).to_have_attribute('src', guest_image)
+        print(f'{player} reopened the photo and both notes the next day', flush=True)
 
     assert host.context.request.get(SERVICE + '/outing-journal', headers={'Origin': origin}).status == 401
     print('PASS two photos, a keyboard-sized viewport, and reopening both journals on a simulated next day', flush=True)
