@@ -158,7 +158,7 @@
 
 .activity-object-target { min-width: 44px; min-height: 44px; cursor: pointer; }
 
-.activity-stage-caption[data-work="true"] {
+.scene-container > .activity-stage-caption[data-work="true"] {
   top: 8px;
   left: 8px;
   transform: none;
