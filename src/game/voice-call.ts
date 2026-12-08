@@ -10,6 +10,7 @@ type VoiceContext = {
 type VoiceState = {
   phase: VoicePhase;
   muted: boolean;
+  peerMuted: boolean;
   localSpeaking: boolean;
   peerSpeaking: boolean;
   needsPlayback: boolean;
@@ -35,6 +36,7 @@ type Call = {
 export const useVoiceCall = create<VoiceState>(() => ({
   phase: "idle",
   muted: false,
+  peerMuted: false,
   localSpeaking: false,
   peerSpeaking: false,
   needsPlayback: false,
@@ -69,7 +71,7 @@ function finish(call: Call, notice: string, notify?: "decline" | "hangup") {
   }
   if (call.audio) void call.audio.close().catch(() => {});
   useVoiceCall.setState({
-    phase: "idle", muted: false, localSpeaking: false, peerSpeaking: false,
+    phase: "idle", muted: false, peerMuted: false, localSpeaking: false, peerSpeaking: false,
     needsPlayback: false, notice,
   });
 }
@@ -270,6 +272,11 @@ export async function receiveVoiceSignal(input: unknown, context: VoiceContext) 
     return;
   }
   if (!call || callId !== call.id) return;
+  if (kind === "mute" || kind === "unmute") {
+    if (phase === "connecting" || phase === "connected")
+      useVoiceCall.setState({ peerMuted: kind === "mute", peerSpeaking: false });
+    return;
+  }
   if (kind === "hangup" || kind === "decline") {
     finish(call, kind === "decline" ? "Your friend passed on the call." : "Your friend ended the call.");
     return;
@@ -302,11 +309,16 @@ export function stopVoiceCall() {
   if (active) finish(active, "The visit connection ended the call.", "hangup");
 }
 
+export function pauseVoiceCall() {
+  if (active) finish(active, "Call paused. Your mic is off. Start a new call when you’re both back.");
+}
+
 export function toggleVoiceMute() {
   if (!active?.stream) return;
   const muted = !useVoiceCall.getState().muted;
   for (const track of active.stream.getAudioTracks()) track.enabled = !muted;
   useVoiceCall.setState({ muted, localSpeaking: false });
+  send(active, muted ? "mute" : "unmute");
 }
 
 export function resumeVoiceAudio() {

@@ -219,6 +219,42 @@ one-tap walking directions and three quick replies. The Play together card
 offers to join a picnic already underway. Café close-ups follow the icing and
 oven steps, with a Wide view button to keep both players in frame.
 
+## Joining and resuming a visit on phones
+
+Nancy starts with **Invite Melody**, and Melody starts with **Join Nancy**.
+The village guide shows a nearby landmark or what their partner is doing and
+points to the relevant activity. A lost connection pauses the picnic controls.
+Opening the same browser tab restores its active outing and the shared choices.
+Picnic choices check immediately on the phone that made them and show
+**Saving…** until the shared state catches up. Voice has a separate connection
+and mute status. A dropped call releases the microphone and can be restarted
+when both players are back.
+
+The mobile action bar keeps its bottom slot, and walking input can’t also
+activate a nearby interaction. The journal is available from the visit panel
+and Kitty’s room. Dialogs use the space above the keyboard and can scroll to
+their buttons.
+
+### Physical phone acceptance
+
+Use one iPhone with Safari and one Android phone with Chrome.
+
+1. Have Nancy use **Invite Melody**. Open her private link on the second phone
+   and use **Join Nancy**. Check that both screens describe where to meet.
+2. Plan a picnic. Have Nancy choose Lemon tarts and confirm Melody sees them.
+   At the picnic, have Melody pick Lavender, then take a call or briefly lose
+   her connection. Check Nancy’s reconnect message, the separate voice status,
+   and that Melody returns to Lavender with the next step available.
+3. Walk past the café with the thumb control and drag across a nearby action.
+   Confirm it takes a separate tap to open an activity. Try portrait and
+   landscape with the browser bars shown and the keyboard open on a note field.
+4. Take a photo together, save it, and add a note from each phone. Close the
+   visit. Reopen the journal the next day and check the photo and both notes.
+
+The automated visit uses independent phone profiles and advances the browser
+clock for the journal check. The iPhone Safari and Android Chrome hardware
+check is pending.
+
 ## Village photo album
 
 Nancy and My Melody can make a three-photo album in the garden, at the café,

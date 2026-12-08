@@ -2772,3 +2772,11 @@ main[data-view-only="true"] :is(.scene-container, .stage) {
     height: max(205px, 53svh);
   }
 }
+
+dialog[data-clipped-viewport] {
+  position: fixed;
+  inset-block: calc(var(--dialog-viewport-top) + 8px) auto;
+  margin-block: 0;
+  max-height: calc(var(--dialog-viewport-height) - 16px);
+  scroll-padding-block: 12px;
+}

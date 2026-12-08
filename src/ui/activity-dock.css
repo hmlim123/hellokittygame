@@ -115,8 +115,14 @@
     padding: 3px 3px 6px;
   }
 
-  .activity-dock { box-shadow: 0 -4px 8px #65395109; }
-  .activity-dock > button { margin-left: auto; }
+  .activity-dock {
+    min-block-size: 50px;
+    box-shadow: 0 -4px 8px #65395109;
+  }
+  .activity-dock > :is(button, .outing-dock-hint) { margin-inline-start: auto; }
+  .activity-dock > button.primary { order: 1; }
+  .activity-dock > .outing-dock-hint { font-size: .8rem; }
+  .scene-container > .village-controls:not(:is(.hide-dash-steer, .bake-carry-steer)) { column-gap: 20px; }
   .scene-container:has(> .village-food, > .village-album) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

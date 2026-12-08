@@ -3,13 +3,14 @@ import { BakeCarryHUD } from "./BakeCarry";
 import { KeepsakeBoxHUD } from "./KeepsakeBox";
 import { HideDashHUD } from "./HideDash";
 import { VisitVoice } from "./VisitVoice";
+import { JournalButton } from "./OutingJournal";
 import { openVillageAlbum } from "../game/village-album-entry";
 import { AccountAccess } from "./AccountAccess";
-import { useAccounts } from "../game/accounts";
+import { accountSession, useAccounts } from "../game/accounts";
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "./Dialog";
 import { useGameStore } from "../game/store";
-import { useVisitsStore, parseVisitLink } from "../game/visits";
+import { useVisitsStore, parseVisitLink, visitPartnerName } from "../game/visits";
 import { openVillageBaking, useVillageMotion, walkToVillageCompanion } from "../game/village-motion";
 import { VILLAGE_PICNIC } from "../game/village";
 
@@ -56,7 +57,7 @@ export function VisitPresence() {
             : other?.connected
               ? other.area === "hidden" ? `${other.name} is hiding…` : `${other.name}${other.area === "home" ? " is at home" : other.area === "story" ? " is reading a story" : " is here"} ♡`
               : other
-                ? `Waiting for ${other.name} to return…`
+                ? `${visitPartnerName(other)} is reconnecting…`
                 : role === "guest"
                   ? "Waiting for Nancy…"
                   : "Your invitation is open ♡"}
@@ -86,6 +87,7 @@ export function VisitsPanel() {
   const accounts = useAccounts();
   const villageReady = useGameStore((s) => s.mode === "village" && s.sceneReady);
   const connectedServer = state.invitation?.server || state.server;
+  const privateHost = accountSession(connectedServer)?.profile.id === "nancy";
   useEffect(() => {
     if (connectedServer) void useAccounts.getState().inspect(connectedServer);
   }, [connectedServer]);
@@ -130,6 +132,7 @@ export function VisitsPanel() {
       {connectedServer && accounts.privateAccounts === true && (
         <AccountAccess server={connectedServer} active={active} />
       )}
+      {accountSession(connectedServer) && <JournalButton />}
       {!active && !busy && villageReady && accounts.session && (
         <div className="visit-emotes">
           <button className="visit-navigation" onClick={() => {
@@ -193,7 +196,7 @@ export function VisitsPanel() {
               : other?.connected
                 ? `${other.name} is visiting with you. ♡`
                 : other
-                  ? `Waiting for ${other.name} to return…`
+                  ? `${visitPartnerName(other)} is reconnecting…`
                   : state.role === "guest"
                     ? "Waiting for Nancy…"
                     : "Your village is open. Send your invitation to your friend."}
@@ -202,7 +205,7 @@ export function VisitsPanel() {
             state.link &&
             (!accounts.privateAccounts || accounts.melodyRegistered) && (
               <details className="visit-invitation" open={!other?.connected}>
-                <summary>Invitation options</summary>
+                <summary>{privateHost ? "Invite Melody" : "Invitation options"}</summary>
                 <label htmlFor="village-invitation">
                   Your private invitation
                 </label>

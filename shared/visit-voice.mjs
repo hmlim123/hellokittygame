@@ -19,7 +19,7 @@ export function visitVoiceSignal(input) {
     ) return null;
     return { type: "voice", callId, kind, sdp };
   }
-  if (["invite", "accept", "decline", "hangup"].includes(kind))
+  if (["invite", "accept", "decline", "hangup", "mute", "unmute"].includes(kind))
     return { type: "voice", callId, kind };
   return null;
 }

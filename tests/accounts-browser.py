@@ -528,6 +528,23 @@ def play_picnic_outing(host, guest, results):
         return page.get_by_role('dialog', name='Our keepsake journal', exact=True)
 
     host.bring_to_front()
+    expect(host.locator('.village-guide > p')).to_contain_text('Melody is')
+    expect(guest.locator('.village-guide > p')).to_contain_text('Nancy is')
+    thumb = host.get_by_role('group', name='Thumb control for walking', exact=True).bounding_box()
+    option = button(host, 'Places & memories').bounding_box()
+    assert option['x'] - thumb['x'] - thumb['width'] >= 18
+    cdp = host.context.new_cdp_session(host)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{
+        'x': thumb['x'] + thumb['width'] / 2, 'y': thumb['y'] + thumb['height'] / 2,
+    }]})
+    try:
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{
+            'x': option['x'] + option['width'] / 2, 'y': option['y'] + option['height'] / 2,
+        }]})
+    finally:
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        cdp.detach()
+    expect(host.locator('dialog[open]')).to_have_count(0)
     button(host, 'Come here').tap()
     expect(host.get_by_text('Tap the ground to place your marker.', exact=True)).to_be_visible()
     button(host, 'Mark my spot').tap()
@@ -555,10 +572,29 @@ def play_picnic_outing(host, guest, results):
     open_activities(host)
     button(host, 'Plan a picnic').tap()
     expect(outing(host)).to_have_attribute('data-outing-phase', 'plan')
+    host.evaluate("""() => {
+        const send = WebSocket.prototype.send;
+        window.sendPicnicChoice = null;
+        WebSocket.prototype.send = function (data) {
+            const packet = JSON.parse(data);
+            if (packet.type === 'outing' && packet.action === 'food') {
+                window.sendPicnicChoice = () => send.call(this, data);
+                return;
+            }
+            return send.call(this, data);
+        };
+    }""")
     button(outing(host), 'Lemon tarts').tap()
+    expect(button(outing(host), '✓ Lemon tarts')).to_have_attribute('aria-pressed', 'true')
+    expect(outing(host).get_by_text('Saving…', exact=True)).to_be_visible()
+    expect(button(outing(host), 'Berry sandwiches')).to_be_disabled()
     guest.bring_to_front()
     expect(guest.get_by_text('Nancy is planning a picnic.', exact=True)).to_be_visible()
     button(guest, 'Help plan the picnic').tap()
+    expect(outing(guest).get_by_text('Waiting for Nancy to pick the food.', exact=True)).to_be_visible()
+    host.evaluate('window.sendPicnicChoice()')
+    expect(outing(guest).get_by_text('Lemon tarts', exact=True)).to_be_visible()
+    expect(outing(host).get_by_text('Saving…', exact=True)).to_have_count(0)
     button(outing(guest), 'Pip’s garden').tap()
     for page in [host, guest]:
         page.bring_to_front()
@@ -568,10 +604,41 @@ def play_picnic_outing(host, guest, results):
     button(outing(host), 'Set out the food').tap()
     guest.bring_to_front()
     button(outing(guest), 'Lavender').tap()
+    expect(outing(host).get_by_text('Lavender', exact=True)).to_be_visible()
+    guest_init = '''
+        const schedule = window.setTimeout.bind(window);
+        window.setTimeout = (callback, delay, ...args) =>
+            schedule(callback, delay === 700 ? 2600 : delay, ...args);
+    '''
+    guest.add_init_script(guest_init)
+    guest.reload(wait_until='domcontentloaded')
+    expect(button(outing(guest), '✓ Lavender')).to_have_attribute('aria-pressed', 'true', timeout=60000)
+    expect(guest.locator('dialog[open]')).to_have_count(0)
+    expect(button(outing(guest), 'Garden melody')).to_be_enabled(timeout=60000)
+    guest.evaluate("""() => {
+        const send = WebSocket.prototype.send;
+        let dropped = false;
+        WebSocket.prototype.send = function (data) {
+            const packet = JSON.parse(data);
+            if (!dropped && packet.type === 'outing' && packet.action === 'flowers') {
+                dropped = true;
+                this.close(4001, 'Temporary signal loss in test');
+                return;
+            }
+            return send.call(this, data);
+        };
+    }""")
+    button(outing(guest), 'Daisies').tap()
+    expect(outing(host).get_by_text('Melody is reconnecting…', exact=True)).to_be_visible(timeout=10000)
+    expect(outing(guest).get_by_text('Reconnecting to your picnic…', exact=True)).to_be_visible()
+    expect(button(outing(guest), '✓ Daisies')).to_have_attribute('aria-pressed', 'true')
+    expect(outing(host).get_by_text('Daisies', exact=True)).to_be_visible(timeout=20000)
+    button(outing(guest), 'Lavender').tap()
+    expect(outing(host).get_by_text('Lavender', exact=True)).to_be_visible()
     button(outing(guest), 'Garden melody').tap()
     expect(outing(host)).to_have_attribute('data-outing-phase', 'photo')
     expect(outing(host).get_by_text('Garden melody', exact=True)).to_be_visible()
-    print('PASS the meetup pin, quick reply, join-in-progress and both independent picnic jobs', flush=True)
+    print('PASS slow choices confirm locally first, and Melody’s flowers survive a reload and a dropped connection', flush=True)
 
     for index in range(1, 3):
         title = 'Ready for picnic photo' if index == 1 else 'Ready for another photo'
@@ -595,9 +662,28 @@ def play_picnic_outing(host, guest, results):
     button(outing(guest), 'Open our journal').tap()
     expect(journal(guest).get_by_role('img')).to_be_visible()
     guest_image = journal(guest).get_by_role('img').get_attribute('src')
-    journal(guest).get_by_label('Your note', exact=True).fill('Lavender in the garden')
-    button(journal(guest), 'flower sticker').tap()
-    button(journal(guest), 'Save my note').tap()
+    note = journal(guest).get_by_label('Your note', exact=True)
+    note.fill('Lavender in the garden')
+    assert note.evaluate("field => document.activeElement === field")
+    guest.evaluate("""() => {
+        Object.defineProperty(visualViewport, 'height', { configurable: true, value: 320 });
+        visualViewport.dispatchEvent(new Event('resize'));
+    }""")
+    dialog = journal(guest)
+    expect(dialog).to_have_attribute('data-clipped-viewport', '')
+    button(dialog, 'flower sticker').tap()
+    save_note = button(dialog, 'Save my note')
+    save_note.scroll_into_view_if_needed()
+    assert save_note.evaluate("""button => {
+        const rect = button.getBoundingClientRect();
+        return rect.bottom <= visualViewport.height &&
+            button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    }""")
+    save_note.tap()
+    guest.evaluate("""() => {
+        delete visualViewport.height;
+        visualViewport.dispatchEvent(new Event('resize'));
+    }""")
     expect(journal(guest).get_by_text('Your note is saved.', exact=True)).to_be_visible()
     guest.keyboard.press('Escape')
     host.bring_to_front()
@@ -626,8 +712,20 @@ def play_picnic_outing(host, guest, results):
     expect(journal(host).get_by_text('Lavender in the garden', exact=True)).to_be_visible()
     expect(journal(host).get_by_role('img')).to_have_attribute('src', guest_image)
 
+    for page in [host, guest]:
+        page.bring_to_front()
+        page.clock.set_fixed_time(int(time.time() * 1000) + 86400000)
+        page.reload(wait_until='domcontentloaded')
+        page.locator('main[data-mode]').wait_for(timeout=60000)
+        if page.locator('main').get_attribute('data-mode') == 'village':
+            button(page, 'Private visits ♡').tap(timeout=60000)
+        button(page, 'Our keepsake journal').tap(timeout=60000)
+        expect(journal(page).get_by_text('Lemon tarts together', exact=True)).to_be_visible()
+        expect(journal(page).get_by_text('Lavender in the garden', exact=True)).to_be_visible()
+        expect(journal(page).get_by_role('img')).to_have_attribute('src', guest_image)
+
     assert host.context.request.get(SERVICE + '/outing-journal', headers={'Origin': origin}).status == 401
-    print('PASS two synchronized picnic photos and one private journal that survives closing the visit', flush=True)
+    print('PASS two photos, a keyboard-sized viewport, and reopening both journals on a simulated next day', flush=True)
 
 
 def play_photo_album(host, guest, ready, back, results):
@@ -802,8 +900,10 @@ def play_voice_call(host, guest, ready):
     button(guest, 'Mute mic').tap()
     guest.wait_for_function("!window.voiceTracks.at(-1).enabled")
     assert button(guest, 'Unmute mic').get_attribute('aria-pressed') == 'true'
+    expect(host.get_by_text('My Melody · muted', exact=True)).to_be_visible()
     button(guest, 'Unmute mic').tap()
     guest.wait_for_function("window.voiceTracks.at(-1).enabled")
+    expect(host.get_by_text('My Melody · muted', exact=True)).to_have_count(0)
 
     # Navigation keeps the same connection, even when players are in different
     # areas briefly. Refresh closes both mic sessions.
@@ -1070,10 +1170,12 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
                       '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
             host_browser=p.chromium.launch(**launch)
-            guest_browser=p.chromium.launch(**launch)
+            mixed_mobile = os.environ.get('KITTY_MIXED_MOBILE') and os.environ.get('KITTY_OUTING_ONLY')
+            guest_browser=p.webkit.launch() if mixed_mobile else p.chromium.launch(**launch)
             phone = {'width':320,'height':568} if os.environ.get('KITTY_BAKE_ONLY') else {'width':390,'height':844}
-            host_context=host_browser.new_context(viewport=phone,is_mobile=True,has_touch=True,device_scale_factor=2)
-            guest_context=guest_browser.new_context(viewport=phone,is_mobile=True,has_touch=True,device_scale_factor=2)
+            phone_options = dict(viewport=phone, is_mobile=True, has_touch=True, device_scale_factor=2)
+            host_context = host_browser.new_context(**(p.devices['Pixel 7'] if mixed_mobile else phone_options))
+            guest_context = guest_browser.new_context(**(p.devices['iPhone 13'] if mixed_mobile else phone_options))
             host=host_context.new_page();guest=guest_context.new_page();errors=[]
             sent=[]; together_received=[]; corrections=[]; dance_starts={}
             def on_socket(ws, page):
@@ -1153,7 +1255,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             host.get_by_label('Confirm password',exact=True).fill('Nancy test password')
             host.get_by_role('button',name='Create Nancy’s account',exact=True).click()
             host.get_by_text('Signed in as Nancy · Hello Kitty ♡',exact=True).wait_for(timeout=25000)
-            host.get_by_role('button',name='Open my village ♡',exact=True).click()
+            host.get_by_role('button',name='Invite Melody',exact=True).click()
             host.get_by_text('Your village is open. Send your invitation to your friend.',exact=True).wait_for(timeout=25000)
             host.get_by_role('button',name='Create My Melody’s account invitation',exact=True).click()
             account_link=host.locator('#account-invitation');account_link.wait_for(timeout=15000)
@@ -1165,7 +1267,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             guest.get_by_role('button',name='Create My Melody’s account',exact=True).click()
             guest.get_by_text('Signed in as My Melody · My Melody ♡',exact=True).wait_for(timeout=25000)
             before=personal(guest)
-            guest.get_by_role('button',name='Join Nancy’s village ♡',exact=True).click()
+            guest.get_by_role('button',name='Join Nancy',exact=True).click()
             host.get_by_text('My Melody is visiting with you. ♡',exact=True).wait_for(timeout=25000)
             guest.get_by_text('Nancy is visiting with you. ♡',exact=True).wait_for(timeout=25000)
             for page in [host, guest]:
@@ -1631,7 +1733,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             guest.get_by_label('Password',exact=True).fill('Melody test password')
             guest.get_by_role('button',name='Sign in ♡',exact=True).click()
             guest.get_by_text('Signed in as My Melody · My Melody ♡',exact=True).wait_for(timeout=20000)
-            guest.get_by_role('button',name='Meet together ♡',exact=True).click()
+            guest.get_by_role('button',name='Join Nancy',exact=True).click()
             guest.get_by_text('Nancy is visiting with you. ♡',exact=True).wait_for(timeout=25000)
             guest.reload();ready(guest)
             guest.get_by_text('Nancy is visiting with you. ♡',exact=True).wait_for(timeout=30000)

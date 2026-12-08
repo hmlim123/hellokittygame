@@ -7,18 +7,20 @@ import "../voice-call.css";
 
 export function VisitVoice() {
   const role = useVisitsStore((state) => state.role);
+  const available = useVisitsStore((state) => state.voiceAvailable);
   const online = useVisitsStore((state) => state.status === "online" && state.voiceAvailable);
   const partner = useVisitsStore((state) =>
     state.players.find((player) => player.id !== state.role && player.connected)?.name,
   );
-  const { phase, muted, localSpeaking, peerSpeaking, needsPlayback, notice } = useVoiceCall();
-  if (!role || !online || (!partner && !notice)) return null;
+  const { phase, muted, peerMuted, localSpeaking, peerSpeaking, needsPlayback, notice } = useVoiceCall();
+  if (!role || !available) return null;
 
   const friend = partner || (role === "host" ? "My Melody" : "Nancy");
   const connected = phase === "connected";
   const supported = voiceCallSupported();
   const status = {
-    idle: notice || (supported ? "" : "Voice calls need a browser with microphone access."),
+    idle: notice || (!online || !partner ? "Waiting for both players. Your mic is off."
+      : supported ? "Ready to call. Your mic is off." : "Voice calls need a browser with microphone access."),
     incoming: `${friend} is calling.`,
     preparing: "Allow microphone access to continue.",
     outgoing: `Calling ${friend}…`,
@@ -38,17 +40,20 @@ export function VisitVoice() {
           <strong>Voice call</strong>
         </div>
         {status && <p role="status">{status}</p>}
+        {connected && needsPlayback && <p role="status">Tap Play voice audio to hear {friend}.</p>}
         {connected && (
           <div className="visit-voice-players" aria-label="Call participants">
             <span data-speaking={localSpeaking}>
               <i aria-hidden="true" />{muted ? "You · muted" : "You"}
             </span>
-            <span data-speaking={peerSpeaking}><i aria-hidden="true" />{friend}</span>
+            <span data-speaking={!peerMuted && peerSpeaking}>
+              <i aria-hidden="true" />{peerMuted ? `${friend} · muted` : friend}
+            </span>
           </div>
         )}
       </div>
       <div className="visit-voice-actions">
-        {phase === "idle" && partner && supported && (
+        {phase === "idle" && online && partner && supported && (
           <button onClick={() => void startVoiceCall({ role, send: sendVisitVoice })}>
             Call {friend}
           </button>
