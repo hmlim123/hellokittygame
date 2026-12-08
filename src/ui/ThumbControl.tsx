@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useGameStore } from "../game/store";
 import { thumbStepTarget } from "../game/thumb-input";
 import { homeRender, useHomeMotion } from "../game/home-motion";
-import { villageRender, useVillageMotion } from "../game/village-motion";
+import { setVillageThumbHeld, villageRender, useVillageMotion } from "../game/village-motion";
 /** A captured thumb gesture has one owner and always releases on interruption. */
 export function ThumbControl({ mode }: { mode: "room" | "village" }) {
   const root = useRef<HTMLDivElement>(null),
@@ -34,6 +34,7 @@ export function ThumbControl({ mode }: { mode: "room" | "village" }) {
     const id = active.current;
     if (id === null) return;
     active.current = null;
+    if (mode === "village") setVillageThumbHeld(false);
     if (root.current?.hasPointerCapture(id))
       root.current.releasePointerCapture(id);
     setThumb({ x: 0, z: 0 });
@@ -96,6 +97,7 @@ export function ThumbControl({ mode }: { mode: "room" | "village" }) {
         const p = rendered;
         gesture.current = { ...p, at: performance.now() };
         active.current = e.pointerId;
+        if (mode === "village") setVillageThumbHeld(true);
         e.currentTarget.setPointerCapture(e.pointerId);
         update(e.clientX, e.clientY);
       }}

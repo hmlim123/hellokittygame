@@ -8,8 +8,8 @@ put together.
 ## Your first visit
 
 1. Open **Visit the village → Private visits** and sign in to your respective
-   accounts. Choose **Meet together** if it appears. With the invitation flow,
-   Nancy chooses **Open my village** and shares the private visit link with you.
+   accounts. Nancy taps **Invite Melody**. Tap **Join Nancy** once her village is
+   open. Nancy can also share the private visit link with you.
    First-time My Melody registration uses the separate account invitation.
    [Open the hosted village](https://hmlim123.github.io/hellokittygame/adventure.html?visits=https%3A%2F%2Fhellokittygame.hmbest77.workers.dev) ·
    [Private visit setup](private-visits-setup.md)

@@ -3,9 +3,10 @@ import {
   atOutingSeat, MEETUP_DURATION, MEETUP_REPLIES, OUTING_FLOWERS, OUTING_FOOD, OUTING_MUSIC,
   OUTING_PHOTO_LIMIT, OUTING_POSES, OUTING_SPOTS, validOutingPhoto,
 } from "../../shared/picnic-outing.mjs";
-import { useVisitsStore, villagePartner } from "../game/visits";
+import { useVisitsStore, villagePartner, visitPartnerName } from "../game/visits";
 import { openPicnicOuting, useOutingUI, walkToOuting } from "../game/picnic-outing";
 import { atVillagePicnicSeat, useVillageMotion, walkToPicnicChair } from "../game/village-motion";
+import { clearTogetherActivity, rememberTogetherActivity } from "../game/together-checkpoint";
 import { useGameStore } from "../game/store";
 import { visitTime } from "../game/visit-clock";
 import { villagePhoto } from "../game/village-together";
@@ -126,6 +127,9 @@ async function outingThumbnail(source: string) {
   return null;
 }
 
+type Choice = "food" | "spot" | "flowers" | "music" | "pose" | "favorite";
+type Pick = { id: string; field: Choice; value: string | number };
+
 function OutingChoices({ title, options, selected, disabled, action }: {
   title: string;
   options: Record<string, string>;
@@ -135,8 +139,8 @@ function OutingChoices({ title, options, selected, disabled, action }: {
 }) {
   return <fieldset className="outing-choices">
     <legend>{title}</legend>
-    {Object.entries(options).map(([value, label]) => <button type="button" key={value} disabled={disabled}
-      onClick={() => action(value)} aria-pressed={value === selected}>{value === selected && "✓ "}{label}</button>)}
+    {Object.entries(options).map(([value, label]) => <button type="button" key={value} disabled={disabled} aria-disabled={value === selected || undefined}
+      onClick={() => { if (value !== selected) action(value); }} aria-pressed={value === selected}>{value === selected && "✓ "}{label}</button>)}
   </fieldset>;
 }
 
@@ -144,6 +148,7 @@ export function PicnicOuting() {
   const outing = useVisitsStore((s) => s.outing);
   const role = useVisitsStore((s) => s.role);
   const players = useVisitsStore((s) => s.players);
+  const status = useVisitsStore((s) => s.status);
   const online = useVisitsStore((s) => s.status === "online" && s.outingsAvailable);
   const action = useVisitsStore((s) => s.outingAction);
   const offset = useVisitsStore((s) => s.clockOffset);
@@ -153,6 +158,9 @@ export function PicnicOuting() {
   const walking = useVillageMotion((s) => s.path.length > 0);
   const [now, setNow] = useState(visitTime);
   const [notice, setNotice] = useState("");
+  const [pick, setPick] = useState<Pick | null>(null);
+  const queued = useRef<Pick | null>(null);
+  const retry = useRef(false);
   const handled = useRef(0);
   const requests = useRef(new Set<number>());
   const openPanel = useGameStore((s) => s.openPanel);
@@ -163,6 +171,60 @@ export function PicnicOuting() {
   const spot = outing?.spot ? OUTING_SPOTS[outing.spot] : null;
   const atSeat = (seat: "host" | "guest") => atOutingSeat(players.find((p) => p.id === seat), spot, seat);
   const here = !!role && atSeat(role);
+  const partner = players.find((player) => player.id !== role);
+  const pending = pick && outing?.id === pick.id && outing[pick.field] !== pick.value ? pick : null;
+  const selecting = (field: Choice) => pending?.field === field;
+  const selected = <K extends Choice>(field: K) =>
+    ((selecting(field) ? pending?.value : outing?.[field]) ?? null) as NonNullable<typeof outing>[K] | null;
+  const pause = status === "reconnecting" ? "Reconnecting to your picnic…"
+    : partner && !partner.connected ? `${visitPartnerName(partner)} is reconnecting…`
+    : !online ? "Meet back in the village to continue your picnic." : "";
+
+  useEffect(() => {
+    if (!outing?.id) return;
+    rememberTogetherActivity(useVisitsStore.getState(), "outing", outing.id);
+  }, [outing?.id]);
+
+  useEffect(() => {
+    if (!pick) return;
+    if (!pending) {
+      queued.current = null;
+      retry.current = false;
+      setPick(null);
+      return;
+    }
+    // Only replay choices that are assigned to one player. Photo choices
+    // are shared and the other player may have changed them since the tap.
+    const planning = pending.field === "food" || pending.field === "spot";
+    const decorating = pending.field === "flowers" || pending.field === "music";
+    if (!online) {
+      retry.current = planning || decorating;
+      return;
+    }
+    if (retry.current && ((planning && outing?.phase === "plan") || (decorating && here && outing?.phase === "setup"))) {
+      retry.current = false;
+      action(pending.field, pending.value);
+    }
+    const timer = setTimeout(() => {
+      queued.current = null;
+      retry.current = false;
+      setPick(null);
+      setNotice("That choice hasn’t saved. Try it again.");
+    }, 7000);
+    return () => clearTimeout(timer);
+  }, [pick, pending, online, here, outing?.phase, action]);
+
+  function choose(field: Choice, value: string | number) {
+    if (!outing || !online || queued.current || outing[field] === value) return;
+    if (!action(field, value)) {
+      setNotice("Your connection paused. Try this choice when you’re back.");
+      return;
+    }
+    const next = { id: outing.id, field, value };
+    queued.current = next;
+    setPick(next);
+    setNotice("");
+  }
 
   useEffect(() => {
     if (!online || !outing?.id || outing.saved) return;
@@ -203,6 +265,7 @@ export function PicnicOuting() {
 
   function close() {
     if (role && outing?.ready[role]) action("unready");
+    clearTogetherActivity(useVisitsStore.getState(), "outing");
     useVillageMotion.getState().stop();
     useOutingUI.setState({ open: false, placing: false });
   }
@@ -218,13 +281,13 @@ export function PicnicOuting() {
     </div>
     {photoCue && <StageCaption>{photoCue}</StageCaption>}
     <ActivitySheet>
-      {!online && <p role="status">Wait for your partner to return to keep planning.</p>}
+
       {outing?.phase === "plan" && <>
         <p>Pick food and a place. Then both walk to the picnic.</p>
-        {host ? <OutingChoices title="Nancy’s food" options={OUTING_FOOD} selected={outing.food} disabled={!online}
-          action={(value) => action("food", value)} /> : <OutingChoices title="Melody’s picnic spot"
+        {host ? <OutingChoices title="Nancy’s food" options={OUTING_FOOD} selected={selected("food")} disabled={!online || !!pending}
+          action={(value) => choose("food", value)} /> : <OutingChoices title="Melody’s picnic spot"
           options={Object.fromEntries(Object.entries(OUTING_SPOTS).map(([key, loc]) => [key, loc.name]))}
-          selected={outing.spot} disabled={!online} action={(value) => action("spot", value)} />}
+          selected={selected("spot")} disabled={!online || !!pending} action={(value) => choose("spot", value)} />}
         <p role="status">{host ? outing.spot ? OUTING_SPOTS[outing.spot].name : "Waiting for Melody to pick a spot."
           : outing.food ? OUTING_FOOD[outing.food] : "Waiting for Nancy to pick the food."}</p>
       </>}
@@ -234,10 +297,10 @@ export function PicnicOuting() {
         {outing.music && <span>{OUTING_MUSIC[outing.music]}</span>}
       </p>}
       {outing?.phase === "setup" && here && !host && <>
-        <OutingChoices title="Flowers" options={OUTING_FLOWERS} selected={outing.flowers} disabled={!online}
-          action={(value) => action("flowers", value)} />
-        <OutingChoices title="Picnic music" options={OUTING_MUSIC} selected={outing.music} disabled={!online}
-          action={(value) => action("music", value)} />
+        <OutingChoices title="Flowers" options={OUTING_FLOWERS} selected={selected("flowers")} disabled={!online || !!pending}
+          action={(value) => choose("flowers", value)} />
+        <OutingChoices title="Picnic music" options={OUTING_MUSIC} selected={selected("music")} disabled={!online || !!pending}
+          action={(value) => choose("music", value)} />
       </>}
       {outing?.phase === "setup" && here && host && <p role="status">{outing.served
         ? "Food is ready. Melody chooses flowers and music." : "Set out the food when you reach your spot."}</p>}
@@ -245,31 +308,37 @@ export function PicnicOuting() {
         <PhotoCrew host={outing.ready.host ? "Ready" : atSeat("host") ? "In position" : "Walking to the picnic"}
           guest={outing.ready.guest ? "Ready" : atSeat("guest") ? "In position" : "Walking to the picnic"} />
         {here && outing.photos.length < 3 && <OutingChoices title="Photo pose"
-          options={OUTING_POSES} selected={outing.pose} disabled={!online || capturing}
-          action={(value) => action("pose", value)} />}
+          options={OUTING_POSES} selected={selected("pose")} disabled={!online || capturing || !!pending}
+          action={(value) => choose("pose", value)} />}
         {!!outing.photos.length && <div className="outing-photo-choices" role="group" aria-label="Choose a favorite picnic photo">
-          {outing.photos.map((stamp, index) => <button type="button" key={stamp} disabled={!online || capturing}
-            aria-pressed={outing.favorite === stamp} onClick={() => action("favorite", stamp)}>
+          {outing.photos.map((stamp, index) => <button type="button" key={stamp} disabled={!online || capturing || !!pending}
+            aria-pressed={selected("favorite") === stamp} onClick={() => choose("favorite", stamp)}>
             {images[stamp] && <img src={images[stamp]} alt="" />}
-            {outing.favorite === stamp && "✓ "}Photo {index + 1}
+            {selected("favorite") === stamp && "✓ "}Photo {index + 1}
           </button>)}
         </div>}
       </>}
       {!capturing && <MeetupControls />}
       {(notice || error) && <p role="status">{notice || error}</p>}
     </ActivitySheet>
-    <ActivityDock cue={photoCue || (walking ? "Walking to the picnic…" : undefined)}>
+    <ActivityDock cue={pause || (pending ? "Saving…" : photoCue) || (walking ? "Walking to the picnic…" : undefined)}>
+      {!pause && outing?.phase === "plan" && !pending && <span className="outing-dock-hint">
+        {host ? outing.food ? "Waiting for Melody to choose a spot." : "Your turn · Choose the food."
+          : outing.spot ? "Waiting for Nancy to choose the food." : "Your turn · Choose the picnic spot."}
+      </span>}
+      {!pause && here && outing?.phase === "setup" && !host && !pending
+        && <span className="outing-dock-hint">{!outing.flowers ? "Choose flowers." : !outing.music ? "Choose music." : "Waiting for Nancy to set out the food."}</span>}
       {needsWalk && <button type="button" className="primary" disabled={!online || walking} onClick={walkToOuting}>Walk to my picnic spot</button>}
       {here && outing?.phase === "setup" && host && !outing.served && <button type="button" className="primary" disabled={!online}
         onClick={() => action("serve")}>Set out the food</button>}
       {here && outing?.phase === "photo" && <>
-        {outing.photos.length < 3 && <button type="button" disabled={!online || capturing || !atSeat(host ? "guest" : "host")}
+        {outing.photos.length < 3 && <button type="button" disabled={!online || capturing || !!pending || !atSeat(host ? "guest" : "host")}
           className={outing.photos.length ? "" : "primary"} onClick={() => {
             setNotice("");
             useVillageMotion.getState().stop();
             action(outing.ready[role] ? "unready" : "ready");
           }}>{outing.ready[role] ? "Cancel ready" : outing.photos.length ? "Ready for another photo" : "Ready for picnic photo"}</button>}
-        {!!outing.photos.length && <button type="button" className="primary" disabled={!online || capturing}
+        {!!outing.photos.length && <button type="button" className="primary" disabled={!online || capturing || !!pending}
           onClick={() => action("save")}>Save to our journal</button>}
       </>}
       {outing?.saved && <button type="button" className="primary" onClick={() => { close(); openPanel("outing-journal"); }}>

@@ -122,9 +122,9 @@ function JournalPage({ entry, server, role, onSave }: {
         setWorking(false);
       }
     }}>
-      <label>Your note
-        <textarea rows={2} maxLength={140} value={note} onChange={(event) => setNote(event.currentTarget.value)} />
-      </label>
+      <label htmlFor="outing-note">Your note</label>
+      <textarea id="outing-note" rows={2} maxLength={140} value={note}
+        onChange={(event) => setNote(event.currentTarget.value)} />
       <fieldset className="outing-choices">
         <legend>Your sticker</legend>
         {Object.entries(JOURNAL_STICKERS).map(([value, icon]) => <button key={value} type="button"

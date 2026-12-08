@@ -61,9 +61,9 @@ or game passwords in a URL or chat.
    address** and choose **Connect service**. Enter the setup key and choose
    Nancy’s password of at least 12 characters to create her first account.
    Do this with Nancy on her device, or share her chosen password privately.
-6. As Nancy, choose **Open my village → Create My Melody’s account invitation**.
+6. As Nancy, choose **Invite Melody → Create My Melody’s account invitation**.
    Open that invitation on your own device. Choose your own password, then tap
-   **Join Nancy’s village**. Your character is My Melody; hers is Hello Kitty.
+   **Join Nancy**. Your character is My Melody; hers is Hello Kitty.
 
 Only the creator needs a Cloudflare/GitHub account. Nancy and My Melody use the
 in-game passwords afterward. Send the public `https://…workers.dev` service
@@ -78,10 +78,9 @@ still published by the existing GitHub Pages workflow.
 
 ## Meeting again
 
-Nancy chooses **Nancy · Hello Kitty**, signs in, and chooses **Open my village**.
-She sends you the ordinary private invitation. You choose **You · My Melody**,
-sign in with your own password, and join. The invitation includes the service
-address, so the visitor does not need to configure it separately.
+Nancy chooses **Nancy · Hello Kitty**, signs in, and taps **Invite Melody**.
+Choose **You · My Melody**, sign in, and tap **Join Nancy**. Nancy can also share
+the private invitation from the visit panel. The link includes the service address.
 
 The account-registration invitation can be used once and expires after 24 hours.
 Creating another replaces the old registration link. Ordinary visit invitations
@@ -192,7 +191,7 @@ photo ready check is deployed. It also reports `outingsAvailable: true` when
 shared picnic plans, meetup markers, and the paired keepsake journal are available. No new secret or account initialization is required.
 On the updated service,
 an authenticated `GET /account` reports `togetherAvailable: true`. The game uses
-this flag to enable **Meet together**. Room snapshots enable shared reactions,
+this flag to enable **Invite Melody** and **Join Nancy** for returning players. Room snapshots enable shared reactions,
 baking, weather, and photos. Postcard Walk, Lantern Evening, Village Clue Trail,
 Petal Match, Bench Tea, and Little Village Market appear when the Worker sends
 the state for each activity.

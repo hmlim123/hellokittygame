@@ -1,10 +1,11 @@
 import { validOutingPhoto } from "../../shared/picnic-outing.mjs";
-import type { Meetup, OutingView } from "./picnic-outing";
+import { useOutingUI, type Meetup, type OutingView } from "./picnic-outing";
+import { savedOutingId } from "./together-checkpoint";
 import { visitPhotoId } from "../../shared/visit-photo.mjs";
 import { isBakeActive, type bakeCarryView } from "../../shared/bake-carry.mjs";
 import type { keepsakeBoxView } from "../../shared/keepsake-box.mjs";
 import { activeNightDash, hideDashHeld, restoreHideDash } from "../../shared/hide-dash.mjs";
-import { receiveVoiceSignal, stopVoiceCall, useVoiceCall, type VoiceSignal } from "./voice-call";
+import { pauseVoiceCall, receiveVoiceSignal, stopVoiceCall, useVoiceCall, type VoiceSignal } from "./voice-call";
 import { useHomeMotion } from "./home-motion";
 import { homePath } from "./home-world";
 import { useHomeVisit, packHousePose, unpackHousePose, VILLAGE_HOME_DOOR } from "./home-visit";
@@ -86,7 +87,7 @@ interface Visits {
   meetup: Meetup | null;
   outingImages: Record<number, string>;
   journalChange: number;
-  outingAction(action: string, value?: string | number, extra?: { at: number; image?: string }): void;
+  outingAction(action: string, value?: string | number, extra?: { at: number; image?: string }): boolean;
   placeMeetup(point: { x: number; z: number }): boolean;
   replyMeetup(value: keyof typeof import("../../shared/picnic-outing.mjs").MEETUP_REPLIES): void;
   photoReady: { host: PhotoCheckId | null; guest: PhotoCheckId | null } | null;
@@ -133,6 +134,9 @@ interface Visits {
   sendChat(text: string): void;
   gesture(kind: Gesture): void;
   placePicnic(slot: number): void;
+}
+export function visitPartnerName(player: VisitPlayer) {
+  return player.profile === "melody" ? "Melody" : player.name;
 }
 export function villagePartner({ players, role }: Pick<Visits, "players" | "role">) {
   return players.find(
@@ -223,7 +227,9 @@ function rememberTicket(value: Ticket | null) {
   } catch {}
 }
 const transmit = (value: object) => {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value));
+  if (socket?.readyState !== WebSocket.OPEN) return false;
+  socket.send(JSON.stringify(value));
+  return true;
 };
 function restorePersonalSave() {
   endGuestSession((original) => useGameStore.setState(original));
@@ -271,6 +277,7 @@ function connect(server: string, hello: object) {
   stopTransport();
   const epoch = generation;
   const clock = new VisitClock();
+  let outingToRestore: string | null = null;
   const ws = new WebSocket(server.replace(/^http/, "ws") + "/visit");
   socket = ws;
   const handshake = setTimeout(() => {
@@ -375,7 +382,11 @@ function connect(server: string, hello: object) {
             : [],
         pending: !homePose && rejoining ? previousMotion.pending : null,
       });
-      if (!rejoining && !homePose) game.openPanel("visits");
+      if (!rejoining && !homePose) {
+        outingToRestore = "token" in hello
+          ? savedOutingId({ server, roomId: m.roomId, role: m.role }) : null;
+        if (!outingToRestore) game.openPanel("visits");
+      }
       if (location.hash.startsWith("#visit="))
         history.replaceState({}, "", location.pathname + location.search);
       const traffic = new VisitMovementCadence(m.you);
@@ -541,6 +552,15 @@ function connect(server: string, hello: object) {
         benchTea,
         villageMarket,
       });
+      if (outingToRestore) {
+        const game = useGameStore.getState();
+        if (game.mode === "village" && !game.panel) {
+          if (outing?.id === outingToRestore && !isBakeActive(bakeCarry) && !hideDash?.endAt)
+            useOutingUI.setState({ open: true });
+          else game.openPanel("visits");
+        }
+        outingToRestore = null;
+      }
       if (isBakeActive(bakeCarry) && !isBakeActive(previous.bakeCarry)) {
         useVillageMotion.getState().stop();
         useVillageMotion.setState({ picnic: null, baking: null });
@@ -661,7 +681,7 @@ function connect(server: string, hello: object) {
     }
     clearTimeout(handshake);
     if (epoch !== generation) return;
-    stopVoiceCall();
+    pauseVoiceCall();
     clearInterval(movement);
     if (ticket && ![1000, 1008].includes(event.code) && retries < 7) {
       useVisitsStore.setState({ status: "reconnecting" });
@@ -710,8 +730,8 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   journalChange: 0,
   outingAction(action, value, extra) {
     const s = get();
-    if (s.status === "online" && (s.outingsAvailable || action === "thumbnail" || action === "pause"))
-      transmit({ type: "outing", id: s.outing?.id, action, value, ...extra });
+    return s.status === "online" && (s.outingsAvailable || action === "thumbnail" || action === "pause")
+      && transmit({ type: "outing", id: s.outing?.id, action, value, ...extra });
   },
   placeMeetup(point) {
     const s = get();
@@ -1112,7 +1132,7 @@ export function useVisitLifecycle() {
     addEventListener("pagehide", stopVoiceCall);
     const offPresence = useVisitsStore.subscribe((state, previous) => {
       if (state.role && previous.players.some((p) => p.id !== state.role && p.connected) &&
-        !state.players.some((p) => p.id !== state.role && p.connected)) stopVoiceCall();
+        !state.players.some((p) => p.id !== state.role && p.connected)) pauseVoiceCall();
     });
     return () => {
       off();

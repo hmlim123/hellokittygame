@@ -75,7 +75,7 @@ export function AccountAccess({
               >
                 {visits.status === "connecting"
                   ? "Meeting together…"
-                  : "Meet together ♡"}
+                  : session.profile.id === "nancy" ? "Invite Melody" : "Join Nancy"}
               </button>
             )}
           {!active && !quickMeet &&
@@ -87,7 +87,7 @@ export function AccountAccess({
               >
                 {visits.status === "connecting"
                   ? "Opening Nancy’s village…"
-                  : "Open my village ♡"}
+                  : "Invite Melody"}
               </button>
             ) : (
               <>
@@ -120,7 +120,7 @@ export function AccountAccess({
                 >
                   {visits.status === "connecting"
                     ? "Joining Nancy…"
-                    : "Join Nancy’s village ♡"}
+                    : "Join Nancy"}
                 </button>
               </>
             ))}

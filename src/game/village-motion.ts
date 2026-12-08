@@ -58,6 +58,20 @@ export function atVillagePicnicSeat(player: VisitPlayer) {
     Math.hypot(player.x - seat.x, player.z - seat.z) <= 0.36;
 }
 
+let thumbHeld = false;
+let thumbReleasedAt = -Infinity;
+
+export function setVillageThumbHeld(held: boolean) {
+  thumbHeld = held;
+  if (!held) thumbReleasedAt = performance.now();
+}
+
+export function canTapVillage(delta = 0) {
+  const { input } = useVillageMotion.getState();
+  return delta < 8 && !thumbHeld && performance.now() - thumbReleasedAt >= 140
+    && input.x === 0 && input.z === 0;
+}
+
 export const useVillageMotion = create<VillageMotion>((set, get) => ({
   position: { ...VILLAGE_SPAWN },
   yaw: 0,

@@ -1,6 +1,7 @@
 import { PicnicOuting } from "./PicnicOuting";
 import { useOutingUI } from "../game/picnic-outing";
 import { playingBakeCarry } from "./BakeCarry";
+import { OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
 import { hideDashHeld, isHideDashActive } from "../../shared/hide-dash.mjs";
 import { useEffect, useRef, useState } from "react";
 import { ActivityAction, ActivityPicker } from "./ActivityPicker";
@@ -8,6 +9,7 @@ import { ThumbControl } from "./ThumbControl";
 import { useGameStore } from "../game/store";
 import {
   actInVillage,
+  canTapVillage,
   nearbyVillageAction,
   openVillageBaking,
   useVillageInput,
@@ -16,6 +18,7 @@ import {
 } from "../game/village-motion";
 import {
   VILLAGE_ACTIONS,
+  VILLAGE_PICNIC,
   VILLAGE_PLACES,
   villageGoal,
   villageKeepsakes,
@@ -28,13 +31,27 @@ import { openVillageAlbum } from "../game/village-album-entry";
 import { Dialog } from "./Dialog";
 import { VillageBaking, VillagePicnic } from "./VillageFood";
 import { BenchTeaControls } from "./BenchTea";
-import { useVisitsStore, villagePartner } from "../game/visits";
+import { useVisitsStore, villagePartner, visitPartnerName } from "../game/visits";
 
 export function VillageGuide() {
   const guest = useVillageMotion((s) => s.guestVisit);
-  const partner = useVisitsStore((s) =>
-    s.status === "online" ? villagePartner(s)?.name : undefined,
-  );
+  const partner = useVisitsStore((s) => {
+    if (s.status !== "online") return null;
+    const other = s.players.find((p) => p.id !== s.role && p.connected);
+    if (!other) return null;
+    const name = visitPartnerName(other);
+    if (other.area === "hidden" || isHideDashActive(s.hideDash)) return `${name} is playing Hide & Dash.`;
+    if (other.area === "home") return `${name} is at Nancy’s house. Walk to the pink roof to go inside.`;
+    if (other.area === "story") return `${name} is reading a story. You can explore while you wait.`;
+    if (s.outing && !s.outing.saved && other.outingId === s.outing.id) {
+      const spot = s.outing.spot && OUTING_SPOTS[s.outing.spot];
+      return spot ? `${name} is getting ready for a picnic at ${spot.name}. Tap Join picnic to meet up.`
+        : `${name} is planning a picnic. Tap Help plan the picnic to join in.`;
+    }
+    const nearby = [...VILLAGE_PLACES, { ...VILLAGE_PICNIC, name: "the picnic table" }]
+      .find((place) => Math.hypot(other.x - place.x, other.z - place.z) < 2.4);
+    return `${name} is ${nearby ? `near ${nearby.name}` : "in the village"}. Walk over or pick an activity together.`;
+  });
   const progress = useGameStore((s) => s.cozy.village),
     goal = villageGoal(progress),
     packed = useGameStore((s) => !!s.cozy.cookie.packed);
@@ -42,7 +59,7 @@ export function VillageGuide() {
     <div className="village-guide">
       <p>
         {partner
-          ? `You’re here with ${partner}. Pick an activity together.`
+          ? partner
           : guest
             ? "You’re visiting Nancy. Say hello, help her flowers, or share a little picnic. ♡"
             : packed
@@ -116,7 +133,9 @@ export function VillageControls() {
             <ThumbControl mode="village" />
             <span>Hold to walk</span>
           </div>
-          <div className="village-actions">
+          <div className="village-actions" onClickCapture={(event) => {
+            if (event.detail && !canTapVillage()) event.stopPropagation();
+          }}>
             <button
               className="primary village-context"
               disabled={!ready || picnic}

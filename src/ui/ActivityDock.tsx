@@ -11,8 +11,13 @@ export function ActivitySheet({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!anchor) return;
     const close = () => setAnchor(null);
+    const viewport = window.visualViewport;
     window.addEventListener("resize", close);
-    return () => window.removeEventListener("resize", close);
+    viewport?.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("resize", close);
+      viewport?.removeEventListener("resize", close);
+    };
   }, [anchor]);
 
   function toggle() {

@@ -3,7 +3,8 @@ import { useShallow } from "zustand/react/shallow";
 import { isBakeActive } from "../../shared/bake-carry.mjs";
 import { isHideDashActive } from "../../shared/hide-dash.mjs";
 import { useGameStore } from "../game/store";
-import { useTogetherCheckpoint } from "../game/together-checkpoint";
+import { openPicnicOuting, useOutingUI } from "../game/picnic-outing";
+import { savedOutingId, useTogetherCheckpoint } from "../game/together-checkpoint";
 import { openVillageAlbum } from "../game/village-album-entry";
 import { useVillageAlbum } from "../game/village-album";
 import { openVillageBaking, useVillageMotion } from "../game/village-motion";
@@ -32,6 +33,7 @@ const resumeNames = {
   picnic: "picnic",
   cafe: "baking",
   album: "photo album",
+  outing: "picnic outing",
 };
 
 export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolean }) {
@@ -39,7 +41,7 @@ export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolea
     server: s.server, roomId: s.roomId, role: s.role, status: s.status,
     bakeCarry: s.bakeCarry, hideDash: s.hideDash, keepsakeBox: s.keepsakeBox,
     picnic: s.picnic, together: s.together,
-    available: s.togetherAvailable,
+    available: s.togetherAvailable, outing: s.outing, outingsAvailable: s.outingsAvailable,
     benchOccupied: !!(s.benchTea?.seated.host || s.benchTea?.seated.guest),
     partnerInVillage: !!villagePartner(s),
     partnerName: s.players.find((p) => p.id !== s.role)?.name || "your partner",
@@ -49,6 +51,7 @@ export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolea
   const panel = useGameStore((s) => s.panel);
   const ready = useGameStore((s) => s.sceneReady && (inVisitPanel || s.mode === "village"));
   const current = useVillageMotion((s) => s.picnic || s.pending === "picnic" ? "picnic" : s.baking ? "cafe" : null);
+  const outingOpen = useOutingUI((s) => s.open);
   const albumOpen = useVillageAlbum((s) => !!s.active);
   const round = bakeCarry && isBakeActive(bakeCarry) ? {
     name: "café order", selector: ".bake-carry",
@@ -79,6 +82,7 @@ export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolea
     </PlayTogetherCard>;
   }
   if ([bakeCarry?.phase, hideDash?.phase, keepsakeBox?.phase].includes("invite")) return null;
+  if (checkpoint === "outing" && (!visit.outing || visit.outing.id !== savedOutingId(visit) || (!inVisitPanel && outingOpen))) return null;
   if (!checkpoint || (!inVisitPanel && (panel || checkpoint === current || (checkpoint === "album" && albumOpen)))) return null;
   const hint = status !== "online" ? "Reconnecting to your village…" : checkpoint === "picnic"
     ? picnic.every(Boolean) ? `Tea is ready. Sit with ${partnerName}, then tap Cheers.`
@@ -88,19 +92,29 @@ export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolea
       : together?.baking === "decorate" ? "The dough is mixed. It’s Melody’s turn to decorate."
       : together?.baking === "ready" ? "The cookies are decorated. It’s Nancy’s turn to bake."
       : "Nancy can mix the dough when you’re both at the counter."
-    : "Your photos are saved in this album.";
+    : checkpoint === "outing" ? (
+      visit.outing?.phase === "saved" ? "Your picnic page is ready to read."
+        : visit.outing?.phase === "photo" ? "Return to your spot for the picnic photo."
+        : visit.outing?.phase === "setup" ? visit.role === "guest" ? "Choose flowers and music at your spot." : "Set out the food at your spot."
+        : "Finish choosing your food and picnic spot."
+    ) : "Your photos are saved in this album.";
   const needsPartner = checkpoint === "album" && !visit.partnerInVillage;
   const pendingBench = checkpoint !== "picnic" && visit.benchOccupied;
+  const available = checkpoint === "outing" ? visit.outingsAvailable || !!visit.outing?.saved : visit.available;
   const body = <>
     <p>{status === "online" && pendingBench ? "Stand up from the tea bench to resume."
       : status === "online" && needsPartner ? `Wait for ${partnerName} to return to the village.` : hint}</p>
-    <button className="activity-resume primary" disabled={status !== "online" || !visit.available || !ready || pendingBench || needsPartner}
+    <button className="activity-resume primary" disabled={status !== "online" || !available || !ready || pendingBench || needsPartner}
       onClick={() => {
         useGameStore.getState().closePanel();
         const resume = () => {
           if (checkpoint === "cafe") openVillageBaking();
           if (checkpoint === "picnic") useVillageMotion.getState().walkTo(VILLAGE_PICNIC, "picnic");
           if (checkpoint === "album") openVillageAlbum("shared");
+          if (checkpoint === "outing") {
+            if (visit.outing?.saved) useGameStore.getState().openPanel("outing-journal");
+            else openPicnicOuting();
+          }
         };
         const game = useGameStore.getState();
         if (game.mode === "village") {
