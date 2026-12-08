@@ -1,3 +1,10 @@
+import { useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import type { Group } from "three";
+import { PicnicBouquet } from "./VillageWorkProps";
+import { useReducedMotion } from "./use-reduced-motion";
+import { WORK_HANDOFF_MS } from "../game/village-work";
+import { visitTime } from "../game/visit-clock";
 import { RoundedBox } from "@react-three/drei";
 import { OUTING_SPOTS, outingSeat } from "../../shared/picnic-outing.mjs";
 import { useOutingUI, walkToOuting } from "../game/picnic-outing";
@@ -6,9 +13,8 @@ import { useMeetupMarker } from "../ui/PicnicOuting";
 import { CafeCookies } from "./CafeWorktop";
 import { Toy } from "./GameToys";
 import { SceneHtml as Html } from "./SceneHtml";
-import { useVillageMotion } from "../game/village-motion";
+import { canTapVillage, useVillageMotion } from "../game/village-motion";
 
-const bouquets = { roses: "#d6769e", daisies: "#fff2b4", lavender: "#a282c6" };
 
 export function MeetupMarker() {
   const marker = useMeetupMarker();
@@ -37,6 +43,15 @@ export function PicnicOutingScene() {
   const outing = useVisitsStore((s) => s.role ? s.outing : null);
   const role = useVisitsStore((s) => s.role);
   const attending = useOutingUI((s) => s.open);
+  const bouquet = useRef<Group>(null);
+  const reduced = useReducedMotion();
+  useFrame(() => {
+    if (!bouquet.current) return;
+    const placed = outing?.work?.guest?.at;
+    const progress = placed ? (visitTime() + useVisitsStore.getState().clockOffset - placed - WORK_HANDOFF_MS) / 380 : 1;
+    bouquet.current.visible = reduced || progress >= 0;
+    bouquet.current.scale.setScalar(reduced ? 1 : Math.min(1, Math.max(0.6, 0.6 + progress * 0.4)));
+  });
   if (!outing?.spot || !role || outing.phase === "plan" || (outing.saved && !attending)) return null;
   const spot = OUTING_SPOTS[outing.spot];
   const seat = outingSeat(spot, role);
@@ -44,7 +59,7 @@ export function PicnicOutingScene() {
   const surface = low ? 0.20 : 0.65;
   return <>
     {attending && outing.phase !== "saved" && <mesh position={[seat.x, 0.04, seat.z]} rotation={[-Math.PI / 2, 0, 0]}
-      onClick={(event) => { if (event.delta < 8) { event.stopPropagation(); walkToOuting(); } }}>
+      onClick={(event) => { if (canTapVillage(event.delta)) { event.stopPropagation(); walkToOuting(); } }}>
       <ringGeometry args={[0.28, 0.39, 30]} />
       <meshBasicMaterial color="#993877" />
     </mesh>}
@@ -81,21 +96,8 @@ export function PicnicOutingScene() {
             </mesh>
           </group>)}
       </group>}
-      {outing.flowers && <group position={[0.57, surface + 0.16, 0.17]}>
-        <mesh>
-          <cylinderGeometry args={[0.12, 0.095, 0.25, 14]} />
-          <meshStandardMaterial color="#f3d9df" />
-        </mesh>
-        {[-0.12, 0, 0.12].map((x, i) => <group key={x} position={[x, 0.24 + i % 2 * 0.075, 0]}>
-          <mesh position-y={-0.11}>
-            <cylinderGeometry args={[0.012, 0.015, 0.22, 7]} />
-            <meshStandardMaterial color="#7d9e72" />
-          </mesh>
-          <mesh>
-            <sphereGeometry args={[0.086, 10, 7]} />
-            <meshStandardMaterial color={bouquets[outing.flowers!]} />
-          </mesh>
-        </group>)}
+      {outing.flowers && <group ref={bouquet} position={[0.57, surface + 0.16, 0.17]}>
+        <PicnicBouquet flowers={outing.flowers} />
       </group>}
       {outing.phase === "photo" || outing.saved ? <>
         <Toy name="Cup" position={[-0.79, surface + 0.03, -0.18]} scale={0.6} />

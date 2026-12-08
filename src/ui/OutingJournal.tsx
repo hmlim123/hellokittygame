@@ -7,7 +7,7 @@ import type { OutingView } from "../game/picnic-outing";
 import { Dialog } from "./Dialog";
 
 type Sticker = keyof typeof JOURNAL_STICKERS;
-type Note = { text: string; sticker: Sticker | null };
+type Note = { text: string; sticker: Sticker | null; caption?: string };
 type Entry = {
   id: string; at: number;
   food: NonNullable<OutingView["food"]>; spot: NonNullable<OutingView["spot"]>;
@@ -15,7 +15,7 @@ type Entry = {
   notes: { host: Note; guest: Note };
 };
 
-async function requestJournal(server: string, signal: AbortSignal | undefined, photo?: string, edit?: { id: string; note: string; sticker: Sticker | null }) {
+async function requestJournal(server: string, signal: AbortSignal | undefined, photo?: string, edit?: { id: string; note: string; sticker: Sticker | null; caption: string }) {
   const session = accountSession(server);
   if (!session) throw Error("Sign in to open your shared journal.");
   const response = await fetch(server + "/outing-journal" + (photo ? "?photo=" + encodeURIComponent(photo) : ""), {
@@ -85,6 +85,7 @@ function JournalPage({ entry, server, role, onSave }: {
 }) {
   const [image, setImage] = useState("");
   const [note, setNote] = useState(entry.notes[role].text);
+  const [caption, setCaption] = useState(entry.notes[role].caption ?? "");
   const [sticker, setSticker] = useState(entry.notes[role].sticker);
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState("");
@@ -101,6 +102,9 @@ function JournalPage({ entry, server, role, onSave }: {
       <figcaption>
         <strong>{OUTING_SPOTS[entry.spot].name}</strong>
         <span>{OUTING_FOOD[entry.food]} · {OUTING_FLOWERS[entry.flowers]} · {OUTING_MUSIC[entry.music]}</span>
+        {(["host", "guest"] as const).map((seat) => entry.notes[seat].caption && <span className="journal-photo-caption" key={seat}>
+          <strong>{seat === "host" ? "Nancy" : "Melody"}</strong> {entry.notes[seat].caption}
+        </span>)}
       </figcaption>
     </figure>
     <div className="journal-notes">
@@ -115,9 +119,9 @@ function JournalPage({ entry, server, role, onSave }: {
       setWorking(true);
       setNotice("");
       try {
-        const data = await requestJournal(server, undefined, undefined, { id: entry.id, note, sticker });
+        const data = await requestJournal(server, undefined, undefined, { id: entry.id, note, sticker, caption });
         onSave(data.entries);
-        setNotice("Your note is saved.");
+        setNotice("Your journal entry is saved.");
       } catch (reason) {
         setNotice(reason instanceof Error ? reason.message : "The note could not be saved.");
       } finally {
@@ -127,13 +131,15 @@ function JournalPage({ entry, server, role, onSave }: {
       <label htmlFor="outing-note">Your note</label>
       <textarea id="outing-note" rows={2} maxLength={140} value={note}
         onChange={(event) => setNote(event.currentTarget.value)} />
+      <label htmlFor="outing-caption">Photo caption</label>
+      <input id="outing-caption" maxLength={80} value={caption} onChange={(event) => setCaption(event.currentTarget.value)} />
       <fieldset className="outing-choices">
         <legend>Your sticker</legend>
         {Object.entries(JOURNAL_STICKERS).map(([value, icon]) => <button key={value} type="button"
           aria-label={`${value} sticker`} aria-pressed={sticker === value}
           onClick={() => setSticker(sticker === value ? null : value as Sticker)}>{icon}</button>)}
       </fieldset>
-      <button className="primary" disabled={working} type="submit">Save my note</button>
+      <button className="primary" disabled={working} type="submit">Save my caption and note</button>
       {notice && <p role="status">{notice}</p>}
     </form>
   </article>;

@@ -1,6 +1,6 @@
 import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
 import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
-import { bakeCarryView, bakePair, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
+import { bakeCarryView, bakeJobsAvailable, bakePair, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
 import { advanceKeepsakeBox, keepsakeBoxView, keepsakePair, newKeepsakeBox, restoreKeepsakeBox } from "../shared/keepsake-box.mjs";
 import { advanceHideDash, hideDashActor, hideDashAvailable, hideDashView, nightAvailable, newHideDash, restoreHideDash } from "../shared/hide-dash.mjs";
 import { MAX_VISIT_MESSAGE_BYTES, MAX_VOICE_MESSAGE_BYTES } from "../shared/visit-voice.mjs";
@@ -124,7 +124,7 @@ export function createVisitService({
         villageMarket: villageMarketView(market, a.id),
         players: state.players.map((actor) => hideDashActor(actor, room.hideDash, a.id)),
         ...(a.hideDashReady ? { hideDash: hideDashView(room.hideDash ?? newHideDash(), a.id, dashAvailable, nightAvailable(room)) } : {}),
-        ...(a.bakeCarryReady ? { bakeCarry: bakeCarryView(room.bakeCarry ?? newBakeCarry(), a.id, bakePair(room)) } : {}),
+        ...(a.bakeCarryReady ? { bakeCarry: bakeCarryView(room.bakeCarry ?? newBakeCarry(), a.id, bakePair(room), bakeJobsAvailable(room)) } : {}),
         ...(a.detailReady ? { keepsakeBox: keepsakeBoxView(room.keepsakeBox ?? newKeepsakeBox(), a.id, keepsakePair(room)) } : {}),
       });
     }
@@ -649,6 +649,7 @@ export function createVisitService({
         player.outingId = null;
         if (room.outing) room.outing.ready = { host: false, guest: false };
         player.bakeCarryReady = !!player.profile && m.bakeCarry === true;
+        player.workReady = player.bakeCarryReady && m.sharedWork === true;
         player.disconnectedAt = 0;
         player.budget = 1.5;
         player.lastMove = now();

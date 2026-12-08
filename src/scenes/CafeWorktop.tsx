@@ -33,8 +33,8 @@ function cookieShape(index: number) {
   return shape;
 }
 
-export function CafeCookies({ count = 3, iced = 3, baked = true }: {
-  count?: number; iced?: number; baked?: boolean;
+export function CafeCookies({ count = 3, iced = 3, baked = true, icingColor }: {
+  count?: number; iced?: number; baked?: boolean; icingColor?: string;
 }) {
   const shapes = useMemo(() => CAFE_COOKIES.map((_, i) => cookieShape(i)), []);
   return <group>
@@ -46,7 +46,7 @@ export function CafeCookies({ count = 3, iced = 3, baked = true }: {
         </mesh>
         {i < iced && <mesh position={[0, 0, 0.047]} scale={0.78}>
           <shapeGeometry args={[shapes[i]]} />
-          <meshStandardMaterial color={cookie.color} />
+          <meshStandardMaterial color={icingColor || cookie.color} />
         </mesh>}
       </group>
     ))}

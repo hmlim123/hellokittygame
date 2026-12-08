@@ -1,5 +1,5 @@
 import { validOutingPhoto } from "../../shared/picnic-outing.mjs";
-import { useOutingUI, type Meetup, type OutingView } from "./picnic-outing";
+import { useOutingUI, type Meetup, type OutingView, type OutingPose, type OutingFrame } from "./picnic-outing";
 import { savedOutingId } from "./together-checkpoint";
 import { visitPhotoId } from "../../shared/visit-photo.mjs";
 import { isBakeActive, type bakeCarryView } from "../../shared/bake-carry.mjs";
@@ -33,7 +33,7 @@ type HideDashView = ReturnType<typeof restoreHideDash> & { available: boolean; n
 type KeepsakeBoxAction = "invite" | "accept" | "cancel" | "read" | "share" | "mark" | "clear" | "pull" | "tick";
 type KeepsakeBoxView = ReturnType<typeof keepsakeBoxView>;
 type BakeCarryView = ReturnType<typeof bakeCarryView>;
-type BakeCarryAction = "invite" | "accept" | "cancel" | "share" | "add" | "tray" |
+type BakeCarryAction = "invite" | "accept" | "cancel" | "share" | "add" | "tray" | "icing" |
   "oven" | "pull" | "grip" | "walk" | "hold" | "pickup" | "serve" | "cheers";
 export interface VisitPlayer {
   id: "host" | "guest";
@@ -77,7 +77,9 @@ export interface TogetherMoment {
   at: number;
   weather: "sunshine" | "sunset" | "rain";
   baking: "mix" | "decorate" | "ready";
-  pose: "wave" | "lean" | "still";
+  pose: Exclude<OutingPose, "wink">;
+  expressions?: Record<VisitPlayer["id"], OutingPose>;
+  framing?: OutingFrame;
 }
 interface Visits {
   together: TogetherMoment | null;
@@ -98,7 +100,7 @@ interface Visits {
   hideDash: HideDashView | null;
   keepsakeBox: KeepsakeBoxView | null;
   bakeCarry: BakeCarryView | null;
-  bakeCarryAction(action: BakeCarryAction, value?: string, tea?: string): void;
+  bakeCarryAction(action: BakeCarryAction, value?: string, tea?: string, lead?: VisitPlayer["id"]): void;
   keepsakeBoxAction(action: KeepsakeBoxAction, mark?: string): void;
   hideDashAction(action: HideDashAction): void;
   clockOffset: number;
@@ -292,6 +294,7 @@ function connect(server: string, hello: object) {
           hideDash: true,
           detailPlay: true,
           bakeCarry: true,
+          sharedWork: true,
           photoCheck: true,
           outings: true,
           ...(accountSession(server)
@@ -749,10 +752,10 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   hideDash: null,
   keepsakeBox: null,
   bakeCarry: null,
-  bakeCarryAction(action, value, tea) {
+  bakeCarryAction(action, value, tea, lead) {
     const { status, bakeCarry } = get();
     if (status === "online" && bakeCarry)
-      transmit({ type: "bake-carry", action, value, tea, round: bakeCarry.round });
+      transmit({ type: "bake-carry", action, value, tea, lead, round: bakeCarry.round });
   },
   keepsakeBoxAction(action, mark) {
     const { status, keepsakeBox } = get();

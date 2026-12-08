@@ -2,6 +2,10 @@ import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { atOutingSeat, OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
+import { atServiceSpot, isBakeActive, serviceCounter } from "../../shared/bake-carry.mjs";
+import { ICING_COLORS, WORK_HANDOFF_MS, type VillageWork } from "../game/village-work";
+import { PicnicBouquet } from "./VillageWorkProps";
 import { assetUrl } from "../game/assets";
 import { CAFE_ACTIONS, isCafeAction, useCafeWorkshop } from "../game/cafe-workshop";
 import { useVillageAlbum } from "../game/village-album";
@@ -35,12 +39,15 @@ export function VillagePerformance({
   const prop = useRef("");
   const position = useMemo(() => new THREE.Vector3(), []);
   const rotation = useMemo(() => new THREE.Quaternion(), []);
+  const flowers = useVisitsStore((s) => s.outing?.flowers);
+  const icing = useVisitsStore((s) => s.bakeCarry?.icing && ICING_COLORS[s.bakeCarry.icing as string]);
   const mixing = propAction === "stir";
   const cutting = propAction === "cut";
   const decorating = propAction === "decorate";
-  const presenting = propAction === "present";
+  const presenting = propAction === "present" || propAction === "oven-tray";
   const rig = hero.userData.blender;
   const model = rig.model as THREE.Group;
+  const rightEye = useMemo(() => model.getObjectByName("Eye_right") as THREE.Mesh | undefined, [model]);
   const animation = useMemo(() => {
     const mixer = new THREE.AnimationMixer(model);
     const clips = Object.fromEntries(
@@ -86,6 +93,8 @@ export function VillagePerformance({
       delete hero.userData.villagePerformance;
       delete canvas.dataset[attribute];
       delete canvas.dataset[`${attribute}Phase`];
+      delete canvas.dataset[`${attribute}Work`];
+      delete canvas.dataset[`${attribute}Expression`];
       hero.rotation.set(0, 0, 0);
     },
     [animation, model, hero, canvas, attribute],
@@ -121,13 +130,32 @@ export function VillagePerformance({
     const cafe = cafePerformance ? cafeKind : localPreview ? preview.action : undefined;
     const album = practiceAlbum ? useVillageAlbum.getState().active : null;
     const soloPhoto = album?.mode === "practice" && album.shutterAt !== null;
-    const kind = soloPhoto ? "photo" : cafe ?? (!practice && !practiceAlbum && !isCafeAction(moment?.action) ? moment?.action : undefined);
-    const elapsed = soloPhoto ? (visitTime() - album.shutterAt!) / 1000
-      : cafePerformance ? cafeElapsed : localPreview ? 1 + previewElapsed : cafeElapsed;
-    const photoPose = soloPhoto ? album.pose : moment?.pose;
-    const active = cafe || ((shared || soloPhoto) && kind && kind !== "cancel" && elapsed >= 0 &&
+    const outing = visit.outing;
+    const outingSpot = outing?.spot && OUTING_SPOTS[outing.spot];
+    const atPicnic = !!outingSpot && atOutingSeat(player, outingSpot, role);
+    const outingShot = moment?.shot === "outing" && moment.at === outing?.pending && cafeElapsed < 6.2;
+    const outingPreview = shared && outing?.phase === "photo" && atPicnic && !outingShot && !!outingSpot &&
+      atOutingSeat(partner, outingSpot, host ? "guest" : "host");
+    const atBakeSpot = atServiceSpot(player, serviceCounter(role), 0.64);
+    const work = !practice && !practiceAlbum && shared && !outingShot
+      ? atBakeSpot && isBakeActive(visit.bakeCarry) ? visit.bakeCarry?.work?.[role] as VillageWork | undefined
+        : atPicnic && !outing?.saved ? outing?.work?.[role] : undefined
+      : undefined;
+    const workElapsed = work ? (visitTime() + visit.clockOffset - work.at) / 1000 : Infinity;
+    const workLength = work?.kind === "pull" || work?.kind === "flowers" ? WORK_HANDOFF_MS / 1000 : 1.4;
+    const busy = work && workElapsed >= 0 && workElapsed < workLength ? work.kind : null;
+    const workAction = busy === "mix" ? "stir" : busy === "icing" ? "decorate" : busy ? "present" : undefined;
+    const photoPreview = outingPreview && !busy;
+    const kind = soloPhoto || photoPreview ? "photo"
+      : workAction ?? cafe ?? (!practice && !practiceAlbum && !isCafeAction(moment?.action) ? moment?.action : undefined);
+    const elapsed = soloPhoto ? (visitTime() - album.shutterAt!) / 1000 : photoPreview ? 1
+      : busy ? workElapsed : cafePerformance ? cafeElapsed : localPreview ? 1 + previewElapsed : cafeElapsed;
+    const photoPose = soloPhoto ? album.pose : photoPreview ? outing.expressions?.[role] ?? outing.pose : moment?.expressions?.[role] ?? moment?.pose;
+    const active = cafe || busy || ((shared || soloPhoto) && kind && kind !== "cancel" && elapsed >= 0 &&
       elapsed < togetherDuration(kind));
-    const nextProp = !cafePerformance && cafe === "decorate" && workshop.draft.iced === 0 ? "cut" : cafe ?? "";
+    const nextProp = busy ? busy === "flowers" ? "flowers" : busy === "pull" ? "oven-tray"
+      : workAction === "present" ? "" : workAction ?? ""
+      : !cafePerformance && cafe === "decorate" && workshop.draft.iced === 0 ? "cut" : cafe ?? "";
     if (prop.current !== nextProp) {
       prop.current = nextProp;
       setPropAction(nextProp);
@@ -172,16 +200,20 @@ export function VillagePerformance({
         hero.rotation.set(0, 0, 0);
       }
     }
+    if (busy) canvas.dataset[`${attribute}Work`] = busy;
+    else delete canvas.dataset[`${attribute}Work`];
+    if (action && kind === "photo" && photoPose) canvas.dataset[`${attribute}Expression`] = photoPose;
+    else delete canvas.dataset[`${attribute}Expression`];
     if (!action || !kind) return;
     const duration = action.getClip().duration;
     const time = dance
       ? (elapsed * duration) / togetherDuration(kind)
       : kind === "highfive"
         ? Math.max(0, elapsed - 0.6)
-        : elapsed;
+        : busy ? elapsed * duration / workLength : elapsed;
     action.paused = true;
     action.time = reduced
-      ? cafe
+      ? cafe || busy
         ? duration * 0.43
         : dance || kind === "wave"
           ? duration * 0.33
@@ -192,8 +224,13 @@ export function VillagePerformance({
           : duration - 0.001
         : Math.min(time, duration - 0.001);
     animation.mixer.update(0);
+    if (photo && photoPose === "wink") {
+      if (melody && rightEye?.morphTargetInfluences && rightEye.morphTargetDictionary?.Blink !== undefined)
+        rightEye.morphTargetInfluences[rightEye.morphTargetDictionary.Blink] = 1;
+      else rig.resetEyes?.(true);
+    }
     canvas.dataset[attribute] = dance ? "dance" : kind;
-    if (dance || cafe) canvas.dataset[`${attribute}Phase`] = String(elapsed);
+    if (dance || cafe || busy) canvas.dataset[`${attribute}Phase`] = String(elapsed);
     else delete canvas.dataset[`${attribute}Phase`];
     hero.rotation.set(
       0,
@@ -202,24 +239,27 @@ export function VillagePerformance({
     );
     if (
       hero.parent &&
-      (photo || (kind === "highfive" && partner && !reduced))
+      (photo || busy || (kind === "highfive" && partner && !reduced))
     ) {
       hero.getWorldPosition(position);
-      const target = photo ? camera.position : partner!;
+      const target = photo ? camera.position : busy
+        ? (atPicnic && outingSpot ? outingSpot :
+          { x: busy === "oven" || busy === "pull" ? (host ? 7.74 : 6.26) : 7, z: -2.23 })
+        : partner!;
       const direction = Math.atan2(
         target.x - position.x,
         target.z - position.z,
       );
       hero.parent.getWorldQuaternion(rotation);
       position.set(0, 0, 1).applyQuaternion(rotation);
-      const amount = photo
+      const amount = photo || busy
         ? 1
         : THREE.MathUtils.smoothstep(elapsed, 0, 0.6) *
           (1 - THREE.MathUtils.smoothstep(elapsed, 3.6, 4));
       const turn = direction - Math.atan2(position.x, position.z);
       hero.rotation.y = Math.atan2(Math.sin(turn), Math.cos(turn)) * amount;
     }
-    const occupied = !!cafe;
+    const occupied = !!(cafe || busy);
     if (occupied && !reduced) {
       const progress = time / duration;
       const envelope =
@@ -258,6 +298,9 @@ export function VillagePerformance({
           </mesh>,
           grip,
         )}
+      {propAction === "flowers" && flowers && createPortal(
+        <group position={[0, 0.055, 0]} scale={0.74}><PicnicBouquet flowers={flowers} /></group>, grip,
+      )}
       {presenting &&
         createPortal(
           <group position={[0, -0.04, 0]}>
@@ -266,7 +309,7 @@ export function VillagePerformance({
               <meshStandardMaterial color="#f2c4d2" />
             </mesh>
             <group position={[0, 0.022, 0]} scale={0.36}>
-              <CafeCookies />
+              <CafeCookies icingColor={propAction === "oven-tray" ? icing : undefined} />
             </group>
           </group>,
           grip,

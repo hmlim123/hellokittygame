@@ -9,11 +9,11 @@ import { villagePath } from "./village-world.mjs";
 function fixture(order = "garden") {
   const room = Object.fromEntries(["host", "guest"].map((role) => [role, {
     id: role, ...serviceCounter(role), area: "village", profile: role === "host" ? "nancy" : "melody",
-    bakeCarryReady: true, socket: { readyState: 1 }, yaw: 0, speed: 0,
+    bakeCarryReady: true, workReady: true, socket: { readyState: 1 }, yaw: 0, speed: 0,
   }]));
   let round = newBakeCarry();
-  function act(role, action, value, at = 1000, tea) {
-    round = playBakeCarry(round, room, role, { round: round.round, action, value, tea }, at);
+  function act(role, action, value, at = 1000, tea, lead) {
+    round = playBakeCarry(round, room, role, { round: round.round, action, value, tea, lead }, at);
     return round;
   }
   act("host", "invite", order);
@@ -150,4 +150,33 @@ test("the tray drops once the pair gets too far apart, even if a player stops se
   const round = trackBakeCarry(f.round, f.room, 12400);
   assert.equal(round.spills, 1);
   assert.equal(round.strain, 100);
+});
+
+
+test("either player can lead the oven and the other's icing survives the carry and resume", () => {
+  const f = fixture();
+  f.act("host", "cancel");
+  f.act("host", "invite", "garden", 2000, undefined, "host");
+  assert.equal(f.act("guest", "accept", "swap").lead, "guest");
+  for (const ingredient of ["Flour", "Butter", "Lemon zest"]) f.act("host", "add", ingredient);
+  for (const ingredient of ["Honey", "Oats", "Vanilla"]) f.act("guest", "add", ingredient);
+  assert.equal(f.act("host", "oven").ovenAt, 0);
+  assert.equal(f.act("guest", "tray").trayReady, false);
+  assert.equal(f.act("guest", "oven", null, 3000).ovenAt, 3000);
+  f.act("host", "tray", null, 4000);
+  assert.equal(f.act("guest", "icing", "lavender").icing, null);
+  assert.equal(f.act("host", "icing", "lavender", 4100).icing, "lavender");
+  assert.equal(f.round.work.host.kind, "icing");
+  assert.equal(f.round.work.guest.kind, "oven");
+  assert.equal(f.act("guest", "pull", null, 3000 + GOLD_AT).work.guest.kind, "pull");
+  assert.equal(restoreBakeCarry(f.round).icing, "lavender");
+  assert.equal(f.round.phase, "lift");
+});
+
+test("visits with an older client keep the original café roles", () => {
+  const f = fixture();
+  f.act("host", "cancel");
+  f.room.host.workReady = false;
+  assert.equal(f.act("guest", "invite", "garden", 2000, undefined, "guest").lead, "host");
+  assert.equal(f.act("host", "accept", "swap").lead, "host");
 });

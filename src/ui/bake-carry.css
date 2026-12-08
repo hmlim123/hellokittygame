@@ -96,3 +96,13 @@
 .banquet-choices input:checked + span { border-color: #873c5a; background: #f4dce6; color: #623047; font-weight: 700; }
 .banquet-choices input:focus-visible + span { outline: 2px solid #873c5a; outline-offset: 2px; }
 .banquet-confirm { display: grid; gap: 6px; padding: 8px; border: 1px solid #dfc3c8; border-radius: 10px; }
+
+.banquet-job-picker { min-width: 0; margin: 0 0 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; }
+.banquet-job-picker button, .banquet-icing button { min-height: 44px; }
+.banquet-job-picker button[aria-pressed="true"], .banquet-icing button[aria-pressed="true"] {
+  color: #673254;
+  background: #f0dbe8;
+  border-color: #a85e89;
+  opacity: 1;
+}
+.activity-dock > .banquet-icing { flex: 1 1 100%; }

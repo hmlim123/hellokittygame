@@ -62,6 +62,48 @@ test("two seats own the outing choices and archive a chosen photo once", () => {
   assert.deepEqual(journal[0].notes, { host: { text: "", sticker: null }, guest: { text: "The garden!", sticker: "flower" } });
 });
 
+test("personal expressions, shared framing and a full roll retake stay synchronized", () => {
+  const room = visit();
+  const original = "data:image/jpeg;base64,/9j/4AAA";
+  const replacement = "data:image/jpeg;base64,/9j/4BBB";
+  const ready = { host: false, guest: false };
+  room.outing = {
+    id: "picnic", food: "tart", spot: "table", served: true, flowers: "lavender", music: "quiet", ready,
+    pose: "lean", photos: [1, 2, 3].map((at) => ({ at, image: original })), favorite: 2,
+  };
+  for (const role of ["host", "guest"]) Object.assign(room[role], outingSeat(OUTING_SPOTS.table, role));
+  function play(role, action, value, now = 20000, image, at) {
+    const next = playOuting(room, room[role], { id: "picnic", action, value, image, at }, now, [], () => "new");
+    if (next) room.outing = next.outing;
+    if (next?.photo) room.together = next.photo;
+    return next;
+  }
+  assert.equal(play("host", "ready"), null);
+  assert.equal(play("guest", "retake", 2).outing.photos[1].image, original);
+  play("host", "ready");
+  play("guest", "expression", "wink");
+  assert.deepEqual(room.outing.ready, ready);
+  play("host", "expression", "wave");
+  play("guest", "framing", "wide");
+  play("host", "ready");
+  const shot = play("guest", "ready").photo;
+  assert.deepEqual(shot.expressions, { host: "wave", guest: "wink" });
+  assert.equal(shot.framing, "wide");
+  assert.equal(shot.retakeAt, 2);
+  assert.equal(play("host", "framing", "portrait"), null);
+  assert.equal(play("guest", "upload", null, 23600, original, shot.at - 1), null);
+  assert.equal(room.outing.photos[1].image, original);
+  play("guest", "upload", null, 23600, replacement, shot.at);
+  assert.deepEqual(room.outing.photos.map((p) => p.at), [1, shot.at, 3]);
+  assert.equal(room.outing.favorite, shot.at);
+  assert.equal(room.outing.retake, null);
+  let journal = play("guest", "save", null, 27000).journal;
+  journal = writeJournalNote(journal, { id: "picnic", note: "", sticker: null, caption: "Our second take" }, "guest");
+  journal = writeJournalNote(journal, { id: "picnic", note: "The tarts!", sticker: null }, "guest");
+  assert.equal(journalCards(journal)[0].notes.guest.caption, "Our second take");
+  assert.equal(journalCards(journal)[0].notes.host.caption, undefined);
+});
+
 test("one marker gets a reply from the other seat and stays hidden during Hide & Dash", () => {
   const room = visit();
   const marker = playMeetup(room, room.host, { action: "place", x: 1.8, z: 1.7 }, 1000);
