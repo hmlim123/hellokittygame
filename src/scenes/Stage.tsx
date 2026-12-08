@@ -12,7 +12,7 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, events as canvasEvents, useFrame } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { useProgress } from "@react-three/drei";
 import { ACESFilmicToneMapping } from "three";
@@ -81,6 +81,50 @@ function isCompactView() {
   return window.matchMedia(COMPACT_VIEW).matches;
 }
 
+function villageCanvasEvents(store: Parameters<typeof canvasEvents>[0]) {
+  const layer = canvasEvents(store);
+  const { handlers } = layer;
+  if (!handlers) return layer;
+  let start: PointerEvent | null = null;
+  let released: PointerEvent | null = null;
+  const distance = (a: MouseEvent, b: MouseEvent) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  return {
+    ...layer,
+    handlers: {
+      ...handlers,
+      onPointerDown(event: Event) {
+        handlers.onPointerDown(event);
+        released = null;
+        start = event instanceof PointerEvent && event.pointerType === "touch" && event.isPrimary && event.target === store.getState().gl.domElement
+          ? event : null;
+      },
+      onPointerMove(event: Event) {
+        if (start && event instanceof PointerEvent && distance(start, event) >= 8) start = null;
+        handlers.onPointerMove(event);
+      },
+      onPointerCancel(event: Event) {
+        start = null;
+        handlers.onPointerCancel(event);
+      },
+      onPointerUp(event: Event) {
+        handlers.onPointerUp(event);
+        if (!(event instanceof PointerEvent) || event.pointerType !== "touch" || event.target !== store.getState().gl.domElement) return;
+        released = event;
+        // Some touch browsers omit click on a WebGL canvas. Use the same
+        // raycast for a completed tap, then ignore a duplicate native click.
+        if (start?.pointerId === event.pointerId && event.timeStamp - start.timeStamp < 550 && distance(start, event) < 8)
+          handlers.onClick(event);
+        start = null;
+      },
+      onClick(event: Event) {
+        if (released && event instanceof MouseEvent && event.target === released.target && event.timeStamp - released.timeStamp < 450 && distance(released, event) < 8)
+          return;
+        handlers.onClick(event);
+      },
+    },
+  };
+}
+
 export function Stage() {
   const revision = useGameStore((s) => s.worldRevision);
   const plush = useGameStore((s) => s.equipment.plush);
@@ -122,6 +166,7 @@ export function Stage() {
         <Canvas
           key={`${mode}-${revision}-${plush || "classic"}`}
           shadows={false}
+          events={mode === "village" ? villageCanvasEvents : undefined}
           frameloop={previewOpen ? "demand" : "always"}
           dpr={fixedDpr ?? adaptiveDpr ?? [1, 1.5]}
           resize={

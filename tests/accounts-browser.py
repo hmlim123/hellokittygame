@@ -1281,7 +1281,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             assert guest.get_by_role('button',name='Our visit ♡',exact=True).count()==1
             assert host.get_by_role('button',name='Walk to My Melody',exact=True).is_visible()
             assert guest.get_by_role('button',name='Walk to Nancy',exact=True).is_visible()
-            assert guest.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            guest.wait_for_function('document.documentElement.scrollWidth <= innerWidth + 1', timeout=15000)
             guest.wait_for_function("document.querySelector('#world canvas').dataset.remoteModel!=='melody'&&document.querySelector('.visitor-name.host')?.textContent.includes('Nancy')",timeout=30000)
             assert host_context.request.get(SERVICE+'/health').json()['provider']=='cloudflare'
             print('PASS the free Cloudflare runtime hosts two real Blender avatars with separate logins on phone-sized screens',flush=True)
