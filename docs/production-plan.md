@@ -110,7 +110,7 @@ available under **Activities → Village** during a visit.
 
 - **Together Corner** gives Nancy and Melody a shared spot by the café or in
   Pip’s garden. Either can place or rearrange a bench, flowers, and lantern,
-  and frame one saved picnic photo from the journal.
+  and place a framed picnic photo from the journal.
 - **Surprise delivery** lets an account leave one wrapped cookie and a short
   note at the other player’s door. The recipient can open it on a later visit.
 - **Market visitor orders** gives one player a conversation with the customer

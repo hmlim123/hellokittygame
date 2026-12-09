@@ -27,6 +27,7 @@ const projects = {
   market: { title: "Market visitor orders", description: "Interview a visitor, then work together to pack their order." },
   window: { title: "Rainy café window", description: "Arrange pastries, lights, and a handwritten sign for the café window." },
 };
+const positions = { left: "Left", middle: "Middle", right: "Right" };
 const name = (role: Seat) => role === "host" ? "Nancy" : "Melody";
 const save = (action: Parameters<ReturnType<typeof useVillageProjects.getState>["save"]>[0]) =>
   useVillageProjects.getState().save(action);
@@ -61,7 +62,7 @@ function Walk({ point, children }: { point: { x: number; z: number }; children: 
 }
 
 function Corner({ view, busy, role }: { view: ProjectsView; busy: boolean; role: Seat }) {
-  const { site, items, photo, image } = view.corner;
+  const { site, items, photo, image, photoPosition } = view.corner;
   const spot = site && CORNER_SITES[site];
   const here = useVillageMotion((s) => !!spot && nearProject(s.position, { x: spot.x, z: spot.z + 1 }, 1.5));
   return <>
@@ -96,7 +97,7 @@ function Corner({ view, busy, role }: { view: ProjectsView; busy: boolean; role:
                   action: "corner-move", item, position: e.currentTarget.value as Placement,
                 })}>
                   <option value="" disabled>Choose a side</option>
-                  <Options options={{ left: "Left", middle: "Middle", right: "Right" }} />
+                  <Options options={positions} />
                 </select>
               </label>
             </div>;
@@ -114,6 +115,12 @@ function Corner({ view, busy, role }: { view: ProjectsView; busy: boolean; role:
             </option>)}
           </select>
         </label> : <p>Save a picnic photo to the shared journal to frame it here.</p>}
+        {photo && <label>Photo frame position
+          <select aria-label="Photo frame position" value={photoPosition ?? "middle"} disabled={busy}
+            onChange={(e) => void save({ action: "corner-move", item: "photo", position: e.currentTarget.value })}>
+            <Options options={positions} />
+          </select>
+        </label>}
       </div>
     </>}
   </>;

@@ -47,7 +47,7 @@ const fail = (message) => { throw Object.assign(Error(message), { status: 409 })
 export function newVillageProjects() {
   return {
     revision: 0,
-    corner: { site: null, items: { bench: null, flowers: null, lantern: null }, photo: null },
+    corner: { site: null, items: { bench: null, flowers: null, lantern: null }, photo: null, photoPosition: "middle" },
     mail: { host: { inbox: null, opened: null }, guest: { inbox: null, opened: null } },
     market: { served: 0, order: null },
     window: { draft: null, display: null },
@@ -62,7 +62,7 @@ export function villageProjectsView(state, role, journal) {
   const visitor = order && visitors[order.number % visitors.length];
   return {
     revision,
-    corner: { ...corner, image: validOutingPhoto(selected?.image) ? selected.image : null },
+    corner: { ...corner, photoPosition: corner.photoPosition ?? "middle", image: validOutingPhoto(selected?.image) ? selected.image : null },
     photos: journal.filter((page) => validOutingPhoto(page.image)).map(({ id, at, spot }) => ({ id, at, spot })),
     mailbox: {
       inbox: mail[role].inbox, opened: mail[role].opened,
@@ -90,12 +90,15 @@ function editCorner(corner, input, journal) {
     return { ...corner, photo: input.value };
   }
   const { item, value, position } = input;
-  if (!owns(CORNER_ITEMS, item)) fail("Choose a decoration.");
-  const existing = corner.items[item];
   if (input.action === "corner-move") {
-    if (!existing || !["left", "middle", "right"].includes(position)) fail("Choose a decoration and a position.");
+    if (!["left", "middle", "right"].includes(position)) fail("Choose a position.");
+    if (item === "photo" && corner.photo) return { ...corner, photoPosition: position };
+    const existing = owns(CORNER_ITEMS, item) && corner.items[item];
+    if (!existing) fail("Choose a decoration to move.");
     return { ...corner, items: { ...corner.items, [item]: { ...existing, position } } };
   }
+  if (!owns(CORNER_ITEMS, item)) fail("Choose a decoration.");
+  const existing = corner.items[item];
   if (value !== null && !owns(CORNER_ITEMS[item], value)) fail("Choose a decoration.");
   const defaultPosition = { bench: "middle", flowers: "left", lantern: "right" }[item];
   return { ...corner, items: { ...corner.items, [item]: value ? { value, position: existing?.position ?? defaultPosition } : null } };

@@ -35,9 +35,11 @@ test("two players place and rearrange furniture and frame an archived picnic pho
   play("host", "corner-item", { item: "bench", value: "honey" });
   assert.throws(() => play("guest", "corner-photo", { value: "someone-else" }), /saved picnic photo/);
   play("guest", "corner-photo", { value: "picnic-1" });
+  play("host", "corner-move", { item: "photo", position: "right" });
   const moved = play("host", "corner-site", { value: "garden" }).corner;
   assert.deepEqual(view("guest").corner, moved);
   assert.equal(moved.image, image);
+  assert.equal(moved.photoPosition, "right");
   assert.equal(moved.site, "garden");
   assert.deepEqual(moved.items.bench, { position: "left", value: "honey" });
   assert.deepEqual(moved.items.flowers, { position: "left", value: "lavender" });
