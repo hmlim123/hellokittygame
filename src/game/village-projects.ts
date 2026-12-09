@@ -26,7 +26,7 @@ export type ProjectsView = {
   corner: {
     site: CornerSite | null;
     items: Record<CornerItem, { value: string; position: Placement } | null>;
-    photo: string | null; image: string | null;
+    photo: string | null; photoPosition: Placement; image: string | null;
   };
   photos: { id: string; at: number; spot: keyof typeof OUTING_SPOTS }[];
   mailbox: { inbox: Parcel | null; opened: Parcel | null; outgoing: "opened" | "delivered" | null; outgoingWrap: Wrap | null };

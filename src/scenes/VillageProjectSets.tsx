@@ -120,7 +120,7 @@ export function TogetherCornerSet() {
     {bench && <group position={[slotOffsets[bench.position] * 0.81, 0, 0]}><Bench color={tones[bench.value]} /></group>}
     {flowers && <group position={[slotOffsets[flowers.position] * 1.16, 0, 0.48]}><FlowerPot color={tones[flowers.value]} variety={flowers.value} /></group>}
     {lantern && <group position={[slotOffsets[lantern.position] * 1.12, 0, -0.23]}><Lantern color={tones[lantern.value]} /></group>}
-    {corner.image && <group position={[0, 1.21, -0.45]} rotation={[0.09, 0, 0]}>
+    {corner.image && <group position={[slotOffsets[corner.photoPosition ?? "middle"] * 0.91, 1.21, -0.45]} rotation={[0.09, 0, 0]}>
       <mesh position={[0, -0.43, -0.04]}>
         <boxGeometry args={[0.08, 1.45, 0.08]} />
         <meshStandardMaterial color="#a8765a" />
