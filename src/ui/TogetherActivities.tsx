@@ -17,7 +17,7 @@ import { ClueTrail, ClueTrailRoute } from "./ClueTrail";
 import { PetalMatch } from "./PetalMatch";
 import { BenchTea } from "./BenchTea";
 import { VillageMarket } from "./VillageMarket";
-import { VillageProjectEntries } from "./VillageProjects";
+import { VillageEventResume, VillageProjectEntries } from "./VillageProjects";
 import { useVillageProjects } from "../game/village-projects";
 import { useVillageAlbum } from "../game/village-album";
 import { openVillageAlbum } from "../game/village-album-entry";
@@ -300,6 +300,7 @@ export function TogetherActivities() {
           }}>
           Activities
         </button>
+        {available && !optionsOpen && !picnic && !bakingOpen && !albumOpen && !benchOccupied && <VillageEventResume disabled={disabled || !sceneReady} />}
         {partnerBaking && !windowProjectOpen && available && !picnic && !bakingOpen && !benchOccupied && !optionsOpen && (
           <button className="activity-turn primary" disabled={disabled || !sceneReady} onClick={goBake}>Join at the café</button>
         )}

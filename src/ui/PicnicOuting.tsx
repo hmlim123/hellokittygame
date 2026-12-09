@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   atOutingSeat, MEETUP_DURATION, MEETUP_REPLIES, OUTING_FLOWERS, OUTING_FOOD, OUTING_FRAMES, OUTING_MUSIC,
-  OUTING_PHOTO_LIMIT, OUTING_POSES, OUTING_SPOTS, validOutingPhoto,
+  OUTING_POSES, OUTING_SPOTS,
 } from "../../shared/picnic-outing.mjs";
 import { useVisitsStore, villagePartner, visitPartnerName } from "../game/visits";
 import { openPicnicOuting, useOutingUI, walkToOuting } from "../game/picnic-outing";
@@ -10,7 +10,7 @@ import { clearTogetherActivity, rememberTogetherActivity } from "../game/togethe
 import { useGameStore } from "../game/store";
 import { useWorkCaption } from "../game/village-work";
 import { visitTime } from "../game/visit-clock";
-import { villagePhoto } from "../game/village-together";
+import { villagePhoto, outingThumbnail } from "../game/village-together";
 import { playActivitySound } from "../game/cozy-audio";
 import { ActivityDock, ActivitySheet, PhotoCrew, StageCaption } from "./ActivityDock";
 import "./picnic-outing.css";
@@ -105,28 +105,6 @@ export function JoinPicnicInProgress() {
   </div>;
 }
 
-async function outingThumbnail(source: string) {
-  const picture = new Image();
-  picture.src = source;
-  await picture.decode();
-  const canvas = document.createElement("canvas");
-  for (const width of [310, 245, 180, 132]) {
-    canvas.width = width;
-    canvas.height = Math.floor(width * (picture.height / picture.width));
-    if (canvas.height > width) canvas.height = width;
-    const context = canvas.getContext("2d");
-    if (!context) return null;
-    // Fit the whole scene, including both characters, into the keepsake.
-    context.fillStyle = "#fff6ee";
-    context.fillRect(0, 0, width, canvas.height);
-    const scale = Math.min(width / picture.width, canvas.height / picture.height);
-    const w = picture.width * scale, h = picture.height * scale;
-    context.drawImage(picture, (width - w) / 2, (canvas.height - h) / 2, w, h);
-    const result = canvas.toDataURL("image/jpeg", 0.62);
-    if (result.length <= OUTING_PHOTO_LIMIT && validOutingPhoto(result)) return result;
-  }
-  return null;
-}
 
 type Choice = "food" | "spot" | "flowers" | "music" | "expression" | "framing" | "favorite";
 type Pick = { id: string; field: Choice; value: string | number };

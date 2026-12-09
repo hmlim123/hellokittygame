@@ -1,3 +1,4 @@
+import { deliveryWalkable } from "./village-projects";
 import { isBakeActive, serviceCounter, serviceSeat } from "../../shared/bake-carry.mjs";
 import { create } from "zustand";
 import { useEffect } from "react";
@@ -116,7 +117,7 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
         : (action === "picnic" || action === "practice-picnic")
           ? villagePicnicSeat(get().guestVisit)
           : p;
-    const path = villagePath(get().position, destination);
+    const path = villagePath(get().position, destination, deliveryWalkable);
     if (!path.length) return false;
     set({ input: { x: 0, z: 0 }, path, pending: action || null, picnic: null, baking: null });
     if (action === "picnic") rememberTogetherActivity(useVisitsStore.getState(), "picnic");

@@ -28,6 +28,10 @@ export const VILLAGE_PLACES = [
   { id: "cafe", name: "Momo’s café", icon: "☕", x: 7, z: -3.1 },
   { id: "garden", name: "Pip’s garden", icon: "✿", x: 6, z: 3.7 },
 ];
+export const CORNER_SITES = {
+  cafe: { label: "By the café", x: 9.48, z: -3.15 },
+  garden: { label: "In Pip’s garden", x: 6.1, z: 7.28 },
+};
 export const VILLAGE_PICNIC = { id: "picnic", label: "Sit for a picnic", x: -5.5, z: 4.2 };
 const VILLAGE_PHOTO_DISTANCE = 2.5;
 
@@ -73,32 +77,32 @@ export function villageWalkable(x, z, radius = 0.6) {
     )
   );
 }
-export function moveVillage(position, dx, dz) {
+export function moveVillage(position, dx, dz, walkable = villageWalkable) {
   let { x, z } = position;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12));
   for (let i = 0; i < steps; i++) {
-    if (villageWalkable(x + dx / steps, z)) x += dx / steps;
-    if (villageWalkable(x, z + dz / steps)) z += dz / steps;
+    if (walkable(x + dx / steps, z)) x += dx / steps;
+    if (walkable(x, z + dz / steps)) z += dz / steps;
   }
   return { x, z };
 }
-export function straightVillagePath(a, b) {
+export function straightVillagePath(a, b, walkable = villageWalkable) {
   const n = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 0.12);
   for (let i = 0; i <= n; i++) {
     const t = n ? i / n : 0;
-    if (!villageWalkable(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t))
+    if (!walkable(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t))
       return false;
   }
   return true;
 }
 // A small open village needs a bounded search, not a distant tap through a wall.
-export function villagePath(start, target) {
+export function villagePath(start, target, walkable = villageWalkable) {
   if (
-    !villageWalkable(start.x, start.z) ||
-    !villageWalkable(target.x, target.z)
+    !walkable(start.x, start.z) ||
+    !walkable(target.x, target.z)
   )
     return [];
-  if (straightVillagePath(start, target)) return [{ x: target.x, z: target.z }];
+  if (straightVillagePath(start, target, walkable)) return [{ x: target.x, z: target.z }];
   const size = 0.5,
     key = (x, z) => x + "," + z,
     center = { x: Math.round(start.x / size), z: Math.round(start.z / size) };
@@ -112,7 +116,7 @@ export function villagePath(start, target) {
       Math.hypot(b.x * size - start.x, b.z * size - start.z),
   );
   const begin = candidates.find((p) =>
-    straightVillagePath(start, { x: p.x * size, z: p.z * size }),
+    straightVillagePath(start, { x: p.x * size, z: p.z * size }, walkable),
   );
   if (!begin) return [];
   const queue = [begin],
@@ -123,7 +127,7 @@ export function villagePath(start, target) {
       p = { x: cell.x * size, z: cell.z * size };
     if (
       Math.hypot(p.x - target.x, p.z - target.z) < 0.75 &&
-      straightVillagePath(p, target)
+      straightVillagePath(p, target, walkable)
     ) {
       end = cell;
       break;
@@ -139,8 +143,8 @@ export function villagePath(start, target) {
         point = { x: next.x * size, z: next.z * size };
       if (
         parents.has(k) ||
-        !villageWalkable(point.x, point.z) ||
-        !straightVillagePath(p, point)
+        !walkable(point.x, point.z) ||
+        !straightVillagePath(p, point, walkable)
       )
         continue;
       parents.set(k, cell);
@@ -161,7 +165,7 @@ export function villagePath(start, target) {
     let next = index;
     while (
       next + 1 < points.length &&
-      straightVillagePath(from, points[next + 1])
+      straightVillagePath(from, points[next + 1], walkable)
     )
       next++;
     route.push(points[next]);

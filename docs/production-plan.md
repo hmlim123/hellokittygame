@@ -125,6 +125,29 @@ They are stored on the village itself, so new invitations and service restarts
 preserve them. Phone browser emulation and a physical two-phone visit are
 tracked separately.
 
+## Village festival and repeat visits
+
+- The visit card offers one project suggestion. Either account can open the
+  same saved activity and see its role, next station, and remaining tasks.
+- Host a lantern tea party or a berry garden party. One player prepares
+  the café special while the other chooses lights and writes the plaza sign.
+  Serve two customers at the market, raise both cups at the picnic table,
+  and save a closing group photo. If Together Corner was selected when the
+  festival began, it is the photo location. The most recent photo is kept.
+- For a garden picnic, plant and water a berry crop and an herb separately.
+  Different plants ripen at different times. Pick them, choose recipes at the
+  café, and serve the resulting food and drink at the picnic table.
+- In delivery mode, the navigator pins each dry stop from a private map.
+  The carrier walks the basket around the puddle, then both players unpack.
+  Timed deliveries save a best time per route. Relaxed deliveries can be
+  finished at the players’ own pace.
+- Familiar visitors read signs, sit on the bench, and return to the market.
+  Partners can see festival trays, lanterns, and baskets in the scene.
+
+The projects use the existing private village service and checkpoint storage.
+Automated checks cover both accounts on phone-sized viewports. Physical-phone
+verification is tracked separately.
+
 ## Picnic and baking in the village
 
 The picnic’s cloth, cookies, tea and cup controls sit below the village scene.

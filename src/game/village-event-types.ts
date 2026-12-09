@@ -1,0 +1,56 @@
+import type { CROPS, FESTIVALS, FESTIVAL_LIGHTS, FESTIVAL_SIGNS } from "../../shared/village-events.mjs";
+
+export type EventSeat = "host" | "guest";
+type Pair = Record<EventSeat, boolean>;
+export type EventPoint = { x: number; z: number; label: string };
+export type FestivalTheme = keyof typeof FESTIVALS;
+export type Festival = {
+  number: number;
+  theme: FestivalTheme;
+  cook: EventSeat;
+  stage: "setup" | "order" | "toast" | "photo" | "done";
+  menu: { food: string; drink: string } | null;
+  decor: { style: keyof typeof FESTIVAL_SIGNS; light: keyof typeof FESTIVAL_LIGHTS; sign: string } | null;
+  served: number;
+  clue: string | null;
+  clueShared: boolean;
+  packed: boolean;
+  correction: "food" | "drink" | "both" | null;
+  toast: Pair;
+  ready: Pair;
+  photoAt: number | null;
+  photoSite: "cafe" | "garden" | null;
+};
+export type Harvest = {
+  number: number;
+  berriesBy: EventSeat;
+  stage: "grow" | "cook" | "serve" | "done";
+  crops: { berries: keyof typeof CROPS.berries | null; herbs: keyof typeof CROPS.herbs | null };
+  watered: Pair;
+  harvested: Pair;
+  ripeAt: Record<EventSeat, number | null>;
+  recipes: { berries: "tart" | "shortcake" | null; herbs: "hot" | "iced" | null };
+  served: Pair;
+};
+export type DeliveryRoute = {
+  number: number;
+  variant: number;
+  mode: "relaxed" | "timed";
+  guide: EventSeat;
+  stage: "pickup" | "carry" | "unpack" | "done";
+  stop: number;
+  waypoint: EventPoint | null;
+  started: number | null;
+  finished: number | null;
+  unpacked: Pair;
+  best: Record<number, number | undefined>;
+  map: { name: string; closed: { x: number; z: number; w: number; d: number }; start: EventPoint; stops: EventPoint[]; map: EventPoint[]; next: EventPoint | null } | null;
+};
+export type EventWork = { kind: "tray" | "lantern" | "water" | "basket" | "cup"; at: number };
+export type VillageEvents = {
+  festival: Festival | null;
+  harvest: Harvest | null;
+  route: DeliveryRoute | null;
+  lastFestival: { theme: FestivalTheme; number: number; at: number; image: string } | null;
+  eventWork: Partial<Record<EventSeat, EventWork>>;
+};

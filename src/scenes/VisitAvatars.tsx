@@ -1,3 +1,4 @@
+import { VillageEventProp } from "./VillageEventSets";
 import { serviceSeated } from "../../shared/bake-carry.mjs";
 import { Melody } from "./Melody";
 import { Suspense, useEffect, useMemo, useRef } from "react";
@@ -130,6 +131,7 @@ function KittyVisitor({ actor, bench, picnic }: VisitorProps) {
         />
       </mesh>
       <GroundShadow />
+      <VillageEventProp role={actor.id} />
       <group scale={0.78}>
         <primitive object={hero} dispose={null}>
           <Suspense fallback={null}>
@@ -186,6 +188,7 @@ function MelodyVisitor({ actor, bench, picnic }: VisitorProps) {
       rotation={initial.current.rotation}
     >
       <GroundShadow />
+      <VillageEventProp role={actor.id} />
       <Melody remote locomotion={locomotion} performance={actor.gesture} holdingCup={seated || actor.holding === "cup"} villageRole={actor.id} benchRole={bench ? actor.id : undefined} picnicRole={picnic ? actor.id : undefined} />
       <Html center position={[0, 2.27 * 0.78 + (seated ? 0.65 : 0.25), 0]} zIndexRange={[4, 0]}>
         <VillageSpeech role={actor.id} name={actor.name} />
