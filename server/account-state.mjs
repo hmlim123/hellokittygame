@@ -220,5 +220,5 @@ export function createAccountState({
     queue = work.catch(() => {});
     return work;
   }
-  return { authenticate, authenticateDigest, handle };
+  return { authenticate, authenticateDigest, handle, hasMelody: () => !!data.users.melody };
 }

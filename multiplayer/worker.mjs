@@ -1,3 +1,4 @@
+import { newVillageProjects, updateVillageProjects, villageProjectsView } from "../shared/village-projects.mjs";
 import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
 import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
 import { bakeCarryView, bakeJobsAvailable, bakePair, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
@@ -151,6 +152,7 @@ export class PrivateVillage extends DurableObject {
       },
     });
     this.journal = this.read("outing-journal") ?? [];
+    this.projects = this.read("village-projects") ?? newVillageProjects();
     this.room = this.read("room");
     if (this.room) {
       this.room.outing = restoreOuting(this.room.outing);
@@ -396,6 +398,7 @@ export class PrivateVillage extends DurableObject {
           bakeCarryAvailable: true,
           photoCheckAvailable: true,
           outingsAvailable: true,
+          villageProjectsAvailable: true,
           provider: "cloudflare",
           storage: "sqlite",
           freeTierCompatible: true,
@@ -422,6 +425,26 @@ export class PrivateVillage extends DurableObject {
         if (path === "/account/logout" || path === "/account/login")
           this.revokeSockets();
         return json(200, { ...result, togetherAvailable: true }, origin);
+      }
+      if (path === "/village-projects") {
+        if (!["GET", "POST"].includes(request.method)) return json(405, { error: "Method not allowed." }, origin);
+        if (!this.accounts.authenticate(secret)) return json(401, { error: "Sign in to open your village projects." }, origin);
+        const input = request.method === "POST" ? await body(request) : null;
+        const identity = this.accounts.authenticate(secret);
+        if (!identity) return json(401, { error: "Sign in again to open your village projects." }, origin);
+        if (input) {
+          const next = updateVillageProjects(this.projects, identity.role, input, {
+            now: Date.now(), journal: this.journal, melodyRegistered: this.accounts.hasMelody(),
+            room: input.roomId === this.room?.id ? this.room : null,
+          });
+          if (next !== this.projects) {
+            this.write("village-projects", next);
+            this.projects = next;
+            for (const player of [this.room?.host, this.room?.guest])
+              send(player?.socket, { type: "village-projects-changed" });
+          }
+        }
+        return json(200, villageProjectsView(this.projects, identity.role, this.journal), origin);
       }
       if (path === "/outing-journal") {
         const identity = this.accounts.authenticate(secret);

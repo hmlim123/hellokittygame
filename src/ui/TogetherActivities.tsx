@@ -17,6 +17,7 @@ import { ClueTrail, ClueTrailRoute } from "./ClueTrail";
 import { PetalMatch } from "./PetalMatch";
 import { BenchTea } from "./BenchTea";
 import { VillageMarket } from "./VillageMarket";
+import { VillageProjectEntries } from "./VillageProjects";
 import { useVillageAlbum } from "../game/village-album";
 import { openVillageAlbum } from "../game/village-album-entry";
 import { useGameStore } from "../game/store";
@@ -410,6 +411,7 @@ export function TogetherActivities() {
             <PetalMatch panelRef={petalPanel} initiallyOpen={pendingActivity === "petal"} />
           </>,
           village: <>
+            <VillageProjectEntries onOpen={() => setOptionsOpen(false)} />
             {marketAvailable && <ActivityAction pace="Multi-step" title="Little Village Market" description="Fill your partner’s order and hand over the parcel."
               disabled={disabled} onClick={() => { setOptionsOpen(false); setMarketOpen(true); }} />}
             <PostcardWalk />

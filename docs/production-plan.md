@@ -103,6 +103,28 @@ The draft uses the same two accounts, existing SQLite binding, and saved
 personal progress. The hosted visit on both players’ actual devices remains
 the acceptance check. [Existing Worker update](private-visits-setup.md#updating-an-existing-village-for-v37)
 
+## Shared village projects
+
+**Village projects** opens below the scene. The same four activities are
+available under **Activities → Village** during a visit.
+
+- **Together Corner** gives Nancy and Melody a shared spot by the café or in
+  Pip’s garden. Either can place or rearrange a bench, flowers, and lantern,
+  and frame one saved picnic photo from the journal.
+- **Surprise delivery** lets an account leave one wrapped cookie and a short
+  note at the other player’s door. The recipient can open it on a later visit.
+- **Market visitor orders** gives one player a conversation with the customer
+  and the other the packing job. Players can share clues in voice, chat, or
+  written clue cards. The jobs rotate after the customer is served.
+- **Rainy café window** has an indoor workbench with separate pastry and
+  lighting/sign jobs. The published display stays in the street-facing window
+  while a new display is being prepared.
+
+Projects use the existing authenticated visit service and free SQLite storage.
+They are stored on the village itself, so new invitations and service restarts
+preserve them. Phone browser emulation and a physical two-phone visit are
+tracked separately.
+
 ## Picnic and baking in the village
 
 The picnic’s cloth, cookies, tea and cup controls sit below the village scene.

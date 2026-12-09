@@ -89,6 +89,7 @@ interface Visits {
   meetup: Meetup | null;
   outingImages: Record<number, string>;
   journalChange: number;
+  projectsChange: number;
   outingAction(action: string, value?: string | number, extra?: { at: number; image?: string }): boolean;
   placeMeetup(point: { x: number; z: number }): boolean;
   replyMeetup(value: keyof typeof import("../../shared/picnic-outing.mjs").MEETUP_REPLIES): void;
@@ -613,6 +614,8 @@ function connect(server: string, hello: object) {
       if (s.outing && s.outing.id === m.id && s.outing.photos.includes(m.at) && validOutingPhoto(m.image)) {
         useVisitsStore.setState({ outingImages: { ...s.outingImages, [m.at]: m.image } });
       }
+    } else if (m.type === "village-projects-changed") {
+      useVisitsStore.setState((s) => ({ projectsChange: s.projectsChange + 1 }));
     } else if (m.type === "outing-journal-changed") {
       useVisitsStore.setState((s) => ({ journalChange: s.journalChange + 1 }));
     } else if (m.type === "correction" && villageWalkable(m.x, m.z)) {
@@ -731,6 +734,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   meetup: null,
   outingImages: {},
   journalChange: 0,
+  projectsChange: 0,
   outingAction(action, value, extra) {
     const s = get();
     return s.status === "online" && (s.outingsAvailable || action === "thumbnail" || action === "pause")

@@ -1209,6 +1209,131 @@ def play_house_visit(host, guest, ready, results):
     print('PASS Kitty and Melody share the actual house, move and wave inside, chat, reconnect, and walk back out',flush=True)
 
 
+def play_village_projects(host, guest, ready, results):
+    def dock(page):
+        return page.get_by_role('region', name='Village projects', exact=True)
+
+    def tap(page, label):
+        page.bring_to_front()
+        dock(page).get_by_role('button', name=label, exact=True).tap(timeout=30000)
+
+    def project(page, label):
+        page.bring_to_front()
+        current = dock(page).get_by_role('button', name='Close project', exact=True)
+        if current.is_visible():
+            current.tap()
+        tap(page, 'Village projects')
+        page.get_by_role('dialog', name='Village projects', exact=True).get_by_role('button', name=label, exact=True).tap()
+        expect(dock(page).get_by_role('heading', name=label, exact=True)).to_be_visible()
+
+    def pick(page, label, choice):
+        page.bring_to_front()
+        select = dock(page).get_by_label(label, exact=True)
+        value = select.evaluate('(el, label) => [...el.options].find(option => option.label === label)?.value', choice)
+        assert value is not None, (label, choice)
+        select.select_option(value, timeout=20000)
+        expect(select).to_have_value(value)
+
+    def walk(page, button, arrival):
+        page.bring_to_front()
+        action = dock(page).get_by_role('button', name=button, exact=True)
+        if action.is_visible():
+            action.tap()
+        arrival.wait_for(timeout=75000)
+
+    project(host, 'Together Corner')
+    pick(host, 'Our spot', 'In Pip’s garden')
+    project(guest, 'Together Corner')
+    expect(dock(guest).get_by_label('Our spot', exact=True)).to_have_value('garden')
+    for page in [host, guest]:
+        walk(page, 'Walk to our corner', dock(page).get_by_label('Bench', exact=True))
+    pick(host, 'Bench', 'Mint bench')
+    expect(dock(guest).get_by_label('Bench', exact=True)).to_have_value('mint')
+    pick(guest, 'Flowers', 'Lavender')
+    pick(guest, 'Lantern', 'Amber lantern')
+    expect(dock(host).get_by_label('Flowers', exact=True)).to_have_value('lavender')
+    expect(dock(host).get_by_label('Lantern', exact=True)).to_have_value('amber')
+    pick(host, 'Bench position', 'Right')
+    expect(dock(guest).get_by_label('Bench position')).to_have_value('right')
+    host.locator('#world').screenshot(path=str(results/'projects-garden-corner.png'))
+    print('PASS both phones decorate and rearrange the same in-village corner', flush=True)
+
+    for page in [host, guest]:
+        project(page, 'Market visitor orders')
+        walk(page, 'Walk to the market stall', dock(page).get_by_role('button', name='Welcome the next visitor', exact=True))
+    expect(dock(host).get_by_role('button', name='Welcome the next visitor')).to_be_enabled(timeout=75000)
+    tap(host, 'Welcome the next visitor')
+    tap(host, 'Ask about a pastry')
+    tap(host, 'Ask about a drink')
+    assert dock(guest).get_by_text('I’d love something tart and lemony.', exact=False).count() == 0
+    tap(host, 'Pass the order to Melody')
+    tap(host, 'Share written clues')
+    expect(dock(guest).get_by_text('I’d love something tart and lemony.', exact=False)).to_be_visible(timeout=75000)
+    pick(guest, 'Pastry', 'Lemon tarts')
+    pick(guest, 'Drink', 'Iced lemonade')
+    tap(guest, 'Pack the order')
+    expect(dock(guest).get_by_text('The pastry is right. Check the drink clue.')).to_be_visible()
+    pick(guest, 'Drink', 'Warm mint tea')
+    tap(guest, 'Pack the order')
+    expect(dock(host).get_by_text('Lemon tarts and warm mint tea are ready.', exact=True)).to_be_visible()
+    tap(host, 'Serve Hazel')
+    expect(dock(guest).get_by_text('Hazel enjoyed their order. 1 visitor served.', exact=True)).to_be_visible()
+    expect(dock(host).get_by_text('Melody takes the order. Nancy packs it.', exact=True)).to_be_visible()
+    print('PASS market roles, private clues, correction, physical basket handover and role rotation', flush=True)
+
+    for page in [host, guest]:
+        project(page, 'Rainy café window')
+        walk(page, 'Walk to the café door', dock(page).get_by_role('button', name='Make it rain', exact=True))
+    tap(host, 'Make it rain')
+    for page in [host, guest]:
+        tap(page, 'Step inside the café')
+        expect(page.locator('.village-landmark', has_text='Café window workshop')).to_be_visible()
+    tap(host, 'Start the window display')
+    pick(host, 'Left stand', 'Lemon tarts')
+    pick(host, 'Middle stand', 'Berry cookies')
+    pick(host, 'Right stand', 'Honey buns')
+    pick(guest, 'Window lights', 'Rose pink')
+    guest.bring_to_front()
+    dock(guest).get_by_label('Handwritten sign', exact=True).fill('Cookies for a rainy day')
+    tap(guest, 'Save lights and sign')
+    expect(dock(host).get_by_text('3 of 3 pastry stands ready · Lights and sign ready', exact=True)).to_be_visible()
+    guest.locator('#world').screenshot(path=str(results/'projects-cafe-workshop.png'))
+    tap(host, 'Open the shutters')
+    for page in [host, guest]:
+        tap(page, 'Step outside')
+        expect(dock(page).get_by_text('In the window now: “Cookies for a rainy day”', exact=True)).to_be_visible()
+        assert page.locator('canvas').count() == 1
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    host.locator('#world').screenshot(path=str(results/'projects-cafe-window-outside.png'))
+    print('PASS rainy café interior, live pastry and lighting jobs, display outside on both phones', flush=True)
+
+    guest_url = guest.url
+    guest.goto('about:blank')
+    project(host, 'Surprise delivery')
+    pick(host, 'Cookie', 'Cocoa cookie')
+    pick(host, 'Wrapping', 'Blue gingham')
+    dock(host).get_by_label('A note for Melody', exact=True).fill('One more tea party?')
+    tap(host, 'Wrap cookie')
+    walk(host, 'Walk to Melody’s door', dock(host).get_by_role('button', name='Leave parcel at the door', exact=True))
+    tap(host, 'Leave parcel at the door')
+    expect(dock(host).get_by_text('Your parcel is waiting at Melody’s door.', exact=True)).to_be_visible()
+    host.goto('about:blank')
+    guest.goto(guest_url)
+    ready(guest)
+    guest.get_by_role('button', name='Check doorstep parcel', exact=True).tap(timeout=30000)
+    walk(guest, 'Walk to my door', dock(guest).get_by_role('button', name='Open my parcel', exact=True))
+    tap(guest, 'Open my parcel')
+    expect(dock(guest).get_by_text('One more tea party?', exact=True)).to_be_visible()
+    expect(dock(guest).get_by_text('Cocoa cookie', exact=True)).to_be_visible()
+    guest.reload()
+    ready(guest)
+    guest.get_by_role('button', name='Back to the village ♡', exact=True).tap(timeout=30000)
+    project(guest, 'Surprise delivery')
+    tap(guest, 'My doorstep')
+    expect(dock(guest).get_by_text('One more tea party?', exact=True)).to_be_visible()
+    print('PASS doorstep delivery with the sender gone and the opened note still available after reload', flush=True)
+
+
 with socket.socket() as probe:
     probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
 SERVICE=f'http://127.0.0.1:{port}'
@@ -1231,7 +1356,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
                       '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
             host_browser=p.chromium.launch(**launch)
-            mixed_mobile = os.environ.get('KITTY_MIXED_MOBILE') and os.environ.get('KITTY_OUTING_ONLY')
+            mixed_mobile = os.environ.get('KITTY_MIXED_MOBILE') and (os.environ.get('KITTY_OUTING_ONLY') or os.environ.get('KITTY_PROJECTS_ONLY'))
             guest_browser=p.webkit.launch() if mixed_mobile else p.chromium.launch(**launch)
             phone = {'width':320,'height':568} if os.environ.get('KITTY_BAKE_ONLY') else {'width':390,'height':844}
             phone_options = dict(viewport=phone, is_mobile=True, has_touch=True, device_scale_factor=2)
@@ -1298,7 +1423,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 page.get_by_role('button',name='Back to the village ♡',exact=True).click()
                 print('Village controls returned',flush=True)
             def personal(page):return page.evaluate("Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('kitty-')&&!k.includes('visits')).sort().map(k=>[k,localStorage.getItem(k)]))")
-            nancy_seed = """if (!localStorage.getItem('kitty-world-v2')) {
+            nancy_seed = """if (location.protocol.startsWith("http") && !localStorage.getItem('kitty-world-v2')) {
                 localStorage.setItem('kitty-nancy-cozy-v1', JSON.stringify({
                     village:{greeted:['momo'], flowers:[true,false,false], placed:{welcome:'nook'}},
                     cookie:{stage:'served', packed:true},
@@ -1349,6 +1474,10 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             idle_start=time.monotonic();host.wait_for_timeout(2100)
             assert len([row for row in sent if row[0]>=idle_start])<=2,'Idle avatars must not send ten packets per second'
             print('PASS idle connection traffic stays quiet while movement and final stops remain immediate',flush=True)
+            if os.environ.get('KITTY_PROJECTS_ONLY'):
+                play_village_projects(host, guest, ready, results)
+                assert not errors, errors
+                raise SystemExit(0)
             if os.environ.get('KITTY_OUTING_ONLY'):
                 play_picnic_outing(host, guest, results)
                 assert not errors, errors

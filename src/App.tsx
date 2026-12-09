@@ -13,6 +13,7 @@ import { HomeControls, HomeCameraSwitch } from "./ui/HomeControls";
 import { useHomeMotion, homeGesture } from "./game/home-motion";
 import { FriendTalesPanel } from "./ui/FriendTales";
 import { VillageControls, VillageGuide, VillagePanel } from "./ui/Village";
+import { VillageProjectsDock } from "./ui/VillageProjects";
 import { VisitsPanel, VisitPresence } from "./ui/Visits";
 import { VillageSocial } from "./ui/VillageSocial";
 import { useVisitLifecycle, useVisitsStore } from "./game/visits";
@@ -689,6 +690,7 @@ export default function App() {
             )
           )}
         </div>
+        {mode === "village" && <VillageProjectsDock />}
         {mode === "room" ? (
           <div className="action-bar">
             <button
