@@ -1237,9 +1237,16 @@ def play_village_projects(host, guest, ready, results):
     def walk(page, button, arrival):
         page.bring_to_front()
         action = dock(page).get_by_role('button', name=button, exact=True)
+        action.or_(arrival).first.wait_for(timeout=30000)
         if action.is_visible():
             action.tap()
-        arrival.wait_for(timeout=75000)
+        try:
+            arrival.wait_for(timeout=75000)
+        except Exception:
+            print('Project walk', button, dock(page).inner_text(),
+                  page.locator('#world canvas').evaluate('(canvas) => ({x: canvas.dataset.villageX, z: canvas.dataset.villageZ, route: canvas.dataset.villageRoute})'),
+                  flush=True)
+            raise
 
     project(host, 'Together Corner')
     pick(host, 'Our spot', 'In Pip’s garden')

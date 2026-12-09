@@ -18,6 +18,7 @@ import { PetalMatch } from "./PetalMatch";
 import { BenchTea } from "./BenchTea";
 import { VillageMarket } from "./VillageMarket";
 import { VillageProjectEntries } from "./VillageProjects";
+import { useVillageProjects } from "../game/village-projects";
 import { useVillageAlbum } from "../game/village-album";
 import { openVillageAlbum } from "../game/village-album-entry";
 import { useGameStore } from "../game/store";
@@ -68,6 +69,7 @@ export function TogetherActivities() {
     [photo, setPhoto] = useState<SharedPhoto | null>(null),
     [notice, setNotice] = useState("");
   const outing = useOutingUI((s) => s.open);
+  const windowProjectOpen = useVillageProjects((s) => s.active === "window");
   const outingsAvailable = useVisitsStore((s) => s.outingsAvailable);
   const unfinishedOuting = useVisitsStore((s) => !!s.outing && !s.outing.saved);
   const rainSound = useGameStore((s) => s.cozy.rainSound);
@@ -298,7 +300,7 @@ export function TogetherActivities() {
           }}>
           Activities
         </button>
-        {partnerBaking && available && !picnic && !bakingOpen && !benchOccupied && !optionsOpen && (
+        {partnerBaking && !windowProjectOpen && available && !picnic && !bakingOpen && !benchOccupied && !optionsOpen && (
           <button className="activity-turn primary" disabled={disabled || !sceneReady} onClick={goBake}>Join at the café</button>
         )}
         {available && !optionsOpen && (clueWaiting || petalWaiting) && (
