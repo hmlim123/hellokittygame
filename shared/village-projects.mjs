@@ -3,7 +3,7 @@ import { atMarketSpot } from "./village-market.mjs";
 import { validOutingPhoto } from "./picnic-outing.mjs";
 
 export const CORNER_SITES = {
-  cafe: { label: "By the café", x: 4.55, z: -3.42 },
+  cafe: { label: "By the café", x: 9.48, z: -3.15 },
   garden: { label: "In Pip’s garden", x: 6.1, z: 7.28 },
 };
 export const PROJECT_DOORS = {

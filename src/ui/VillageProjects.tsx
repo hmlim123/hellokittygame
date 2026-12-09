@@ -53,8 +53,10 @@ function Walk({ point, children }: { point: { x: number; z: number }; children: 
   return <button type="button" className="primary" disabled={moving}
     onClick={() => {
       if (useVillageMotion.getState().walkTo(point)) {
-        useVillageProjects.setState({ route: { ...point, label: children.replace(/^Walk to /, "") } });
+        useVillageProjects.setState({ error: "", route: { ...point, label: children.replace(/^Walk to /, "") } });
         document.getElementById("world")?.scrollIntoView({ block: "nearest" });
+      } else {
+        useVillageProjects.setState({ error: "Couldn’t find a path from here. Move onto the path and try again." });
       }
     }}>
     {moving ? "Walking…" : children}

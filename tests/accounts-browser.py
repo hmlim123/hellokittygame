@@ -766,6 +766,31 @@ def play_picnic_outing(host, guest, results):
     expect(journal(host).get_by_text('Lavender in the garden', exact=True)).to_be_visible()
     expect(journal(host).get_by_role('img')).to_have_attribute('src', guest_image)
 
+    host.keyboard.press('Escape')
+    button(host, 'Visit the village').tap()
+    dock = host.get_by_role('region', name='Village projects', exact=True)
+    button(dock, 'Village projects').tap(timeout=45000)
+    projects = host.get_by_role('dialog', name='Village projects', exact=True)
+    button(projects, 'Together Corner').tap()
+    spot = dock.get_by_label('Our spot', exact=True)
+    spot.select_option('cafe')
+    expect(spot).to_have_value('cafe')
+    button(dock, 'Walk to our corner').tap(timeout=30000)
+    frame = dock.get_by_label('Framed picnic photo', exact=True)
+    frame.wait_for(timeout=75000)
+    frame.select_option(index=1)
+    picture = dock.get_by_role('img', name='The picnic photo framed in Together Corner', exact=True)
+    expect(picture).to_have_attribute('src', guest_image)
+    expect(picture).to_be_visible()
+    assert picture.evaluate('(img) => img.decode().then(() => img.naturalWidth > 0)')
+    placement = dock.get_by_label('Photo frame position', exact=True)
+    placement.select_option('right')
+    expect(placement).to_have_value('right')
+    host.locator('#world').screenshot(path=str(results/'projects-archived-picnic-frame.png'))
+    button(dock, 'Close project').tap()
+    button(host, '← Her room').tap()
+    print('PASS a real shared picnic photo can be framed and moved after the private visit closes', flush=True)
+
     # Move the app’s wall clock forward while keeping native touch and
     # rendering timers running on the browser’s real clock.
     for page, player in [(host, 'Nancy'), (guest, 'Melody')]:

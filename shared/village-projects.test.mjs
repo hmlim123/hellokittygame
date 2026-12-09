@@ -3,8 +3,9 @@ import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { marketSpot } from "./village-market.mjs";
 import {
-  CAFE_WINDOW_DOOR, newVillageProjects, updateVillageProjects, villageProjectsView,
+  CAFE_WINDOW_DOOR, CORNER_SITES, newVillageProjects, projectStand, updateVillageProjects, villageProjectsView,
 } from "./village-projects.mjs";
+import { VILLAGE_SPAWN, villagePath } from "./village-world.mjs";
 
 function fixture() {
   const image = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ";
@@ -24,6 +25,15 @@ function fixture() {
     view: (role) => villageProjectsView(state, role, journal),
   };
 }
+
+test("both seats can walk to either Together Corner site from the village entrance", () => {
+  for (const [name, site] of Object.entries(CORNER_SITES)) {
+    for (const role of ["host", "guest"]) {
+      const approach = projectStand({ x: site.x, z: site.z + 1 }, role);
+      assert.ok(villagePath(VILLAGE_SPAWN, approach).length, `${role} should reach the ${name} corner`);
+    }
+  }
+});
 
 test("two players place and rearrange furniture and frame an archived picnic photo independently", () => {
   const { play, view, image } = fixture();
