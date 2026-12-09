@@ -240,6 +240,8 @@ function MarketOrder({ order, role, busy }: { order: NonNullable<ProjectsView["m
           {order.asked[0] ? "Ask about a drink" : "Ask about a pastry"}
         </ProjectPrimary> : <ProjectPrimary disabled={busy}
           onClick={() => void save({ action: "market-pass", number })}>Pass the order to {name(otherPlayer(role))}</ProjectPrimary>}
+        {!order.asked.some(Boolean) && <button type="button" disabled={busy}
+          onClick={() => void save({ action: "market-ask", number, question: 1 })}>Ask about a drink</button>}
         <button type="button" disabled={busy || order.pinned || !order.asked.every(Boolean)}
           onClick={() => void save({ action: "market-pin", number })}>{order.pinned ? "Clues shared ✓" : "Share written clues"}</button>
       </div>
@@ -314,6 +316,7 @@ function WindowJobs({ draft, role, busy }: { draft: WindowDisplay; role: Seat; b
   const [light, setLight] = useState<Light>(draft.light ?? "honey");
   const [sign, setSign] = useState(draft.sign);
   const ready = draft.pastries.every(Boolean) && draft.light && draft.sign;
+  const edited = draft.sign !== sign.trim() || draft.light !== light;
   return <>
     {role === draft.baker ? <fieldset disabled={busy}>
       <legend>Arrange the pastry stands</legend>
@@ -335,9 +338,9 @@ function WindowJobs({ draft, role, busy }: { draft: WindowDisplay; role: Seat; b
             onChange={(e) => setSign(e.currentTarget.value)} /></label>
         </div>
       </fieldset>
-      {ready && draft.sign !== sign.trim() && <button type="button" disabled={busy || !sign.trim()}
-        onClick={() => void save({ action: "window-sign", number: draft.number, light, sign })}>Update sign</button>}
-      {!ready && <ProjectPrimary disabled={busy || !sign.trim() || (draft.sign === sign.trim() && draft.light === light)}
+      {ready && edited && <button type="button" disabled={busy || !sign.trim()}
+        onClick={() => void save({ action: "window-sign", number: draft.number, light, sign })}>Update lights and sign</button>}
+      {!ready && edited && <ProjectPrimary disabled={busy || !sign.trim()}
         onClick={() => void save({ action: "window-sign", number: draft.number, light, sign })}>Save lights and sign</ProjectPrimary>}
     </div>}
     <p role="status">{draft.pastries.filter(Boolean).length} of 3 pastry stands ready · {draft.light ? "Lights and sign ready" : `Waiting for ${name(otherPlayer(draft.baker))}’s lights and sign`}</p>

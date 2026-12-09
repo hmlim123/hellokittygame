@@ -256,12 +256,19 @@ function DeliveryPanel({ view, role, busy }: Props) {
   </>;
   const guide = role === route.guide;
   const path = DELIVERY_ROUTES[route.variant];
+  const nextPin = route.map?.next;
   const act = (action: string, fields: Record<string, string | number> = {}) => save({ action, number: route.number, ...fields });
   const elapsed = route.started ? Math.max(0, now - route.started) : 0;
   return <>
     <p>{name(route.guide)} reads the map. {name(other(route.guide))} carries the basket.</p>
     {route.mode === "timed" && !!route.started && <p>{Math.ceil(elapsed / 1000)}s elapsed · {elapsed <= ROUTE_LIMIT ? "Try to finish within 85s" : "Keep going to finish your delivery"}</p>}
-    {guide && route.map && route.stage !== "unpack" && <ProjectDetails label="Route map"><RouteMap map={route.map} /></ProjectDetails>}
+    {guide && route.map && route.stage !== "unpack" && <ProjectDetails label="Route map">
+      <RouteMap map={route.map} />
+      {route.stage === "carry" && !route.waypoint && <div className="project-buttons">
+        {route.map.map.map((point) => <button type="button" key={point.label} disabled={busy}
+          onClick={() => void act("route-guide", { label: point.label, stop: route.stop })}>Pin {point.label}</button>)}
+      </div>}
+    </ProjectDetails>}
     {route.stage === "pickup" ? guide ? <p role="status">Waiting for {name(other(role))} to pick up the basket.</p> :
       <Station place={path.start} role={role}>
         <ProjectPrimary disabled={busy} onClick={() => void act("route-pickup")}>Pick up the delivery basket</ProjectPrimary>
@@ -272,10 +279,10 @@ function DeliveryPanel({ view, role, busy }: Props) {
       </Station> : <>
         <p>Stop {route.stop + 1} of {path.stops.length}</p>
         {guide ? route.waypoint ? <p role="status">Pin sent for {route.waypoint.label}. Guide {name(other(role))} around the puddle.</p> :
-          route.map?.next ? <ProjectPrimary disabled={busy}
+          nextPin ? <ProjectPrimary disabled={busy}
             aria-description="Send this map pin to your partner"
-            onClick={() => void act("route-guide", { label: route.map!.next!.label, stop: route.stop })}>
-            {route.map.next.label}
+            onClick={() => void act("route-guide", { label: nextPin.label, stop: route.stop })}>
+            {nextPin.label}
           </ProjectPrimary> : null :
           route.waypoint ? <Station place={route.waypoint} role={role}>
             <ProjectPrimary disabled={busy}

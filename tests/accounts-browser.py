@@ -1523,7 +1523,7 @@ def play_village_events(host, guest, results):
         expect(dock(page).get_by_text('Timed delivery', exact=False)).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     guest.bring_to_front()
-    page_card = dock(guest).locator('li').filter(has=dock(guest).get_by_role('heading', name='Lantern tea party', exact=True))
+    page_card = dock(guest).locator('li').filter(has=guest.get_by_role('heading', name='Lantern tea party', exact=True))
     page_card.get_by_role('button', name='View photo', exact=True).tap()
     expect(page_card.get_by_role('img')).to_be_visible()
     page_card.get_by_role('button', name='Pin to Together Corner', exact=True).tap()
