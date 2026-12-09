@@ -46,7 +46,7 @@ export type DeliveryRoute = {
   best: Record<number, number | undefined>;
   map: { name: string; closed: { x: number; z: number; w: number; d: number }; start: EventPoint; stops: EventPoint[]; map: EventPoint[]; next: EventPoint | null } | null;
 };
-export type EventWork = { kind: "tray" | "lantern" | "water" | "basket"; at: number };
+export type EventWork = { kind: "tray" | "lantern" | "water" | "basket" | "cup"; at: number };
 export type VillageEvents = {
   festival: Festival | null;
   harvest: Harvest | null;

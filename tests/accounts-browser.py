@@ -1404,6 +1404,10 @@ def play_village_events(host, guest, results):
         page.bring_to_front()
         dock(page).get_by_label(field, exact=True).select_option(value)
 
+    open_project(host, 'Together Corner')
+    select(host, 'Our spot', 'garden')
+    expect(dock(host).get_by_label('Our spot', exact=True)).to_have_value('garden')
+    tap(host, 'Close project')
     together = host.get_by_role('group', name='Play together', exact=True)
     host.bring_to_front()
     together.get_by_role('button', name='Plan a festival together', exact=True).tap(timeout=30000)
@@ -1431,13 +1435,13 @@ def play_village_events(host, guest, results):
         station(page, 'Picnic table', 'Raise my festival cup')
         tap(page, 'Raise my festival cup')
     for page in [host, guest]:
-        station(page, 'Festival plaza', 'Ready for our photo')
+        station(page, 'Together Corner', 'Ready for our photo')
     tap(host, 'Ready for our photo')
     tap(guest, 'Ready for our photo')
     for page in [host, guest]:
-        photo = dock(page).get_by_role('img', name='Nancy and Melody in the festival plaza')
+        photo = dock(page).get_by_role('img', name='Nancy and Melody at their festival')
         expect(photo).to_be_visible(timeout=23000)
-        assert photo.evaluate('(img) => img.decode().then(() => img.naturalWidth > 0)')
+        assert photo.evaluate('(img) => img.decode().then(() => Math.abs(img.naturalWidth / img.naturalHeight - 1.28) < .035)')
     guest.locator('.village-event-photo').screenshot(path=str(results/'festival-keepsake.png'))
     print('PASS paired festival setup, both customer orders, picnic toast and saved in-village group photo', flush=True)
 

@@ -152,7 +152,8 @@ export function VillageEventProp({ role }: { role: Seat }) {
     const now = visitTime() + useVisitsStore.getState().clockOffset;
     const age = event ? now - event.at : Infinity;
     prop.current.visible = carrier || (age >= 0 && age < 8500);
-    prop.current.position.y = 0.72 + (reduced ? 0 : Math.sin(now / 170) * 0.022);
+    const lifted = kind === "cup" && !reduced ? Math.sin(Math.min(1, Math.max(0, age / 1800)) * Math.PI) * 0.21 : 0;
+    prop.current.position.y = 0.72 + lifted + (reduced ? 0 : Math.sin(now / 170) * 0.022);
   });
   if (!kind) return null;
   return <group ref={prop} position={[0, 0.72, 0.47]} visible={false}>
@@ -161,6 +162,9 @@ export function VillageEventProp({ role }: { role: Seat }) {
     </RoundedBox> : kind === "water" ? <>
       <mesh><cylinderGeometry args={[0.13, 0.11, 0.19, 14]} /><meshStandardMaterial color="#8bc8c5" /></mesh>
       <mesh position={[0.15, 0.07, 0]} rotation={[0, 0, -0.9]}><cylinderGeometry args={[0.033, 0.043, 0.22, 10]} /><meshStandardMaterial color="#8bc8c5" /></mesh>
+    </> : kind === "cup" ? <>
+      <mesh position={[0, 0.086, 0]}><cylinderGeometry args={[0.094, 0.069, 0.17, 18]} /><meshStandardMaterial color="#f0cada" /></mesh>
+      <mesh position={[0, 0.172, 0]}><cylinderGeometry args={[0.079, 0.079, 0.008, 16]} /><meshStandardMaterial color="#bdd18c" /></mesh>
     </> : kind === "basket" ? <>
       <RoundedBox args={[0.37, 0.17, 0.28]} radius={0.045}><meshStandardMaterial color="#bd8a68" /></RoundedBox>
       <mesh position={[0, 0.1, 0.009]}><torusGeometry args={[0.128, 0.027, 8, 18, Math.PI]} /><meshStandardMaterial color="#a47b65" /></mesh>

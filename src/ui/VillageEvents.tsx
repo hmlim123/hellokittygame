@@ -54,7 +54,7 @@ function FestivalPanel({ view, role, busy }: Props) {
     return <FestivalRound key={festival.number} festival={festival} role={role} busy={busy} />;
   return <>
     {view.lastFestival && <figure className="village-event-photo">
-      <img src={view.lastFestival.image} alt="Nancy and Melody in the festival plaza" />
+      <img src={view.lastFestival.image} alt="Nancy and Melody at their festival" />
       <figcaption>{FESTIVALS[view.lastFestival.theme].title}</figcaption>
       <a href={view.lastFestival.image} download={`nancy-and-melody-festival-${view.lastFestival.number}.jpg`}>Download our photo</a>
     </figure>}

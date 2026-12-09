@@ -275,7 +275,7 @@ function routeAction(current, input, role, room, now) {
 }
 
 const visibleWork = {
-  "festival-menu": "tray", "festival-decor": "lantern", "festival-serve": "tray", "festival-toast": "tray", "harvest-water": "water",
+  "festival-menu": "tray", "festival-decor": "lantern", "festival-serve": "tray", "festival-toast": "cup", "harvest-water": "water",
   "harvest-pick": "basket", "harvest-cook": "tray", "harvest-serve": "tray", "route-pickup": "basket", "route-unpack": "basket",
 };
 export function updateVillageEvent(state, role, input, { room, now }) {
