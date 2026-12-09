@@ -148,6 +148,26 @@ The projects use the existing private village service and checkpoint storage.
 Automated checks cover both accounts on phone-sized viewports. Physical-phone
 verification is tracked separately.
 
+## Playing together on phones
+
+Village projects share a step bar with progress, both roles, and one main
+action. It stays in view above the choices while the player scrolls. Recipes,
+growing options, and the navigator’s map open from details. The café,
+picnic, photo album, Hide & Dash, and box puzzle also show progress in their
+activity controls.
+
+The **Come here** marker can be placed on a walkable spot or at the approach to
+a village landmark. **On my way** replies in one tap and **Walk to marker**
+gives the recipient a route. The wide camera keeps nearby partners in view
+while they walk. Auto framing focuses the festival tray and picnic toast,
+and the photo countdown uses its planned composition.
+
+The picker offers quick activities, longer evenings, and projects in
+progress, with estimated times and jobs. The shared scrapbook keeps up to
+60 completed festival, garden, and delivery memories. Older saved
+completions are included where the existing village record has them. Photos
+load on request, and either account can pin a memory to Together Corner.
+
 ## Picnic and baking in the village
 
 The picnic’s cloth, cookies, tea and cup controls sit below the village scene.

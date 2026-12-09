@@ -1,0 +1,40 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { newVillageProjects, updateVillageProjects, villageProjectsView } from "./village-projects.mjs";
+import { recordVillageMemories, villageMemoryPhoto, villageMemories } from "./village-scrapbook.mjs";
+
+const image = "data:image/jpeg;base64,/9j/AAAA";
+const previousFestival = { theme: "lantern", number: 1, at: 1000, image };
+
+test("older completed events migrate, keep their photos after a new festival, and can be pinned by either role", () => {
+  const legacy = {
+    ...newVillageProjects(),
+    lastFestival: previousFestival,
+    harvest: { stage: "done", number: 1, crops: { berries: "blueberry", herbs: "mint" }, recipes: { berries: "shortcake", herbs: "iced" } },
+    route: { stage: "done", number: 1, variant: 0, mode: "timed", started: 1000, finished: 22000 },
+  };
+  legacy.corner.site = "garden";
+  const second = recordVillageMemories(legacy, { ...legacy, lastFestival: { theme: "berry", number: 2, at: 30000, image } }, 30000);
+  assert.deepEqual(villageMemories(second).map((entry) => entry.id), ["festival-2", "route-1", "festival-1", "harvest-1"]);
+  assert.equal(villageMemoryPhoto(second, "festival-1"), image);
+  assert.equal(villageMemoryPhoto(second, "route-1"), null);
+  const context = { now: 40000, journal: [] };
+  const pinned = updateVillageProjects(second, "guest", { action: "scrapbook-pin", value: "festival-1" }, context);
+  const view = villageProjectsView(pinned, "host", []);
+  assert.equal(view.pinnedMemory.image, image);
+  assert.equal(view.pinnedMemory.id, "festival-1");
+  assert.ok(view.memories.every((entry) => !("image" in entry)));
+  assert.throws(() => updateVillageProjects(pinned, "host", { action: "scrapbook-pin", value: "invented" }, context), /saved memory/);
+  const cleared = updateVillageProjects(pinned, "host", { action: "scrapbook-pin", value: null }, context);
+  assert.equal(villageProjectsView(cleared, "guest", []).pinnedMemory, null);
+});
+
+test("the timeline is bounded and retains an older pinned memory", () => {
+  const state = newVillageProjects();
+  state.scrapbook = Array.from({ length: 61 }, (_, index) => ({ id: `route-${index}`, at: index, kind: "route" }));
+  state.corner.memory = "route-0";
+  const recent = villageMemories(state);
+  assert.equal(recent.length, 60);
+  assert.equal(recent[0].id, "route-60");
+  assert.equal(recent.at(-1).id, "route-0");
+});

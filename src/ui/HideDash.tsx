@@ -1,3 +1,4 @@
+import { ActivityProgress } from "./ActivityDock";
 import { PlayTogetherCard, RoundOptions } from "./PlayTogether";
 import { useEffect, useState } from "react";
 import {
@@ -144,6 +145,7 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
           <span className="hide-dash-phase">{title[round.phase]}</span>
           {round.endAt > 0 && <time aria-label={`${remaining} seconds left`}>{remaining}s</time>}
         </div>
+        <ActivityProgress value={["invite", "hiding", "seeking", "chase", "result"].indexOf(round.phase)} total={4} label="Hide & Dash progress" />
         {round.phase === "invite" ? <PlayTogetherCard>
           <p role="status">{online ? message.invite : "Reconnecting your visit…"}</p>
           {invited && <>

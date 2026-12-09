@@ -255,3 +255,13 @@ dialog.activity-picker {
 @media (max-width: 520px) {
   .play-together-card > strong { font-size: .75rem; }
 }
+
+.activity-time-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.activity-time-tabs button { min-height: 44px; flex: 1 1 100px; font-size: .81rem; }
+.activity-time-tabs button[aria-pressed="true"] { background: #f1dfec; border-color: #a47596; }
+.activity-card .activity-estimate { color: #68465f; font-weight: 650; }

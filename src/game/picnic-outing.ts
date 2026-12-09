@@ -1,8 +1,10 @@
+import { deliveryWalkableFor } from "./village-projects";
+import { villagePath } from "../../shared/village-world.mjs";
 import { create } from "zustand";
 import { OUTING_SPOTS, outingSeat } from "../../shared/picnic-outing.mjs";
 import { useGameStore } from "./store";
 import { useVillageAlbum } from "./village-album";
-import { useVillageMotion, type VillagePoint } from "./village-motion";
+import { canTapVillage, useVillageMotion, type VillagePoint } from "./village-motion";
 import { useVisitsStore } from "./visits";
 
 export type OutingPose = keyof typeof import("../../shared/picnic-outing.mjs").OUTING_POSES;
@@ -36,11 +38,12 @@ export type Meetup = VillagePoint & {
   reply: keyof typeof import("../../shared/picnic-outing.mjs").MEETUP_REPLIES | null;
 };
 
-export const useOutingUI = create<{ open: boolean; placing: boolean; invalidMarker: boolean; wideCafe: boolean }>(() => ({
+export const useOutingUI = create<{ open: boolean; placing: boolean; invalidMarker: boolean; wideCafe: boolean; wideVillage: boolean }>(() => ({
   open: false,
   placing: false,
   invalidMarker: false,
   wideCafe: false,
+  wideVillage: false,
 }));
 
 export function openPicnicOuting(walk = false) {
@@ -64,7 +67,17 @@ export function villageGroundTap(point: VillagePoint) {
   if (!useOutingUI.getState().placing) return useVillageMotion.getState().walkTo(point);
   const game = useGameStore.getState();
   if (game.panel || game.dialogue || game.viewOnly || !game.sceneReady) return false;
-  const placed = useVisitsStore.getState().placeMeetup(point);
+  const visit = useVisitsStore.getState();
+  const peer = visit.players.find((player) => player.id !== visit.role && player.connected && player.area === "village");
+  const placed = !!peer && !!villagePath(peer, point, (x, z) => deliveryWalkableFor(peer.id, x, z)).length &&
+    visit.placeMeetup(point);
   useOutingUI.setState({ placing: !placed, invalidMarker: !placed });
   return placed;
+}
+
+/** A landmark places its marker on its approach point, clear of the object. */
+export function markVillageLandmark(point: VillagePoint, delta = 0) {
+  if (!useOutingUI.getState().placing || !canTapVillage(delta)) return false;
+  villageGroundTap(point);
+  return true;
 }

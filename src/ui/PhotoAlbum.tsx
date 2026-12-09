@@ -230,7 +230,7 @@ export function PhotoAlbum() {
       )}
       {!remaining.length && !busy && <AlbumFinish draft={draft} practice={practice} host={!practice && role === "host"} />}
       </ActivitySheet>
-      <ActivityDock cue={capturing ? elapsed < 3 ? `Photo in ${count}…` : "Hold that pose."
+      <ActivityDock progress={{ value: 3 - remaining.length, total: 3, label: "Photo album progress" }} cue={capturing ? elapsed < 3 ? `Photo in ${count}…` : "Hold that pose."
         : ownReady ? "Waiting for your partner." : !onMarks ? "Choose a marked spot." : undefined}>
         {(practice || newShutter || !dresser) &&
           <button type="button" className={current && nextShoot ? "" : "primary"} disabled={!canShoot} onClick={shutter}>

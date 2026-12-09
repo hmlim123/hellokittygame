@@ -1,5 +1,5 @@
 import { CafeCameraButton } from "./PicnicOuting";
-import { ActivityDock, ActivitySheet, StageCaption } from "./ActivityDock";
+import { ActivityDock, ActivityProgress, ActivitySheet, StageCaption } from "./ActivityDock";
 import { RoundOptions } from "./PlayTogether";
 import { clearTogetherActivity } from "../game/together-checkpoint";
 import { playActivitySound } from "../game/cozy-audio";
@@ -108,7 +108,7 @@ export function VillagePicnic() {
       </div>
       {complete && <h3>{practice ? "Your practice picnic is ready." : "A little picnic, made together ♡"}</h3>}
       </ActivitySheet>
-      <ActivityDock>
+      <ActivityDock progress={{ value: laid.filter(Boolean).length, total: 3, label: "Picnic table progress" }}>
         {next >= 0 && contribution(next)}
         <button className={complete ? "primary" : undefined} disabled={arriving || !laid[2] || sipping || (!practice && (status !== "online" || busy))}
           onClick={raiseCup}>{together ? "Cheers" : "Raise your cup"}</button>
@@ -193,6 +193,7 @@ export function VillageBaking() {
           useVillageMotion.setState({ baking: null });
           if (!practice) clearTogetherActivity(useVisitsStore.getState(), "cafe");
         }}>Leave the counter</button></RoundOptions>
+      <ActivityProgress value={Object.keys(STEPS).indexOf(shown)} total={Object.keys(STEPS).length - 1} label="Café recipe progress" />
       <ol className="cafe-steps" aria-label="Recipe progress">
         {(Object.keys(STEPS) as CafePhase[]).map((step, index, steps) => (
           <li key={step} aria-current={shown === step ? "step" : undefined}

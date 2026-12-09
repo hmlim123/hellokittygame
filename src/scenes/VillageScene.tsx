@@ -1,11 +1,11 @@
-import { festivalPhotoPlace } from "../../shared/village-events.mjs";
+import { EVENT_PLACES, festivalPhotoPlace } from "../../shared/village-events.mjs";
 import { FestivalPicnicTray, HarvestPicnicFood, VillageEventLandmarks, VillageEventProp } from "./VillageEventSets";
 import { CafeWindowWorkshop, DoorstepParcels, GlowingCafeWindow, MarketVisitorDisplay, TogetherCornerSet, WindowVisitor } from "./VillageProjectSets";
 import { deliveryWalkable, useVillageProjects } from "../game/village-projects";
 import { CAFE_WINDOW_DOOR, CORNER_SITES, nearProject } from "../../shared/village-projects.mjs";
 import { MeetupMarker, PicnicOutingScene } from "./PicnicOutingScene";
 import { OUTING_SPOTS, atOutingSeat } from "../../shared/picnic-outing.mjs";
-import { useOutingUI, villageGroundTap, walkToOuting } from "../game/picnic-outing";
+import { useOutingUI, markVillageLandmark, villageGroundTap, walkToOuting } from "../game/picnic-outing";
 import { BakeCarryScene } from "./BakeCarryScene";
 import { carrierStop, ovenBaker, serviceSeated } from "../../shared/bake-carry.mjs";
 import { VILLAGE_PATHS, VILLAGE_PAVING } from "../../shared/village-world.mjs";
@@ -35,6 +35,7 @@ import {
   VILLAGE_ACTIONS,
   VILLAGE_OBSTACLES,
   VILLAGE_PICNIC,
+  villageApproach,
   moveVillage,
   villagePath,
 } from "../game/village";
@@ -100,6 +101,8 @@ function House({ cafe = false, night = false }: { cafe?: boolean; night?: boolea
     <group
       position={[x, 0, -6]}
       onClick={(e) => {
+        const target = VILLAGE_ACTIONS.find((action) => action.id === id)!;
+        if (markVillageLandmark(target, e.delta)) { e.stopPropagation(); return; }
         if (canTapLandmark(e.delta)) {
           e.stopPropagation();
           const visit = useVisitsStore.getState();
@@ -107,8 +110,7 @@ function House({ cafe = false, night = false }: { cafe?: boolean; night?: boolea
             openVillageBaking();
             return;
           }
-          const o = VILLAGE_ACTIONS.find((o) => o.id === id)!;
-          useVillageMotion.getState().walkTo(o, id);
+          useVillageMotion.getState().walkTo(target, id);
         }
       }}
     >
@@ -257,6 +259,7 @@ function GardenBed({ index }: { index: number }) {
     <group
       position={[x, 0, 5.7]}
       onClick={(e) => {
+        if (markVillageLandmark({ x, z: 3.95 }, e.delta)) { e.stopPropagation(); return; }
         if (canTapLandmark(e.delta)) {
           e.stopPropagation();
           useVillageMotion.getState().walkTo({ x, z: 3.95 }, "flowers" + index);
@@ -380,6 +383,7 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
       ref={group}
       position={[o.x, 0, o.z]}
       onClick={(e) => {
+        if (markVillageLandmark(villageApproach(o), e.delta)) { e.stopPropagation(); return; }
         if (canTapLandmark(e.delta)) {
           e.stopPropagation();
           useVillageMotion.getState().walkTo(o, id);
@@ -399,6 +403,7 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
           <button
             className="village-friend-label"
             onClick={(event) => {
+              if (markVillageLandmark(villageApproach(o))) return;
               if (event.detail && !canTapLandmark()) return;
               if (Math.hypot(p.x - o.x, p.z - o.z) < 1.9) actInVillage(id);
               else useVillageMotion.getState().walkTo(o, id);
@@ -461,6 +466,7 @@ function PicnicTable() {
     <group
       position={[-5.5, 0, 5.8]}
       onClick={(e) => {
+        if (markVillageLandmark(VILLAGE_PICNIC, e.delta)) { e.stopPropagation(); return; }
         if (canTapLandmark(e.delta)) {
           e.stopPropagation();
           if (useOutingUI.getState().open && useVisitsStore.getState().outing?.spot === "table") walkToOuting();
@@ -515,6 +521,9 @@ function BakingCounter() {
   const together = useVisitsStore((s) => !!s.role && s.togetherAvailable);
   return (
     <group position={[VILLAGE_BAKING.x, 0, VILLAGE_BAKING.z - 0.23]} onClick={(event) => {
+      if (markVillageLandmark(villageBakingSpot(useVisitsStore.getState().role ?? "host"), event.delta)) {
+        event.stopPropagation(); return;
+      }
       if (!canTapLandmark(event.delta)) return;
       event.stopPropagation();
       if (useVillageMotion.getState().baking) return;
@@ -566,6 +575,7 @@ function VillageMarketStall() {
   const parcels = role === "host" ? [market.partnerHanded, market.own.handed] : [market.own.handed, market.partnerHanded];
   return (
     <group position={[MARKET_STALL.x, 0, MARKET_STALL.z]} onClick={(event) => {
+      if (markVillageLandmark(marketSpot(role), event.delta)) { event.stopPropagation(); return; }
       if (!canTapLandmark(event.delta)) return;
       event.stopPropagation();
       useVillageMotion.getState().walkTo(marketSpot(role));
@@ -920,7 +930,23 @@ function Player() {
     const cornerFocus = spot && !motion.path.length && projects.active === "corner" &&
       nearProject(p, { x: spot.x, z: spot.z + 1 }, 1.5) ? spot : null;
     const windowFocus = !motion.path.length && projects.active === "window" && nearProject(p, CAFE_WINDOW_DOOR);
-    const projectFocus = festivalPhoto ? new THREE.Vector3(festivalPhoto.x, 1.05, festivalPhoto.z - 0.12) : inside ? new THREE.Vector3(7, 1.04, -5.85) :
+    const partner = villagePartner(visit);
+    const eventNow = visitTime() + visit.clockOffset;
+    const work = projects.view?.eventWork;
+    const recent = (kind: "tray" | "cup") => [work?.host, work?.guest].some((item) =>
+      item?.kind === kind && eventNow >= item.at && eventNow - item.at < 5600);
+    const still = !motion.path.length && locomotion.current.speed < 0.08;
+    const stallFocus = still && projects.active === "festival" && !!festival
+      && nearProject(p, EVENT_PLACES.stall, 1.6) && recent("tray");
+    const toastFocus = still && partner && (projects.active === "festival" && recent("cup") || (seated && moment?.action === "highfive" && togetherElapsed(moment, visit.clockOffset) < 4))
+      && nearProject(p, EVENT_PLACES.picnic, 1.9) && nearProject(partner, EVENT_PLACES.picnic, 1.9);
+    const bothTarget = partner && new THREE.Vector3((p.x + partner.x) / 2, 1.02, (p.z + partner.z) / 2);
+    const shooting = !!photoPartner || (festivalPhoto && festival?.photoAt && eventNow < festival.photoAt + 12000);
+    const wideView = useOutingUI.getState().wideVillage && !shooting && !inside && !shot && !visit.hideDash?.endAt;
+    const projectFocus = wideView ? bothTarget || new THREE.Vector3(p.x, 0.9, p.z) :
+      toastFocus ? bothTarget || null :
+      stallFocus ? new THREE.Vector3(EVENT_PLACES.stall.x, 0.98, EVENT_PLACES.stall.z - 0.48) :
+      festivalPhoto ? new THREE.Vector3(festivalPhoto.x, 1.05, festivalPhoto.z - 0.12) : inside ? new THREE.Vector3(7, 1.04, -5.85) :
       windowFocus ? new THREE.Vector3(7, 1.28, -4.2) :
       cornerFocus ? new THREE.Vector3(cornerFocus.x, 0.72, cornerFocus.z + 0.34) : null;
     const target = projectFocus ?? (shot && albumAtMark
@@ -941,12 +967,15 @@ function Player() {
       target,
       reduced ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 8),
     );
-    camera.position.copy(follow.current).add(festivalPhoto ? new THREE.Vector3(1.1, 4.6, 10.2) : inside ? new THREE.Vector3(0.25, 3.6, 10.2) : shot && albumAtMark
+    camera.position.copy(follow.current).add(wideView ? new THREE.Vector3(0.2, 8.8, 10.2) : toastFocus || stallFocus ? new THREE.Vector3(0.6, 5.1, 10.2) : festivalPhoto ? new THREE.Vector3(1.1, 4.6, 10.2) : inside ? new THREE.Vector3(0.25, 3.6, 10.2) : shot && albumAtMark
       ? new THREE.Vector3(0.3, 5.4, 9 * shot.side)
       : new THREE.Vector3(focusFood ? 1.4 : 0, focusFood ? 7.8 : 7.2, 10.2));
     camera.lookAt(follow.current);
     const cam = camera as THREE.OrthographicCamera;
-    const zoom = projectFocus ? Math.min(size.width / 4.5, size.height / (inside ? 3.05 : 3.95)) : composition
+    const wideX = partner ? Math.abs(p.x - partner.x) : 0;
+    const wideZ = partner ? Math.abs(p.z - partner.z) : 0;
+    const zoom = wideView ? Math.min(size.width / Math.max(6.8, wideX + 3), size.height / Math.max(5.7, wideZ * 0.68 + 3.4)) :
+      projectFocus ? Math.min(size.width / 4.5, size.height / (inside ? 3.05 : 3.95)) : composition
       ? Math.min(size.width / (composition.frame === 1 ? 5.4 : 4.1),
           size.height / (composition.frame === 1 ? 3.95 : 3.25))
       : cafeFocus === "icing" || cafeFocus === "oven" ? Math.min(size.width / 3.18, size.height / 3.25)
@@ -955,7 +984,7 @@ function Player() {
       : focusFood ? Math.min(size.width / 3.78, size.height / 3.8)
       : Math.min(size.width / 5, (size.height - 110) / 5.4);
     if (Math.abs(cam.zoom - zoom) > 0.01) {
-      cam.zoom = cafeFocus && !reduced
+      cam.zoom = (cafeFocus || wideView || stallFocus || toastFocus) && !reduced
         ? THREE.MathUtils.lerp(cam.zoom, zoom, 1 - Math.exp(-Math.min(dt, 0.1) * 9)) : zoom;
       cam.updateProjectionMatrix();
     }
@@ -963,6 +992,7 @@ function Player() {
       gl.domElement.dataset.playerCharacter = "kitty";
     gl.domElement.dataset.village = "true";
     gl.domElement.dataset.cafeCamera = cafeFocus;
+    gl.domElement.dataset.villageCamera = wideView ? "wide" : stallFocus ? "tray" : toastFocus ? "toast" : "auto";
     gl.domElement.dataset.outingSpot = outingHere && outing?.spot ? outing.spot : "";
     gl.domElement.dataset.outingFrame = outingFrame;
     gl.domElement.dataset.villageX = String(p.x);

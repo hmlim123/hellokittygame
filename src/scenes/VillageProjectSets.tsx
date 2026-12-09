@@ -1,3 +1,4 @@
+import { markVillageLandmark } from "../game/picnic-outing";
 import { visitTime } from "../game/visit-clock";
 import { useVisitsStore } from "../game/visits";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -103,10 +104,12 @@ function PicnicPrint({ image }: { image: string }) {
 
 export function TogetherCornerSet() {
   const corner = useVillageProjects((s) => s.view?.corner);
+  const memory = useVillageProjects((s) => s.view?.pinnedMemory);
   if (!corner?.site) return null;
   const { x, z } = CORNER_SITES[corner.site];
   const { bench, flowers, lantern } = corner.items;
   return <group position={[x, 0, z]} onClick={(event) => {
+    if (markVillageLandmark({ x, z: z + 1 }, event.delta)) { event.stopPropagation(); return; }
     if (!canTapVillage(event.delta) || useOutingUI.getState().placing) return;
     const ui = useVillageProjects.getState();
     if (ui.active && ui.active !== "corner") return;
@@ -135,7 +138,20 @@ export function TogetherCornerSet() {
       </RoundedBox>
       <Suspense fallback={null}><PicnicPrint image={corner.image} /></Suspense>
     </group>}
-    <Label at={[0, 1.83, 0]}>Together Corner</Label>
+    {memory && <group position={[corner.image ? 0.99 : 0, 0, -0.69]}>
+      <RoundedBox args={[0.87, 0.79, 0.1]} radius={0.045} position={[0, 1.26, 0]}>
+        <meshStandardMaterial color="#f0ca97" />
+      </RoundedBox>
+      <mesh position={[0, 0.43, -0.035]}><boxGeometry args={[0.075, 0.86, 0.075]} /><meshStandardMaterial color="#a8765a" /></mesh>
+      {memory.image && <group position={[0, 1.29, 0.008]}>
+        <Suspense fallback={null}><PicnicPrint image={memory.image} /></Suspense>
+      </group>}
+      <group position={[0, memory.image ? 0.31 : 0.77, 0.035]} scale={0.42}>
+        <HandwrittenSign message={memory.title} small={false} />
+      </group>
+      <Label at={[0, 1.72, 0.12]}>Pinned memory</Label>
+    </group>}
+    <Label at={[0, 1.93, 0]}>Together Corner</Label>
   </group>;
 }
 

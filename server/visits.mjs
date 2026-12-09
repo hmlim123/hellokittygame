@@ -1,3 +1,4 @@
+import { villageMemoryPhoto } from "../shared/village-scrapbook.mjs";
 import { newVillageProjects, updateVillageProjects, villageProjectsView } from "../shared/village-projects.mjs";
 import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
 import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
@@ -266,7 +267,7 @@ export function createVisitService({
         {
           ok: true,
           protocol: 1,
-          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true, villageProjectsAvailable: true, villageEventsAvailable: true } : {}),
+          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true, villageProjectsAvailable: true, villageEventsAvailable: true, villageScrapbookAvailable: true } : {}),
         },
         allowed.has(origin) ? origin : null,
       );
@@ -340,6 +341,11 @@ export function createVisitService({
       try {
         if (!identity) throw Object.assign(Error("Sign in to open your village projects."), { status: 401 });
         if (!["GET", "POST"].includes(req.method)) throw Object.assign(Error("Method not allowed."), { status: 405 });
+        const memory = req.method === "GET" && requestURL.searchParams.get("memory");
+        if (memory) {
+          const image = villageMemoryPhoto(projects, memory);
+          return response(res, image ? 200 : 404, image ? { image } : { error: "This photo is unavailable." }, origin);
+        }
         if (req.method === "POST") {
           let data = "", bytes = 0;
           for await (const part of req) {

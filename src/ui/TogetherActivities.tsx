@@ -288,6 +288,15 @@ export function TogetherActivities() {
       </label>
     </div>
   );
+  const closeActivities = () => setOptionsOpen(false);
+  const quickPicnic = <ActivityAction pace="Quick" title="Picnic" estimate="2–4 min"
+    jobs="Set the table and pour tea" description="Set the table, share cookies, and raise your cups."
+    disabled={disabled || !sceneReady || picnic}
+    onClick={() => { closeActivities(); useVillageMotion.getState().walkTo(VILLAGE_PICNIC, VILLAGE_PICNIC.id); }} />;
+  const outingEntry = outingsAvailable && <ActivityAction pace="Multi-step" title={unfinishedOuting ? "Resume picnic outing" : "Plan a picnic"}
+    estimate="6–10 min" jobs="Choose food and style the picnic"
+    description="Pick a spot and food together, set up, and keep a photo in your journal."
+    disabled={unavailable} onClick={() => { closeActivities(); openPicnicOuting(); }} />;
   return (
     <section className="together-activities" aria-label="Time together">
       <PlayTogetherCard>
@@ -353,32 +362,32 @@ export function TogetherActivities() {
         returnFocus={activityButton.current}
         onClose={() => setOptionsOpen(false)}
         onFilter={() => setPhotoExpanded(false)}
+        byTime={available ? {
+          quick: <>{quickPicnic}<BenchTea busy={busy} /><PetalMatch panelRef={petalPanel} /><VillageProjectEntries time="quick" onOpen={closeActivities} /></>,
+          evening: <>{outingEntry}<BakeCarryEntry onStart={closeActivities} /><HideDashEntry onStart={closeActivities} />
+            <PostcardWalk /><LanternEvening /><VillageProjectEntries time="evening" onOpen={closeActivities} /></>,
+          resume: <>{unfinishedOuting ? outingEntry : <ResumeTogether />}<VillageProjectEntries time="resume" onOpen={closeActivities} /></>,
+        } : undefined}
         description={available ? `Choose something to play with ${partnerName ?? "your friend"}.` : "Shared activities are unavailable on this village service."}
         groups={available ? {
           food: <>
-            {outingsAvailable && <ActivityAction pace="Multi-step" title={unfinishedOuting ? "Resume picnic outing" : "Plan a picnic"}
-              description="Pick a spot and food together, set up, and keep a photo in your journal."
-              disabled={unavailable} onClick={() => { setOptionsOpen(false); openPicnicOuting(); }} />}
+            {outingEntry}
             <BakeCarryEntry onStart={() => setOptionsOpen(false)} />
-            <ActivityAction pace="Multi-step" title="Bake together" description="Mix, decorate, and bake one tray of cookies."
+            <ActivityAction pace="Multi-step" title="Bake together" estimate="3–5 min" jobs="Mix and decorate the tray" description="Mix, decorate, and bake one tray of cookies."
               disabled={unavailable} onClick={goBake} />
-            <ActivityAction pace="Quick" title="Picnic" description="Set the table, share cookies, and raise your cups."
-              disabled={disabled || !sceneReady || picnic} onClick={() => {
-                setOptionsOpen(false);
-                useVillageMotion.getState().walkTo(VILLAGE_PICNIC, VILLAGE_PICNIC.id);
-              }} />
+            {quickPicnic}
             <BenchTea busy={busy} />
             {benchOccupied && <p>Stand up from the bench together to bake or take a photo.</p>}
           </>,
           photos: <>
-            <ActivityAction pace="Multi-step" title="Village photo album" description="Set up, pose for, and save three village photos."
+            <ActivityAction pace="Multi-step" title="Village photo album" estimate="5–8 min" jobs="Stage each scene and take turns with the camera" description="Set up, pose for, and save three village photos."
               disabled={unavailable} onClick={() => {
                 setOptionsOpen(false);
                 openVillageAlbum("shared");
               }} />
             <details name="village-activity" open={photoExpanded || undefined} onToggle={(e) => setPhotoExpanded(e.currentTarget.open)}>
               <summary data-pace="Quick">A photo together</summary>
-              <p>Take one keepsake photo wherever you’re standing together.</p>
+              <p>About 2 minutes. Get into frame together and both get ready to take a photo.</p>
               {photoExpanded && atmosphere}
               <div className="photo-preview-actions">
                 {!nearForPhoto && photoPartner && <button disabled={unavailable || busy}
@@ -415,7 +424,7 @@ export function TogetherActivities() {
           </>,
           village: <>
             <VillageProjectEntries onOpen={() => setOptionsOpen(false)} />
-            {marketAvailable && <ActivityAction pace="Multi-step" title="Little Village Market" description="Fill your partner’s order and hand over the parcel."
+            {marketAvailable && <ActivityAction pace="Multi-step" title="Little Village Market" estimate="4–6 min" jobs="Order and delivery jobs swap each round" description="Fill your partner’s order and hand over the parcel."
               disabled={disabled} onClick={() => { setOptionsOpen(false); setMarketOpen(true); }} />}
             <PostcardWalk />
             <LanternEvening />

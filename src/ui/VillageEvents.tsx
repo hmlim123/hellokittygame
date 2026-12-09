@@ -1,3 +1,4 @@
+import { ProjectDetails, ProjectPrimary } from "./VillageProjectControls";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CROPS, DELIVERY_ROUTES, EVENT_PLACES, FESTIVAL_LIGHTS, FESTIVAL_SIGNS, FESTIVALS, festivalPhotoPlace,
@@ -58,14 +59,14 @@ function FestivalPanel({ view, role, busy }: Props) {
       <figcaption>{FESTIVALS[view.lastFestival.theme].title}</figcaption>
       <a href={view.lastFestival.image} download={`nancy-and-melody-festival-${view.lastFestival.number}.jpg`}>Download our photo</a>
     </figure>}
-    <fieldset disabled={busy}>
+    <ProjectDetails label="Festival theme"><fieldset disabled={busy}>
       <legend>Choose a festival</legend>
       <Select label="Festival theme" options={Object.fromEntries(Object.entries(FESTIVALS).map(([id, f]) => [id, f.title]))}
         value={theme} onChange={(value) => setTheme(value as FestivalTheme)} />
-    </fieldset>
+    </fieldset></ProjectDetails>
     <p>One of you prepares the café menu. The other hangs lights, writes the sign, and welcomes the guests.</p>
-    <button type="button" className="primary" disabled={busy || !partner}
-      onClick={() => void save({ action: "festival-start", theme })}>{view.lastFestival ? "Plan another festival" : "Start festival setup"}</button>
+    <ProjectPrimary disabled={busy || !partner}
+      onClick={() => void save({ action: "festival-start", theme })}>{view.lastFestival ? "Plan another festival" : "Start festival setup"}</ProjectPrimary>
   </>;
 }
 
@@ -85,7 +86,7 @@ function FestivalRound({ festival: f, role, busy }: { festival: Festival; role: 
     <p>Bring the festival special to the picnic table. Both players raise a cup before the photo.</p>
     <Station place={EVENT_PLACES.picnic} role={role}>
       {f.toast[role] ? <p role="status">Your cup is raised. Waiting for {name(other(role))}.</p> :
-        <button type="button" className="primary" disabled={busy} onClick={() => void act("festival-toast")}>Raise my festival cup</button>}
+        <ProjectPrimary disabled={busy} onClick={() => void act("festival-toast")}>Raise my festival cup</ProjectPrimary>}
     </Station>
   </>;
   return <>
@@ -95,46 +96,48 @@ function FestivalRound({ festival: f, role, busy }: { festival: Festival; role: 
       <p role="status">{f.menu ? "Menu ready" : "Menu pending"} · {f.decor ? "Lights and sign ready" : "Lights and sign pending"}</p>
       {!f.menu && !f.decor && <button type="button" disabled={busy} onClick={() => void act("festival-swap")}>Swap festival jobs</button>}
       {f.menu && f.decor ? <Station place={EVENT_PLACES.stall} role={role}>
-        <button type="button" className="primary" disabled={busy || !partner}
-          onClick={() => void act("festival-open")}>Welcome festival guests</button>
+        <ProjectPrimary disabled={busy || !partner}
+          onClick={() => void act("festival-open")}>Welcome festival guests</ProjectPrimary>
       </Station> : chef ? <Station place={EVENT_PLACES.kitchen} role={role}>
-        <fieldset disabled={busy}><legend>Prepare the festival menu</legend>
+        <ProjectDetails label="Menu choices"><fieldset disabled={busy}><legend>Prepare the festival menu</legend>
           <div className="project-fields">
             <Select label="Festival special" options={config.foods} value={food} onChange={setFood} />
             <Select label="Festival drink" options={config.drinks} value={drink} onChange={setDrink} />
           </div>
-          <button type="button" className="primary" disabled={f.menu?.food === food && f.menu?.drink === drink}
-            onClick={() => void act("festival-menu", { food, drink })}>Set out the first tray</button>
-        </fieldset>
+          {(!f.menu || f.menu.food !== food || f.menu.drink !== drink) && <ProjectPrimary disabled={busy}
+            onClick={() => void act("festival-menu", { food, drink })}>{f.menu ? "Update the menu" : "Set out the first tray"}</ProjectPrimary>}
+        </fieldset></ProjectDetails>
       </Station> : <Station place={EVENT_PLACES.lights} role={role}>
-        <fieldset disabled={busy}><legend>Decorate the plaza</legend>
+        <ProjectDetails label="Lights and sign"><fieldset disabled={busy}><legend>Decorate the plaza</legend>
           <div className="project-fields">
             <Select label="Festival lights" options={FESTIVAL_LIGHTS} value={light} onChange={(value) => setLight(value as keyof typeof FESTIVAL_LIGHTS)} />
             <Select label="Sign style" options={FESTIVAL_SIGNS} value={style} onChange={(value) => setStyle(value as keyof typeof FESTIVAL_SIGNS)} />
           </div>
           <label>Your festival sign<input value={sign} maxLength={36} onChange={(e) => setSign(e.currentTarget.value)} /></label>
-          <button type="button" className="primary" disabled={!sign.trim() || (f.decor?.sign === sign.trim() && f.decor?.style === style && f.decor?.light === light)}
-            onClick={() => void act("festival-decor", { light, style, sign })}>Light the lanterns</button>
-        </fieldset>
+          {(!f.decor || f.decor.sign !== sign.trim() || f.decor.style !== style || f.decor.light !== light) &&
+            <ProjectPrimary disabled={busy || !sign.trim()} onClick={() => void act("festival-decor", { light, style, sign })}>
+              {f.decor ? "Update the decorations" : "Light the lanterns"}
+            </ProjectPrimary>}
+        </fieldset></ProjectDetails>
       </Station>}
     </> : <>
       <p role="status">Guests served {f.served} of {config.guests.length}. {config.guests[f.served].name} is at the stall.</p>
       <Station place={EVENT_PLACES.stall} role={role}>
         {f.clue && <p className="project-clues">“{f.clue}”</p>}
         {f.packed ? chef ? <p>Tray ready. {name(other(role))} can serve it.</p> :
-          <button type="button" className="primary" disabled={busy}
-            onClick={() => void act("festival-serve", { order: f.served })}>{`Serve ${config.guests[f.served].name}`}</button> :
-          chef ? <fieldset disabled={busy}><legend>Pack the guest’s order</legend>
+          <ProjectPrimary disabled={busy}
+            onClick={() => void act("festival-serve", { order: f.served })}>{`Serve ${config.guests[f.served].name}`}</ProjectPrimary> :
+          chef ? <ProjectDetails label="Pastry and drink choices"><fieldset disabled={busy}><legend>Pack the guest’s order</legend>
             {!f.clue && <p>Ask {name(other(role))} for the order, or have them share the written clue.</p>}
             <div className="project-fields">
               <Select label="Guest pastry" options={config.foods} value={food} onChange={setFood} />
               <Select label="Guest drink" options={config.drinks} value={drink} onChange={setDrink} />
             </div>
             {f.correction && <p role="status">{f.correction === "both" ? "Check both choices again." : `The ${f.correction} needs a different choice.`}</p>}
-            <button type="button" className="primary" onClick={() => void act("festival-pack", { food, drink, order: f.served })}>Pack the festival tray</button>
-          </fieldset> :
-          <button type="button" className="primary" disabled={busy || f.clueShared}
-            onClick={() => void act("festival-share", { order: f.served })}>{f.clueShared ? "Clue shared" : "Share this order"}</button>}
+            <ProjectPrimary disabled={busy} onClick={() => void act("festival-pack", { food, drink, order: f.served })}>Pack the festival tray</ProjectPrimary>
+          </fieldset></ProjectDetails> :
+          f.clueShared ? null : <ProjectPrimary disabled={busy}
+            onClick={() => void act("festival-share", { order: f.served })}>Share this order</ProjectPrimary>}
       </Station>
     </>}
   </>;
@@ -163,8 +166,8 @@ function FestivalPhoto({ festival: f, role, busy }: { festival: Festival; role: 
       <p role="status">{!partnerHere ? `Waiting for ${name(other(role))} at the photo spot.` :
         active ? countdown > 0 ? `Photo in ${countdown}` : "Taking your photo…" : f.ready[role] && !f.photoAt ? "You’re ready. Waiting for your partner." : "Ready for the closing photo?"}</p>
       {active && <StageCaption>{countdown > 0 ? `Photo in ${countdown}` : "Hold that pose."}</StageCaption>}
-      <button type="button" className="primary" disabled={busy || !partnerHere || active || (f.ready[role] && !f.photoAt)}
-        onClick={() => void save({ action: "festival-ready", number: f.number })}>{f.photoAt && !active ? "Try another photo" : "Ready for our photo"}</button>
+      {!active && (!f.ready[role] || !!f.photoAt) && <ProjectPrimary disabled={busy || !partnerHere}
+        onClick={() => void save({ action: "festival-ready", number: f.number })}>{f.photoAt ? "Try another photo" : "Ready for our photo"}</ProjectPrimary>}
     </Station>
   </>;
 }
@@ -175,8 +178,8 @@ function HarvestPanel({ view, role, busy }: Props) {
   if (h && h.stage !== "done") return <HarvestRound key={h.number} h={h} role={role} busy={busy} />;
   return <>
     <p>{h ? "Your picnic is served. The food will stay on the table until you start a new one." : "Choose a berry crop and an herb, water both beds, then turn your harvest into a picnic."}</p>
-    <button type="button" className="primary" disabled={busy || !partner}
-      onClick={() => void save({ action: "harvest-start" })}>{h ? "Plant another picnic" : "Start a garden picnic"}</button>
+    <ProjectPrimary disabled={busy || !partner}
+      onClick={() => void save({ action: "harvest-start" })}>{h ? "Plant another picnic" : "Start a garden picnic"}</ProjectPrimary>
   </>;
 }
 
@@ -191,29 +194,28 @@ function HarvestRound({ h, role, busy }: { h: Harvest; role: Seat; busy: boolean
   return <>
     <p>{name(h.berriesBy)} handles the berries. {name(other(h.berriesBy))} handles the herbs.</p>
     {h.stage === "grow" ? <Station place={EVENT_PLACES.garden} role={role}>
-      {!h.watered[role] ? <fieldset disabled={busy}><legend>Your crop</legend>
+      {!h.watered[role] ? <ProjectDetails label="Choose seeds"><fieldset disabled={busy}><legend>Your crop</legend>
         <Select label="Choose seeds" options={CROPS[kind]} value={crop} onChange={setCrop} />
         <div className="project-buttons">
-          <button type="button" className={!h.crops[kind] ? "primary" : undefined} disabled={crop === h.crops[kind]}
-            onClick={() => void act("harvest-plant", { crop })}>Plant the seeds</button>
-          {h.crops[kind] && <button type="button" className="primary" onClick={() => void act("harvest-water")}>Water my bed</button>}
+          {crop !== h.crops[kind] ? <ProjectPrimary disabled={busy} onClick={() => void act("harvest-plant", { crop })}>Plant the seeds</ProjectPrimary> :
+            <ProjectPrimary disabled={busy} onClick={() => void act("harvest-water")}>Water my bed</ProjectPrimary>}
         </div>
-      </fieldset> : <>
+      </fieldset></ProjectDetails> : <>
         <p role="status">{h.harvested[role] ? `Your crop is picked. Waiting for ${name(other(role))}.` :
           seconds === null ? "Your bed is watered. Both beds need water." : seconds ? `Crops are growing · ${seconds}s` : "Your crop is ready to pick."}</p>
         {seconds === 0 && !h.harvested[role] &&
-          <button type="button" className="primary" disabled={busy} onClick={() => void act("harvest-pick")}>Pick my crop</button>}
+          <ProjectPrimary disabled={busy} onClick={() => void act("harvest-pick")}>Pick my crop</ProjectPrimary>}
       </>}
     </Station> : h.stage === "cook" ? <Station place={EVENT_PLACES.kitchen} role={role}>
       {h.recipes[kind] ? <p role="status">Your recipe is ready. Waiting for {name(other(role))}.</p> :
-        <fieldset disabled={busy}><legend>Make your recipe at the café</legend>
+        <ProjectDetails label="Pick a recipe"><fieldset disabled={busy}><legend>Make your recipe at the café</legend>
           <Select label="Picnic recipe" options={GARDEN_RECIPES[kind]} value={recipe} onChange={setRecipe} />
-          <button type="button" className="primary" onClick={() => void act("harvest-cook", { recipe })}>{kind === "berries" ? "Bake our berries" : "Brew our herbs"}</button>
-        </fieldset>}
+          <ProjectPrimary disabled={busy} onClick={() => void act("harvest-cook", { recipe })}>{kind === "berries" ? "Bake our berries" : "Brew our herbs"}</ProjectPrimary>
+        </fieldset></ProjectDetails>}
     </Station> : <Station place={EVENT_PLACES.picnic} role={role}>
       {h.served[role] ? <p role="status">Your place is served. Waiting for {name(other(role))}.</p> :
-        <button type="button" className="primary" disabled={busy}
-          onClick={() => void act("harvest-serve")}>{kind === "berries" ? "Set our pastry on the table" : "Pour our garden tea"}</button>}
+        <ProjectPrimary disabled={busy}
+          onClick={() => void act("harvest-serve")}>{kind === "berries" ? "Set our pastry on the table" : "Pour our garden tea"}</ProjectPrimary>}
     </Station>}
   </>;
 }
@@ -248,37 +250,43 @@ function DeliveryPanel({ view, role, busy }: Props) {
       {route.mode === "timed" && route.best[route.variant] ? ` Best on ${DELIVERY_ROUTES[route.variant].name}: ${Math.ceil(route.best[route.variant]! / 1000)}s.` : ""}</p>}
     <p>The navigator reads the route. The carrier follows the pins and walks the basket to the picnic table.</p>
     <div className="project-buttons">
-      <button type="button" className="primary" disabled={busy || !partner} onClick={() => void save({ action: "route-start", mode: "relaxed" })}>Start relaxed delivery</button>
+      <ProjectPrimary disabled={busy || !partner} onClick={() => void save({ action: "route-start", mode: "relaxed" })}>Start relaxed delivery</ProjectPrimary>
       <button type="button" disabled={busy || !partner} onClick={() => void save({ action: "route-start", mode: "timed" })}>Start timed delivery</button>
     </div>
   </>;
   const guide = role === route.guide;
   const path = DELIVERY_ROUTES[route.variant];
+  const nextPin = route.map?.next;
   const act = (action: string, fields: Record<string, string | number> = {}) => save({ action, number: route.number, ...fields });
   const elapsed = route.started ? Math.max(0, now - route.started) : 0;
   return <>
     <p>{name(route.guide)} reads the map. {name(other(route.guide))} carries the basket.</p>
     {route.mode === "timed" && !!route.started && <p>{Math.ceil(elapsed / 1000)}s elapsed · {elapsed <= ROUTE_LIMIT ? "Try to finish within 85s" : "Keep going to finish your delivery"}</p>}
-    {guide && route.map && route.stage !== "unpack" && <RouteMap map={route.map} />}
+    {guide && route.map && route.stage !== "unpack" && <ProjectDetails label="Route map">
+      <RouteMap map={route.map} />
+      {route.stage === "carry" && !route.waypoint && <div className="project-buttons">
+        {route.map.map.map((point) => <button type="button" key={point.label} disabled={busy}
+          onClick={() => void act("route-guide", { label: point.label, stop: route.stop })}>Pin {point.label}</button>)}
+      </div>}
+    </ProjectDetails>}
     {route.stage === "pickup" ? guide ? <p role="status">Waiting for {name(other(role))} to pick up the basket.</p> :
       <Station place={path.start} role={role}>
-        <button type="button" className="primary" disabled={busy} onClick={() => void act("route-pickup")}>Pick up the delivery basket</button>
+        <ProjectPrimary disabled={busy} onClick={() => void act("route-pickup")}>Pick up the delivery basket</ProjectPrimary>
       </Station> :
       route.stage === "unpack" ? <Station place={EVENT_PLACES.picnic} role={role}>
         {route.unpacked[role] ? <p role="status">Your half is unpacked. Waiting for {name(other(role))}.</p> :
-          <button type="button" className="primary" disabled={busy} onClick={() => void act("route-unpack")}>Unpack my half</button>}
+          <ProjectPrimary disabled={busy} onClick={() => void act("route-unpack")}>Unpack my half</ProjectPrimary>}
       </Station> : <>
         <p>Stop {route.stop + 1} of {path.stops.length}</p>
         {guide ? route.waypoint ? <p role="status">Pin sent for {route.waypoint.label}. Guide {name(other(role))} around the puddle.</p> :
-          <fieldset disabled={busy}><legend>Pin the next dry stop</legend>
-            <div className="project-buttons">
-              {route.map?.map.map((point) => <button key={point.label} type="button"
-                onClick={() => void act("route-guide", { label: point.label, stop: route.stop })}>{point.label}</button>)}
-            </div>
-          </fieldset> :
+          nextPin ? <ProjectPrimary disabled={busy}
+            aria-description="Send this map pin to your partner"
+            onClick={() => void act("route-guide", { label: nextPin.label, stop: route.stop })}>
+            {nextPin.label}
+          </ProjectPrimary> : null :
           route.waypoint ? <Station place={route.waypoint} role={role}>
-            <button type="button" className="primary" disabled={busy}
-              onClick={() => void act("route-arrive", { stop: route.stop })}>Check in at {route.waypoint.label}</button>
+            <ProjectPrimary disabled={busy}
+              onClick={() => void act("route-arrive", { stop: route.stop })}>Check in at {route.waypoint.label}</ProjectPrimary>
           </Station> : <p role="status">Waiting for {name(other(role))} to send the next map pin.</p>}
       </>}
   </>;
