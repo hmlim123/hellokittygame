@@ -1,3 +1,4 @@
+import { villageMemoryPhoto } from "../shared/village-scrapbook.mjs";
 import { newVillageProjects, updateVillageProjects, villageProjectsView } from "../shared/village-projects.mjs";
 import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
 import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
@@ -400,6 +401,7 @@ export class PrivateVillage extends DurableObject {
           outingsAvailable: true,
           villageProjectsAvailable: true,
           villageEventsAvailable: true,
+          villageScrapbookAvailable: true,
           provider: "cloudflare",
           storage: "sqlite",
           freeTierCompatible: true,
@@ -433,6 +435,11 @@ export class PrivateVillage extends DurableObject {
         const input = request.method === "POST" ? await body(request, 11000) : null;
         const identity = this.accounts.authenticate(secret);
         if (!identity) return json(401, { error: "Sign in again to open your village projects." }, origin);
+        const memory = request.method === "GET" && new URL(request.url).searchParams.get("memory");
+        if (memory) {
+          const image = villageMemoryPhoto(this.projects, memory);
+          return image ? json(200, { image }, origin) : json(404, { error: "This photo is unavailable." }, origin);
+        }
         if (input) {
           const next = updateVillageProjects(this.projects, identity.role, input, {
             now: Date.now(), journal: this.journal, melodyRegistered: this.accounts.hasMelody(),

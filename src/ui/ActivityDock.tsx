@@ -56,8 +56,15 @@ export function ActivitySheet({ children }: { children: ReactNode }) {
   </div>;
 }
 
-export function ActivityDock({ children, cue }: { children?: ReactNode; cue?: string }) {
+export function ActivityProgress({ value, total, label }: { value: number; total: number; label: string }) {
+  return <progress className="activity-progress" value={value} max={total} aria-label={label} />;
+}
+
+export function ActivityDock({ children, cue, progress }: {
+  children?: ReactNode; cue?: string; progress?: { value: number; total: number; label: string };
+}) {
   return <div className="activity-dock" role="group" aria-label="Current activity action">
+    {progress && <ActivityProgress {...progress} />}
     {cue && <p role="status">{cue}</p>}
     {children}
   </div>;

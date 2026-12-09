@@ -1,3 +1,4 @@
+import { recordVillageMemories, villageMemories, villageScrapbookView } from "./village-scrapbook.mjs";
 import { updateVillageEvent, villageEventView } from "./village-events.mjs";
 import { CORNER_SITES, VILLAGE_HOME_DOOR } from "./village-world.mjs";
 import { atMarketSpot } from "./village-market.mjs";
@@ -76,6 +77,7 @@ export function villageProjectsView(state, role, journal) {
     },
     window,
     ...villageEventView(state, role),
+    ...villageScrapbookView(state),
   };
 }
 
@@ -189,9 +191,21 @@ function editWindow(window, role, input) {
 
 export function updateVillageProjects(state, role, input, { now, journal, room, melodyRegistered }) {
   const action = typeof input?.action === "string" ? input.action : "";
-  if (/^(festival|harvest|route)-/.test(action)) return updateVillageEvent(state, role, input, { room, now });
+  if (/^(festival|harvest|route)-/.test(action)) {
+    const next = updateVillageEvent(state, role, input, { room, now });
+    if (next === state) return state;
+    const kind = action.split("-")[0];
+    if (action.endsWith("-start") || next[kind]?.stage === "done") return recordVillageMemories(state, next, now);
+    return next;
+  }
   let change;
-  if (["corner-site", "corner-item", "corner-move", "corner-photo"].includes(action)) {
+  if (action === "scrapbook-pin") {
+    if (!state.corner.site) fail("Choose a location for Together Corner first.");
+    if (input.value !== null && !villageMemories(state).some((entry) => entry.id === input.value))
+      fail("Choose a saved memory from your scrapbook.");
+    if ((state.corner.memory ?? null) === input.value) return state;
+    change = { corner: { ...state.corner, memory: input.value } };
+  } else if (["corner-site", "corner-item", "corner-move", "corner-photo"].includes(action)) {
     change = { corner: editCorner(state.corner, input, journal) };
   } else if (["mail-send", "mail-open"].includes(action)) {
     if (!melodyRegistered) fail("Set up My Melody’s account before leaving a parcel.");

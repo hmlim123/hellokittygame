@@ -1,3 +1,4 @@
+import { ActivityProgress } from "./ActivityDock";
 import { PlayTogetherCard } from "./PlayTogether";
 import { useEffect, useState } from "react";
 import { atKeepsakeStation, BOX_MARKS, KEEPSAKE_STATIONS } from "../../shared/keepsake-box.mjs";
@@ -85,6 +86,7 @@ export function KeepsakeBoxHUD() {
           ? <time aria-label={`${pullTime} seconds left to pull`}>{pullTime}s</time>
           : state.phase !== "invite" && <span>{Number(state.solved.host) + Number(state.solved.guest)} of 2 locks open</span>}
       </div>
+      <ActivityProgress value={["invite", "locks", "cords", "opening", "open"].indexOf(state.phase)} total={4} label="Keepsake box progress" />
       {state.phase === "invite" ? <PlayTogetherCard>
         <p role="status">{!online ? "Reconnecting your visit…" : together ? lead : `Meet ${friend} inside Kitty’s house to continue.`}</p>
         {state.inviter !== role && <button className="keepsake-primary" disabled={!together} onClick={() => action("accept")}>Accept box puzzle</button>}

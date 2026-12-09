@@ -275,7 +275,7 @@ function routeAction(current, input, role, room, now) {
 }
 
 const visibleWork = {
-  "festival-menu": "tray", "festival-decor": "lantern", "festival-serve": "tray", "festival-toast": "cup", "harvest-water": "water",
+  "festival-menu": "tray", "festival-decor": "lantern", "festival-pack": "tray", "festival-serve": "tray", "festival-toast": "cup", "harvest-water": "water",
   "harvest-pick": "basket", "harvest-cook": "tray", "harvest-serve": "tray", "route-pickup": "basket", "route-unpack": "basket",
 };
 export function updateVillageEvent(state, role, input, { room, now }) {
@@ -285,7 +285,7 @@ export function updateVillageEvent(state, role, input, { room, now }) {
   const current = state[kind];
   const next = edit(current, input, role, room, now, state.corner);
   if (next === current) return state;
-  const work = visibleWork[input.action];
+  const work = input.action === "festival-pack" && !next.packed ? null : visibleWork[input.action];
   return {
     ...state, [kind]: next, revision: state.revision + 1,
     ...(work ? { eventWork: { ...state.eventWork, [role]: { kind: work, at: now } } } : {}),

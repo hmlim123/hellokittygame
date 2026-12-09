@@ -7,7 +7,7 @@ import type { OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
 import { accountSession, useAccounts } from "./accounts";
 import { useVisitsStore } from "./visits";
 
-export type Project = "corner" | "mail" | "market" | "window" | "festival" | "harvest" | "route";
+export type Project = "corner" | "mail" | "market" | "window" | "festival" | "harvest" | "route" | "scrapbook";
 export type Seat = "host" | "guest";
 type CornerItem = keyof typeof CORNER_ITEMS;
 export type CornerSite = keyof typeof CORNER_SITES;
@@ -24,7 +24,10 @@ type Order = {
   stage: "ask" | "pack" | "serve"; clues: (string | null)[]; correction: "food" | "drink" | "both" | null;
   basket: { food: Pastry; drink: Drink } | null;
 };
+export type ScrapbookMemory = { id: string; kind: "festival" | "harvest" | "route"; title: string; summary: string; at: number | null; hasImage: boolean };
 export type ProjectsView = VillageEvents & {
+  memories?: ScrapbookMemory[];
+  pinnedMemory?: (Omit<ScrapbookMemory, "hasImage"> & { image?: string }) | null;
   revision: number;
   corner: {
     site: CornerSite | null;
@@ -126,10 +129,26 @@ useAccounts.subscribe((next, prior) => {
     useVillageProjects.setState({ view: null, unavailable: false, active: null, inside: false, route: null, sending: false, error: "" });
 });
 
-export function deliveryWalkable(x: number, z: number) {
+export function deliveryWalkableFor(role: Seat | null, x: number, z: number) {
   if (!villageWalkable(x, z)) return false;
   const route = useVillageProjects.getState().view?.route;
-  const role = useVisitsStore.getState().role;
   const puddle = role && route && role !== route.guide ? routeObstacle(route) : null;
   return !puddle || Math.abs(x - puddle.x) > puddle.w / 2 + 0.22 || Math.abs(z - puddle.z) > puddle.d / 2 + 0.22;
+}
+
+export function deliveryWalkable(x: number, z: number) {
+  return deliveryWalkableFor(useVisitsStore.getState().role, x, z);
+}
+
+
+export async function loadMemoryPhoto(id: string, signal: AbortSignal) {
+  const current = useAccounts.getState().session;
+  const session = current && accountSession(current.server);
+  if (!session) throw Error("Sign in to see your festival photos.");
+  const response = await fetch(session.server + "/village-projects?memory=" + encodeURIComponent(id), {
+    headers: { Authorization: "Bearer " + session.token }, signal, credentials: "omit",
+  });
+  if (!response.ok) throw Error("This photo couldn’t load.");
+  const data = await response.json();
+  return typeof data.image === "string" ? data.image : null;
 }

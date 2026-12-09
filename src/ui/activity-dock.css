@@ -166,3 +166,11 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
+
+.activity-progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  accent-color: #8c527e;
+  flex: 0 0 100%;
+}

@@ -1,3 +1,4 @@
+import { VillageCameraButton } from "./ui/PicnicOuting";
 import { JournalButton, OutingJournal } from "./ui/OutingJournal";
 import { useOutingUI } from "./game/picnic-outing";
 import { useActivityControls } from "./game/activity-controls";
@@ -651,6 +652,7 @@ export default function App() {
                 Reset view ↺
               </button>
             )}
+            {mode === "village" && ready && <VillageCameraButton />}
             {mode === "room" && !mission && <HomeCameraSwitch />}
           </div>
           <MissionHUD />

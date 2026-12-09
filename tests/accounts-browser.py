@@ -568,12 +568,11 @@ def play_picnic_outing(host, guest, results):
         cdp.detach()
     expect(host.locator('dialog[open]')).to_have_count(0)
     button(host, 'Come here').tap()
-    expect(host.get_by_text('Tap the ground to place your marker.', exact=True)).to_be_visible()
+    expect(host.get_by_text('Tap a place or object to place your marker.', exact=True)).to_be_visible()
     button(host, 'Mark my spot').tap()
     expect(host.locator('.outing-world-target')).to_be_visible()
     guest.bring_to_front()
     button(guest, 'Walk to marker').tap()
-    guest.get_by_text('Quick reply', exact=True).tap()
     button(guest, 'On my way').tap()
     expect(host.get_by_text('My Melody · On my way', exact=True)).to_be_visible()
     guest.wait_for_function("document.querySelector('#world canvas').dataset.villageRoute === '0'", timeout=45000)
@@ -1400,8 +1399,19 @@ def play_village_events(host, guest, results):
                   flush=True)
             raise
 
+    def show_details(page, title):
+        summary = dock(page).locator('summary').filter(has_text=re.compile(r'^'+re.escape(title)+r'$'))
+        if not summary.evaluate('(summary) => summary.parentElement.open'):
+            summary.tap()
+
+    field_details = {'Choose seeds': 'Choose seeds', 'Picnic recipe': 'Pick a recipe',
+                     'Festival lights': 'Lights and sign', 'Guest pastry': 'Pastry and drink choices',
+                     'Guest drink': 'Pastry and drink choices'}
+
     def select(page, field, value):
         page.bring_to_front()
+        if field in field_details:
+            show_details(page, field_details[field])
         dock(page).get_by_label(field, exact=True).select_option(value)
 
     open_project(host, 'Together Corner')
@@ -1412,11 +1422,21 @@ def play_village_events(host, guest, results):
     host.bring_to_front()
     together.get_by_role('button', name='Plan a festival together', exact=True).tap(timeout=30000)
     tap(host, 'Start festival setup')
+    expect(dock(host).get_by_role('progressbar', name='Festival setup progress')).to_have_attribute('max', '6')
+    expect(button(host, 'Set out the first tray').or_(button(host, 'Walk to Café prep table'))).to_be_visible()
+    expect(dock(host).locator('.project-command-slot button')).to_have_count(1)
     guest.bring_to_front()
     guest.get_by_role('group', name='Play together', exact=True).get_by_role('button', name='Finish our festival setup', exact=True).tap(timeout=30000)
     station(host, 'Café prep table', 'Set out the first tray')
+    host.get_by_role('button', name='Come here', exact=True).tap()
+    host.get_by_role('button', name='Momo ♡', exact=True).tap()
+    expect(host.get_by_text('Your meetup marker is visible.', exact=True)).to_be_visible()
+    guest.bring_to_front()
+    guest.get_by_role('button', name='On my way', exact=True).tap()
+    expect(host.get_by_text('My Melody · On my way', exact=True)).to_be_visible()
     tap(host, 'Set out the first tray')
     station(guest, 'Festival plaza', 'Light the lanterns')
+    show_details(guest, 'Lights and sign')
     dock(guest).get_by_label('Your festival sign', exact=True).fill('Lantern tea with Nancy')
     select(guest, 'Festival lights', 'rose')
     tap(guest, 'Light the lanterns')
@@ -1424,6 +1444,9 @@ def play_village_events(host, guest, results):
     station(guest, stall, 'Welcome festival guests')
     tap(guest, 'Welcome festival guests')
     station(host, stall, 'Pack the festival tray')
+    expect(button(host, 'Pack the festival tray')).to_be_visible()
+    assert button(host, 'Pack the festival tray').evaluate("(button) => !!button.closest('.project-command-bar')")
+    expect(dock(guest).get_by_text('Pack the tray', exact=False)).to_have_count(1)
     expect(dock(host).get_by_text('Something lemony', exact=False)).to_have_count(0)
     for guest_name, food, drink in [('Hazel', 'tart', 'tea'), ('Rue', 'bun', 'cocoa')]:
         tap(guest, 'Share this order')
@@ -1431,6 +1454,12 @@ def play_village_events(host, guest, results):
         select(host, 'Guest drink', drink)
         tap(host, 'Pack the festival tray')
         tap(guest, 'Serve ' + guest_name)
+    guest.bring_to_front()
+    wide = guest.get_by_role('button', name='Wide view', exact=True)
+    wide.tap()
+    guest.wait_for_function("document.querySelector('#world canvas').dataset.villageCamera === 'wide'")
+    expect(wide).to_have_attribute('aria-pressed', 'true')
+    wide.tap()
     for page in [host, guest]:
         station(page, 'Picnic table', 'Raise my festival cup')
         tap(page, 'Raise my festival cup')
@@ -1470,6 +1499,7 @@ def play_village_events(host, guest, results):
     open_project(host, 'Two-player delivery route')
     tap(host, 'Start timed delivery')
     open_project(guest, 'Two-player delivery route')
+    show_details(host, 'Route map')
     expect(dock(host).get_by_role('img', name='Map of Garden lane.', exact=False)).to_be_visible()
     expect(dock(guest).get_by_role('img', name='Map of Garden lane.', exact=False)).to_have_count(0)
     station(guest, 'Momo’s café', 'Pick up the delivery basket')
@@ -1484,9 +1514,31 @@ def play_village_events(host, guest, results):
         tap(page, 'Unpack my half')
     expect(dock(host).get_by_text('Delivered and unpacked together', exact=False)).to_be_visible()
     tap(host, 'Start relaxed delivery')
+    show_details(guest, 'Route map')
     expect(dock(guest).get_by_role('img', name='Map of Market lane.', exact=False)).to_be_visible()
     for page in [host, guest]:
+        open_project(page, 'Shared scrapbook')
+        expect(dock(page).get_by_role('heading', name='Lantern tea party', exact=True)).to_be_visible()
+        expect(dock(page).get_by_text('Blueberries · Berry shortcake / Mint · Iced tea', exact=True)).to_be_visible()
+        expect(dock(page).get_by_text('Timed delivery', exact=False)).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    guest.bring_to_front()
+    page_card = dock(guest).locator('li').filter(has=dock(guest).get_by_role('heading', name='Lantern tea party', exact=True))
+    page_card.get_by_role('button', name='View photo', exact=True).tap()
+    expect(page_card.get_by_role('img')).to_be_visible()
+    page_card.get_by_role('button', name='Pin to Together Corner', exact=True).tap()
+    expect(dock(host).get_by_role('button', name='Unpin from Together Corner', exact=True)).to_be_visible()
+    expect(guest.get_by_text('Pinned memory', exact=True)).to_be_attached()
+    tap(guest, 'Close project')
+    tap(guest, 'Village projects')
+    menu = guest.get_by_role('dialog', name='Village projects', exact=True)
+    menu.get_by_role('button', name='An evening together', exact=True).tap()
+    expect(menu.get_by_role('button', name='Village festival', exact=True)).to_contain_text('8–12 min')
+    expect(menu.get_by_role('button', name='Village festival', exact=True)).to_contain_text('Café cook and festival host')
+    expect(menu.get_by_role('button', name='Two-player delivery route', exact=True)).to_have_count(0)
+    menu.get_by_role('button', name='Finish what we started', exact=True).tap()
+    expect(menu.get_by_role('button', name='Two-player delivery route', exact=True)).to_be_visible()
+    print('PASS shared scrapbook photo loading and pinning, time groups and resume choices', flush=True)
     print('PASS private guide map, dry route pins, both unloading jobs, timers and swapped roles', flush=True)
 
 

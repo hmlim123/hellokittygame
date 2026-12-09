@@ -1,3 +1,5 @@
+import { ProjectDetails, ProjectPrimary, VillageProjectControls } from "./VillageProjectControls";
+import { VillageScrapbook } from "./VillageScrapbook";
 import { useEffect, useRef, useState } from "react";
 import { OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
 import { atMarketSpot, marketSpot } from "../../shared/village-market.mjs";
@@ -19,12 +21,13 @@ import { Dialog } from "./Dialog";
 import { Walk } from "./VillageProjectWalk";
 import { VillageEventPanel } from "./VillageEvents";
 import { villageEventSuggestion } from "../../shared/village-events.mjs";
-import { ActivityAction } from "./ActivityPicker";
+import { ActivityAction, ActivityTimeTabs, type ActivityTime } from "./ActivityPicker";
 import { playingBakeCarry } from "./BakeCarry";
 import { isHideDashActive } from "../../shared/hide-dash.mjs";
 import "./village-projects.css";
 
 const projects = {
+  scrapbook: { title: "Shared scrapbook", description: "Browse festival photos, garden menus, and delivery records." },
   corner: { title: "Together Corner", description: "Decorate a village spot and frame a favorite picnic photo." },
   mail: { title: "Surprise delivery", description: "Wrap a cookie and leave a note at your partner’s door." },
   market: { title: "Market visitor orders", description: "Interview a visitor, then work together to pack their order." },
@@ -33,21 +36,45 @@ const projects = {
   route: { title: "Two-player delivery route", description: "Read the map, guide the basket around a puddle, and unpack it together." },
   window: { title: "Rainy café window", description: "Arrange pastries, lights, and a handwritten sign for the café window." },
 };
+const projectJobs: Record<Project, { estimate: string; jobs: string; time: "quick" | "evening" }> = {
+  festival: { estimate: "8–12 min", jobs: "Café cook and festival host", time: "evening" },
+  harvest: { estimate: "5–8 min", jobs: "Berry baker and tea maker", time: "evening" },
+  route: { estimate: "2–4 min", jobs: "Navigator and basket carrier", time: "quick" },
+  corner: { estimate: "2–5 min", jobs: "Choose a spot and arrange décor", time: "quick" },
+  mail: { estimate: "1–2 min", jobs: "Wrap a parcel or collect one", time: "quick" },
+  market: { estimate: "2–4 min per order", jobs: "Take the order and pack the tray", time: "quick" },
+  window: { estimate: "4–6 min", jobs: "Arrange pastries and write the sign", time: "evening" },
+  scrapbook: { estimate: "Browse at your own pace", jobs: "Find and pin a memory together", time: "quick" },
+};
+const pendingProjects = (view: ProjectsView): Project[] => [
+  ...(view.festival && view.festival.stage !== "done" ? ["festival" as const] : []),
+  ...(view.harvest && view.harvest.stage !== "done" ? ["harvest" as const] : []),
+  ...(view.route && view.route.stage !== "done" ? ["route" as const] : []),
+  ...(view.market.order ? ["market" as const] : []),
+  ...(view.window.draft ? ["window" as const] : []),
+  ...(view.mailbox.inbox ? ["mail" as const] : []),
+];
 const positions = { left: "Left", middle: "Middle", right: "Right" };
 const name = (role: Seat) => role === "host" ? "Nancy" : "Melody";
 const save = (action: Parameters<ReturnType<typeof useVillageProjects.getState>["save"]>[0]) =>
   useVillageProjects.getState().save(action);
 
-export function VillageProjectEntries({ onOpen, only }: { onOpen: () => void; only?: Project[] }) {
-  const available = useVillageProjects((s) => !!s.view && !s.unavailable);
-  if (!available) return null;
-  return <>{(only ?? Object.keys(projects) as Project[]).map((project) => (
-    <ActivityAction key={project} pace={project === "mail" ? "Quick" : "Multi-step"}
+export function VillageProjectEntries({ onOpen, only, time }: { onOpen: () => void; only?: Project[]; time?: ActivityTime | null }) {
+  const view = useVillageProjects((s) => s.unavailable ? null : s.view);
+  if (!view) return null;
+  const pending = pendingProjects(view);
+  const entries = (only ?? Object.keys(projects) as Project[])
+    .filter((project) => project !== "scrapbook" || view.memories)
+    .filter((project) => time === "resume" ? pending.includes(project) : !time || time === projectJobs[project].time);
+  if (time === "resume" && !entries.length) return <p>No unfinished village projects yet.</p>;
+  return <>{entries.map((project) => {
+    const { estimate, jobs, time } = projectJobs[project];
+    return <ActivityAction key={project} pace={time === "quick" ? "Quick" : "Multi-step"} estimate={estimate} jobs={jobs}
       {...projects[project]} onClick={() => {
         onOpen();
         requestAnimationFrame(() => useVillageProjects.getState().open(project));
-      }} />
-  ))}</>;
+      }} />;
+  })}</>;
 }
 
 function Options({ options }: { options: Record<string, string> }) {
@@ -158,20 +185,20 @@ function Delivery({ view, busy, role }: { view: ProjectsView; busy: boolean; rol
         <p role="status">{GIFT_COOKIES[cookie]} wrapped with {WRAPS[wrap].toLowerCase()}.</p>
         <div className="project-buttons">
           {!here ? <Walk point={spot}>{`Walk to ${name(partner)}’s door`}</Walk> :
-            <button type="button" className="primary" disabled={busy} onClick={async () => {
+            <ProjectPrimary disabled={busy} onClick={async () => {
               if (await save({ action: "mail-send", id: wrapped, cookie, wrap, note })) {
                 setWrapped("");
                 setNote("");
               }
-            }}>Leave parcel at the door</button>}
+            }}>Leave parcel at the door</ProjectPrimary>}
           <button type="button" disabled={busy} onClick={() => setWrapped("")}>Edit parcel</button>
         </div>
-      </> : <button type="button" className="primary" disabled={busy} onClick={() => setWrapped(crypto.randomUUID())}>Wrap cookie</button>}
+      </> : <ProjectPrimary disabled={busy} onClick={() => setWrapped(crypto.randomUUID())}>Wrap cookie</ProjectPrimary>}
       {outgoing === "opened" && <p>{name(partner)} opened your previous parcel.</p>}
     </> : inbox ? <>
       <p role="status">{name(partner)} left a parcel for you.</p>
-      {here ? <button type="button" className="primary" disabled={busy}
-        onClick={() => void save({ action: "mail-open", id: inbox.id })}>Open my parcel</button> :
+      {here ? <ProjectPrimary disabled={busy}
+        onClick={() => void save({ action: "mail-open", id: inbox.id })}>Open my parcel</ProjectPrimary> :
         <Walk point={spot}>Walk to my door</Walk>}
     </> : opened ? <ParcelPreview parcel={opened} /> : <p>There’s no parcel waiting at your doorstep.</p>}
   </>;
@@ -187,8 +214,8 @@ function Market({ view, role, busy, available }: { view: ProjectsView; role: Sea
       !here ? <Walk point={marketSpot(role)}>Walk to the market stall</Walk> :
       !order ? <>
         <p>{nextTalker ? `${name(nextTalker)} takes the order. ${name(otherPlayer(nextTalker))} packs it.` : "One of you takes the order. The other packs it. You switch jobs after each visitor."}</p>
-        <button type="button" className="primary" disabled={busy || !partner}
-          onClick={() => void save({ action: "market-start" })}>Welcome the next visitor</button>
+        <ProjectPrimary disabled={busy || !partner}
+          onClick={() => void save({ action: "market-start" })}>Welcome the next visitor</ProjectPrimary>
         {!partner && <p>Waiting for {name(otherPlayer(role))} to join.</p>}
       </> : <MarketOrder key={order.number} order={order} role={role} busy={busy} />}
   </>;
@@ -201,20 +228,18 @@ function MarketOrder({ order, role, busy }: { order: NonNullable<ProjectsView["m
   const { number, visitor } = order;
   return <>
     <p><strong>{order.returning ? `${visitor} is back for their favorite.` : `${visitor} is at the stall.`}</strong> {talker ? "Your job is to take the order and serve the visitor." : "Your job is to pack the order."}</p>
-    {talker && order.stage === "ask" && <div className="project-buttons">
-      {["Ask about a pastry", "Ask about a drink"].map((label, question) => (
-        <button type="button" key={label} disabled={busy || order.asked[question]}
-          onClick={() => void save({ action: "market-ask", number, question })}>{label}</button>
-      ))}
-    </div>}
+
     {order.clues.some(Boolean) && <div className="project-clues">
       {order.clues.map((clue, i) => clue && <p key={i}>“{clue}”</p>)}
     </div>}
     {order.stage === "ask" ? talker ? <>
       <p>Tell {name(otherPlayer(role))} what {visitor} likes over voice or chat. You can pin the clues if you prefer.</p>
       <div className="project-buttons">
-        <button type="button" className="primary" disabled={busy || !order.asked.every(Boolean)}
-          onClick={() => void save({ action: "market-pass", number })}>Pass the order to {name(otherPlayer(role))}</button>
+        {!order.asked.every(Boolean) ? <ProjectPrimary disabled={busy}
+          onClick={() => void save({ action: "market-ask", number, question: order.asked[0] ? 1 : 0 })}>
+          {order.asked[0] ? "Ask about a drink" : "Ask about a pastry"}
+        </ProjectPrimary> : <ProjectPrimary disabled={busy}
+          onClick={() => void save({ action: "market-pass", number })}>Pass the order to {name(otherPlayer(role))}</ProjectPrimary>}
         <button type="button" disabled={busy || order.pinned || !order.asked.every(Boolean)}
           onClick={() => void save({ action: "market-pin", number })}>{order.pinned ? "Clues shared ✓" : "Share written clues"}</button>
       </div>
@@ -224,6 +249,7 @@ function MarketOrder({ order, role, busy }: { order: NonNullable<ProjectsView["m
         {!order.pinned && <button type="button" disabled={busy}
           onClick={() => void save({ action: "market-pin", number })}>Share written clues</button>}
       </> : <>
+        <ProjectDetails label="Order choices" initiallyOpen>
         <div className="project-fields">
           <label>Pastry<select aria-label="Pastry" value={food} onChange={(e) => setFood(e.currentTarget.value as Pastry)}>
             <option value="">Choose a pastry</option><Options options={PASTRIES} />
@@ -232,14 +258,15 @@ function MarketOrder({ order, role, busy }: { order: NonNullable<ProjectsView["m
             <option value="">Choose a drink</option><Options options={DRINKS} />
           </select></label>
         </div>
+        </ProjectDetails>
         {order.correction && <p role="status">{order.correction === "both" ? "Check both choices with your partner and try again." :
           order.correction === "food" ? "The drink is right. Check the pastry clue." : "The pastry is right. Check the drink clue."}</p>}
-        <button type="button" className="primary" disabled={busy || !food || !drink}
-          onClick={() => void save({ action: "market-pack", number, food, drink })}>Pack the order</button>
+        <ProjectPrimary disabled={busy || !food || !drink}
+          onClick={() => void save({ action: "market-pack", number, food, drink })}>Pack the order</ProjectPrimary>
       </> : <>
         <p role="status">{order.basket && `${PASTRIES[order.basket.food]} and ${DRINKS[order.basket.drink].toLowerCase()} are ready.`}</p>
-        {talker ? <button type="button" className="primary" disabled={busy}
-          onClick={() => void save({ action: "market-serve", number })}>Serve {visitor}</button> :
+        {talker ? <ProjectPrimary disabled={busy}
+          onClick={() => void save({ action: "market-serve", number })}>Serve {visitor}</ProjectPrimary> :
           <p>{name(order.talker)} will serve the visitor.</p>}
       </>}
   </>;
@@ -260,12 +287,12 @@ function WindowWorkshop({ view, role, available, busy }: {
   if (!here) return <Walk point={projectStand(CAFE_WINDOW_DOOR, role)}>Walk to the café door</Walk>;
   if (!inside) return <>
     {display && <p>In the window now: “{display.sign}”</p>}
-    {rainy ? <button type="button" className="primary" onClick={() => {
+    {rainy ? <ProjectPrimary onClick={() => {
       useVillageMotion.getState().stop();
       useVillageProjects.setState({ inside: true });
-    }}>Step inside the café</button> : <>
+    }}>Step inside the café</ProjectPrimary> : <>
       <p>The workshop opens when it rains.</p>
-      <button type="button" className="primary" disabled={busy} onClick={() => useVisitsStore.getState().togetherAction("rain")}>Make it rain</button>
+      <ProjectPrimary disabled={busy} onClick={() => useVisitsStore.getState().togetherAction("rain")}>Make it rain</ProjectPrimary>
     </>}
   </>;
   return <>
@@ -276,8 +303,8 @@ function WindowWorkshop({ view, role, available, busy }: {
       draft ? <WindowJobs key={draft.number} draft={draft} role={role} busy={busy} /> :
       <>
         <p>{display ? "Your display is glowing outside. Start a new one to switch jobs." : "One of you arranges three pastry stands. The other sets the lights and writes the sign."}</p>
-        <button type="button" className="primary" disabled={busy || !partner}
-          onClick={() => void save({ action: "window-start" })}>{display ? "Plan a new display" : "Start the window display"}</button>
+        <ProjectPrimary disabled={busy || !partner}
+          onClick={() => void save({ action: "window-start" })}>{display ? "Plan a new display" : "Start the window display"}</ProjectPrimary>
         {!partner && <p>Waiting for {name(otherPlayer(role))} to join.</p>}
       </>}
   </>;
@@ -297,10 +324,7 @@ function WindowJobs({ draft, role, busy }: { draft: WindowDisplay; role: Seat; b
           })}><option value="">Empty</option><Options options={PASTRIES} /></select>
         </label>)}
       </div>
-    </fieldset> : <form onSubmit={(e) => {
-      e.preventDefault();
-      if (sign.trim()) void save({ action: "window-sign", number: draft.number, light, sign });
-    }}>
+    </fieldset> : <div>
       <fieldset disabled={busy}>
         <legend>Pick the lights and write the sign</legend>
         <div className="project-fields">
@@ -310,12 +334,15 @@ function WindowJobs({ draft, role, busy }: { draft: WindowDisplay; role: Seat; b
           <label>Handwritten sign<input className="project-sign" value={sign} maxLength={42}
             onChange={(e) => setSign(e.currentTarget.value)} /></label>
         </div>
-        <button type="submit" disabled={!sign.trim() || (draft.sign === sign.trim() && draft.light === light)}>Save lights and sign</button>
       </fieldset>
-    </form>}
+      {ready && draft.sign !== sign.trim() && <button type="button" disabled={busy || !sign.trim()}
+        onClick={() => void save({ action: "window-sign", number: draft.number, light, sign })}>Update sign</button>}
+      {!ready && <ProjectPrimary disabled={busy || !sign.trim() || (draft.sign === sign.trim() && draft.light === light)}
+        onClick={() => void save({ action: "window-sign", number: draft.number, light, sign })}>Save lights and sign</ProjectPrimary>}
+    </div>}
     <p role="status">{draft.pastries.filter(Boolean).length} of 3 pastry stands ready · {draft.light ? "Lights and sign ready" : `Waiting for ${name(otherPlayer(draft.baker))}’s lights and sign`}</p>
-    {ready && <button type="button" className="primary" disabled={busy}
-      onClick={() => void save({ action: "window-publish", number: draft.number })}>Open the shutters</button>}
+    {ready && <ProjectPrimary disabled={busy}
+      onClick={() => void save({ action: "window-publish", number: draft.number })}>Open the shutters</ProjectPrimary>}
   </>;
 }
 
@@ -341,6 +368,7 @@ export function VillageProjectsDock() {
   const ready = useGameStore((s) => s.sceneReady && !s.dialogue && !s.panel && !s.viewOnly);
   const { active, view, sending, error, unavailable } = useVillageProjects();
   const [menu, setMenu] = useState(false);
+  const [time, setTime] = useState<ActivityTime | null>(null);
   const summary = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -368,7 +396,7 @@ export function VillageProjectsDock() {
   }, [playing, outing, album, food]);
   if (!session || unavailable || playing || outing || album || food) return null;
   const role = session.profile.role;
-  const reconnecting = status === "reconnecting" && !!active && active !== "corner" && active !== "mail";
+  const reconnecting = status === "reconnecting" && !!active && active !== "corner" && active !== "mail" && active !== "scrapbook";
   return <section className="village-projects" aria-label="Village projects" data-open={!!active}>
     {active && view ? <>
       <header>
@@ -378,7 +406,9 @@ export function VillageProjectsDock() {
           requestAnimationFrame(() => summary.current?.focus({ preventScroll: true }));
         }}>Close project</button>
       </header>
+      <VillageProjectControls key={active} project={active} view={view} role={role}>
       <div className="project-body" aria-busy={sending}>
+        {active === "scrapbook" && <VillageScrapbook view={view} busy={sending} />}
         {active === "corner" && <Corner view={view} busy={sending} role={role} />}
         {active === "mail" && <Delivery view={view} role={role} busy={sending} />}
         {active === "market" && <Market view={view} role={role} busy={sending || reconnecting} available={available} />}
@@ -386,6 +416,7 @@ export function VillageProjectsDock() {
         {(active === "festival" || active === "harvest" || active === "route") &&
           <VillageEventPanel key={active} project={active} view={view} role={role} busy={sending || reconnecting} available={available} />}
       </div>
+      </VillageProjectControls>
       {reconnecting && <p className="project-feedback" role="status">Reconnecting to your visit…</p>}
       {sending && <p className="project-feedback" role="status">Saving…</p>}
       {error && <p className="project-feedback" role="alert">{error}</p>}
@@ -393,9 +424,10 @@ export function VillageProjectsDock() {
       <button type="button" ref={summary} disabled={!ready} aria-haspopup="dialog" aria-expanded={menu}
         onClick={() => {
           useVillageMotion.getState().stop();
-          if (view) setMenu(true);
+          if (view) { setTime(null); setMenu(true); }
           else void useVillageProjects.getState().refresh();
         }}>Village projects</button>
+      {view?.memories && <button type="button" disabled={!ready} onClick={() => useVillageProjects.getState().open("scrapbook")}>Shared scrapbook</button>}
       {view?.mailbox.inbox && <button type="button" className="primary" disabled={!ready}
         onClick={() => useVillageProjects.getState().open("mail")}>Parcel at your door</button>}
       {available && view?.market.order && <button type="button" disabled={!ready}
@@ -408,9 +440,9 @@ export function VillageProjectsDock() {
       setMenu(false);
       requestAnimationFrame(() => summary.current?.focus({ preventScroll: true }));
     }} className="activity-picker">
-      <div className="activity-picker-head"><h2>Village projects</h2></div>
+      <div className="activity-picker-head"><h2>Village projects</h2><ActivityTimeTabs value={time} onChange={setTime} /></div>
       <div className="activity-picker-body"><div className="activity-grid">
-        <VillageProjectEntries onOpen={() => setMenu(false)} />
+        <VillageProjectEntries time={time} onOpen={() => setMenu(false)} />
       </div></div>
     </Dialog>}
   </section>;

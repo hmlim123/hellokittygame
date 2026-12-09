@@ -4,7 +4,7 @@ import {
   OUTING_POSES, OUTING_SPOTS,
 } from "../../shared/picnic-outing.mjs";
 import { useVisitsStore, villagePartner, visitPartnerName } from "../game/visits";
-import { openPicnicOuting, useOutingUI, walkToOuting } from "../game/picnic-outing";
+import { villageGroundTap, openPicnicOuting, useOutingUI, walkToOuting } from "../game/picnic-outing";
 import { atVillagePicnicSeat, useVillageMotion, walkToPicnicChair } from "../game/village-motion";
 import { clearTogetherActivity, rememberTogetherActivity } from "../game/together-checkpoint";
 import { useGameStore } from "../game/store";
@@ -16,10 +16,18 @@ import { ActivityDock, ActivitySheet, PhotoCrew, StageCaption } from "./Activity
 import "./picnic-outing.css";
 
 export function CafeCameraButton() {
-  const wide = useOutingUI((s) => s.wideCafe);
-  return <button type="button" aria-pressed={wide} onClick={() => useOutingUI.setState({ wideCafe: !wide })}>
+  const wide = useOutingUI((s) => s.wideCafe || s.wideVillage);
+  return <button type="button" aria-pressed={wide} onClick={() => useOutingUI.setState({ wideCafe: !wide, wideVillage: false })}>
     {wide ? "Auto close-ups" : "Wide view"}
   </button>;
+}
+
+export function VillageCameraButton() {
+  const wide = useOutingUI((s) => s.wideVillage);
+  const baking = useVillageMotion((s) => !!s.baking);
+  if (baking) return null;
+  return <button type="button" aria-pressed={wide}
+    onClick={() => useOutingUI.setState({ wideVillage: !wide })}>Wide view</button>;
 }
 
 export function useMeetupMarker() {
@@ -54,10 +62,9 @@ export function MeetupControls() {
       useOutingUI.setState({ placing: !placing, invalidMarker: false });
     }}>{placing ? "Cancel marker" : "Come here"}</button>
     {placing && <>
-      <p role="status">{invalidMarker ? "Try an open patch of ground." : "Tap the ground to place your marker."}</p>
+      <p role="status">{invalidMarker ? "Try an open patch of ground." : "Tap a place or object to place your marker."}</p>
       <button type="button" onClick={() => {
-        useVisitsStore.getState().placeMeetup(useVillageMotion.getState().position);
-        useOutingUI.setState({ placing: false });
+        villageGroundTap(useVillageMotion.getState().position);
       }}>Mark my spot</button>
     </>}
     {!placing && marker && <div className="meetup-message">
@@ -65,10 +72,12 @@ export function MeetupControls() {
         : mine ? "Your meetup marker is visible." : `${partner} marked a spot to meet.`}</p>
       {!mine && <>
         <button type="button" className="primary" onClick={() => useVillageMotion.getState().walkTo(marker)}>Walk to marker</button>
+        <button type="button" aria-pressed={marker.reply === "coming"}
+          onClick={() => useVisitsStore.getState().replyMeetup("coming")}>On my way</button>
         <details>
-          <summary>Quick reply</summary>
+          <summary>More replies</summary>
           <div className="outing-choices">
-            {Object.entries(MEETUP_REPLIES).map(([value, label]) => <button type="button" key={value}
+            {Object.entries(MEETUP_REPLIES).filter(([value]) => value !== "coming").map(([value, label]) => <button type="button" key={value}
               aria-pressed={marker.reply === value}
               onClick={() => useVisitsStore.getState().replyMeetup(value as keyof typeof MEETUP_REPLIES)}>{label}</button>)}
           </div>
@@ -329,7 +338,7 @@ export function PicnicOuting() {
       {!capturing && <MeetupControls />}
       {(notice || error) && <p role="status">{notice || error}</p>}
     </ActivitySheet>
-    <ActivityDock cue={pause || (pending ? "Saving…" : photoCue) || (walking ? "Walking to the picnic…" : undefined)}>
+    <ActivityDock progress={{ value: outing?.saved ? 3 : outing?.phase === "photo" ? 2 : outing?.phase === "setup" ? 1 : 0, total: 3, label: "Picnic outing progress" }} cue={pause || (pending ? "Saving…" : photoCue) || (walking ? "Walking to the picnic…" : undefined)}>
       {!pause && outing?.phase === "plan" && !pending && <span className="outing-dock-hint">
         {host ? outing.food ? "Waiting for Melody to choose a spot." : "Your turn · Choose the food."
           : outing.spot ? "Waiting for Nancy to choose the food." : "Your turn · Choose the picnic spot."}

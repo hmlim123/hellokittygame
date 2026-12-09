@@ -305,7 +305,7 @@ export function BakeCarryHUD() {
         {round.phase === "done" ? "Choose another order" : round.inviter !== role ? "Decline order" : "End order"}
       </button>}
       </ActivitySheet>
-      {primary && <ActivityDock cue={ovenCue || (round.phase === "recipe" ? `${round.step} of 6 added` : undefined)}>{primary}</ActivityDock>}
+      {primary && <ActivityDock progress={{ value: ["recipe", "oven", "lift", "carry", "serve", "toast", "done"].indexOf(round.phase), total: 6, label: "Café challenge progress" }} cue={ovenCue || (round.phase === "recipe" ? `${round.step} of 6 added` : undefined)}>{primary}</ActivityDock>}
       {village && isBakeActive(round) && <StageCaption signal={pullNow} work={!!workCaption}>{workCaption || caption || ovenCue}</StageCaption>}
     </section>
   );
