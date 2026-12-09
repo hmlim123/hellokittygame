@@ -1,4 +1,4 @@
-import { CROPS, DELIVERY_ROUTES, FESTIVALS, GARDEN_RECIPES } from "./village-events.mjs";
+import { CROPS, DELIVERY_ROUTES, FESTIVALS, GARDEN_RECIPES, deliveryElapsed } from "./village-events.mjs";
 import { validOutingPhoto } from "./picnic-outing.mjs";
 
 const CAPACITY = 60;
@@ -24,7 +24,7 @@ function harvestMemory(harvest, at) {
 
 function routeMemory(route) {
   if (route?.stage !== "done" || !DELIVERY_ROUTES[route.variant]) return null;
-  const seconds = Math.max(0, Math.ceil((route.finished - route.started) / 1000));
+  const seconds = Math.ceil(deliveryElapsed(route, route.finished) / 1000);
   return {
     id: `route-${route.number}`, kind: "route", at: route.finished, title: DELIVERY_ROUTES[route.variant].name,
     summary: `${route.mode === "timed" ? "Timed" : "Relaxed"} delivery · ${seconds}s`,

@@ -1,8 +1,9 @@
+import { BreakButton } from "./ActivityBreak";
 import { ProjectDetails, ProjectPrimary } from "./VillageProjectControls";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CROPS, DELIVERY_ROUTES, EVENT_PLACES, FESTIVAL_LIGHTS, FESTIVAL_SIGNS, FESTIVALS, festivalPhotoPlace,
-  GARDEN_RECIPES, ROUTE_LIMIT,
+  GARDEN_RECIPES, ROUTE_LIMIT, deliveryElapsed,
 } from "../../shared/village-events.mjs";
 import { nearProject, projectStand } from "../../shared/village-projects.mjs";
 import type { DeliveryRoute, EventPoint, Festival, FestivalTheme, Harvest, VillageEvents } from "../game/village-event-types";
@@ -244,9 +245,10 @@ function RouteMap({ map }: { map: NonNullable<DeliveryRoute["map"]> }) {
 function DeliveryPanel({ view, role, busy }: Props) {
   const route = view.route;
   const partner = useVisitsStore((s) => !!villagePartner(s));
-  const now = useEventTime(!!route?.started && route.stage !== "done");
+  const supportsBreak = useVisitsStore((s) => s.activityBreakAvailable);
+  const now = useEventTime(!!route?.started && route.stage !== "done" && !route.break);
   if (!route || route.stage === "done") return <>
-    {route?.finished && route.started !== null && <p role="status">Delivered and unpacked together in {Math.ceil((route.finished - route.started) / 1000)} seconds.
+    {route?.finished && route.started !== null && <p role="status">Delivered and unpacked together in {Math.ceil(deliveryElapsed(route, route.finished) / 1000)} seconds.
       {route.mode === "timed" && route.best[route.variant] ? ` Best on ${DELIVERY_ROUTES[route.variant].name}: ${Math.ceil(route.best[route.variant]! / 1000)}s.` : ""}</p>}
     <p>The navigator reads the route. The carrier follows the pins and walks the basket to the picnic table.</p>
     <div className="project-buttons">
@@ -258,18 +260,26 @@ function DeliveryPanel({ view, role, busy }: Props) {
   const path = DELIVERY_ROUTES[route.variant];
   const nextPin = route.map?.next;
   const act = (action: string, fields: Record<string, string | number> = {}) => save({ action, number: route.number, ...fields });
-  const elapsed = route.started ? Math.max(0, now - route.started) : 0;
+  const elapsed = deliveryElapsed(route, now);
+  const canBreak = supportsBreak && route.mode === "timed" && route.started !== null;
   return <>
     <p>{name(route.guide)} reads the map. {name(other(route.guide))} carries the basket.</p>
     {route.mode === "timed" && !!route.started && <p>{Math.ceil(elapsed / 1000)}s elapsed · {elapsed <= ROUTE_LIMIT ? "Try to finish within 85s" : "Keep going to finish your delivery"}</p>}
     {guide && route.map && route.stage !== "unpack" && <ProjectDetails label="Route map">
       <RouteMap map={route.map} />
-      {route.stage === "carry" && !route.waypoint && <div className="project-buttons">
+      {!route.break && route.stage === "carry" && !route.waypoint && <div className="project-buttons">
         {route.map.map.map((point) => <button type="button" key={point.label} disabled={busy}
           onClick={() => void act("route-guide", { label: point.label, stop: route.stop })}>Pin {point.label}</button>)}
       </div>}
     </ProjectDetails>}
-    {route.stage === "pickup" ? guide ? <p role="status">Waiting for {name(other(role))} to pick up the basket.</p> :
+    {canBreak && (route.break
+      ? <ProjectPrimary disabled={busy || !partner || route.break.ready[role]}
+        onClick={() => void act("route-ready", { at: route.break!.at })}>
+        {route.break.ready[role] ? "Waiting for " + name(other(role)) : "Ready to continue"}
+      </ProjectPrimary>
+      : <BreakButton online={partner && !busy} onPress={() => void act("route-break")} />)}
+    {route.break ? <p role="status">{route.break.by === role ? "Taking a break." : `${name(other(role))} needs a minute.`}
+      {" "}Your map and progress are saved.</p> : route.stage === "pickup" ? guide ? <p role="status">Waiting for {name(other(role))} to pick up the basket.</p> :
       <Station place={path.start} role={role}>
         <ProjectPrimary disabled={busy} onClick={() => void act("route-pickup")}>Pick up the delivery basket</ProjectPrimary>
       </Station> :

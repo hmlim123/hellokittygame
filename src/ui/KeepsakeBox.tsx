@@ -1,3 +1,4 @@
+import { RoomBreakButton } from "./ActivityBreak";
 import { ActivityProgress } from "./ActivityDock";
 import { PlayTogetherCard } from "./PlayTogether";
 import { useEffect, useState } from "react";
@@ -32,6 +33,7 @@ export function KeepsakeBoxHUD() {
   const other = useVisitsStore((s) => s.players.find((p) => p.id !== s.role));
   const online = useVisitsStore((s) => s.status === "online");
   const offset = useVisitsStore((s) => s.clockOffset);
+  const pause = useVisitsStore((s) => s.activityBreak?.kind === "keepsake-box" ? s.activityBreak : null);
   const action = useVisitsStore((s) => s.keepsakeBoxAction);
   const home = useGameStore((s) => s.mode === "room");
   const ready = useGameStore((s) => s.sceneReady);
@@ -39,7 +41,7 @@ export function KeepsakeBoxHUD() {
   const deadline = state?.phase === "opening" ? state.openAt : state?.phase === "cords"
     ? Math.max(state.pulled.host, state.pulled.guest) : 0;
   useEffect(() => {
-    if (!deadline || !online) return;
+    if (!deadline || !online || pause) return;
     let last = 0;
     function update() {
       const time = visitTime();
@@ -52,18 +54,18 @@ export function KeepsakeBoxHUD() {
     update();
     const timer = setInterval(update, 160);
     return () => clearInterval(timer);
-  }, [deadline, online, action]);
+  }, [deadline, online, action, pause]);
 
   if (!role || !state || state.phase === "idle" || (!home && state.phase === "open")) return null;
   const friend = other?.name ?? (role === "host" ? "My Melody" : "Nancy");
   const peer = role === "host" ? "guest" : "host";
-  const together = online && state.available && own?.area === "home" && other?.area === "home";
+  const together = online && !pause && state.available && own?.area === "home" && other?.area === "home";
   const stations = KEEPSAKE_STATIONS[role];
   const next = state.phase === "cords" ? stations.cord : !state.read[role] ? stations.note : stations.lock;
   const atNote = atKeepsakeStation(own, stations.note);
   const atLock = atKeepsakeStation(own, stations.lock);
   const atCord = atKeepsakeStation(own, stations.cord);
-  const pullTime = Math.max(0, Math.ceil((deadline - Math.max(now, visitTime()) - offset) / 1000));
+  const pullTime = Math.max(0, Math.ceil((deadline - (pause?.at ?? Math.max(now, visitTime()) + offset)) / 1000));
   const lead = {
     invite: state.inviter === role ? `Waiting for ${friend} to accept.` : `${friend} invited you to open the keepsake box.`,
     locks: !state.read[role] ? `Find the ${stations.note.label.toLowerCase()} with the clue for ${friend}.`
@@ -90,7 +92,7 @@ export function KeepsakeBoxHUD() {
       {state.phase === "invite" ? <PlayTogetherCard>
         <p role="status">{!online ? "Reconnecting your visit…" : together ? lead : `Meet ${friend} inside Kitty’s house to continue.`}</p>
         {state.inviter !== role && <button className="keepsake-primary" disabled={!together} onClick={() => action("accept")}>Accept box puzzle</button>}
-      </PlayTogetherCard> : <p role="status">{!online ? "Reconnecting your visit…" : !together && state.phase !== "open" && state.phase !== "opening"
+      </PlayTogetherCard> : <p role="status">{!online ? "Reconnecting your visit…" : !pause && !together && state.phase !== "open" && state.phase !== "opening"
         ? `Meet ${friend} inside Kitty’s house to continue.` : lead}</p>}
       {state.phase === "locks" && (
         <>
@@ -137,6 +139,7 @@ export function KeepsakeBoxHUD() {
         </div>
       )}
       <div className="keepsake-actions">
+        {["locks", "cords"].includes(state.phase) && <RoomBreakButton kind="keepsake-box" round={state.round} />}
         {state.phase === "open" && <button disabled={!together} onClick={() => action("invite")}>Try a new combination</button>}
         {state.phase !== "opening" && <button className="keepsake-close" disabled={!online} onClick={() => action("cancel")}>
           {state.phase === "open" ? "Done" : state.phase === "invite" && state.inviter !== role ? "Decline puzzle" : "End puzzle"}

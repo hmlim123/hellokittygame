@@ -4,6 +4,7 @@ import {
   BAKING_ORDERS, GOLD_AT, DARK_AT, bakeCarryView, bakeProgressChanged, carrierStop,
   newBakeCarry, ovenHeat, pauseBakeCarry, playBakeCarry, restoreBakeCarry, serviceCounter, serviceSeat, trackBakeCarry,
 } from "./bake-carry.mjs";
+import { activeRoomBreak, playRoomBreak } from "./activity-break.mjs";
 import { villagePath } from "./village-world.mjs";
 
 function fixture(order = "garden") {
@@ -179,4 +180,26 @@ test("visits with an older client keep the original café roles", () => {
   f.room.host.workReady = false;
   assert.equal(f.act("guest", "invite", "garden", 2000, undefined, "guest").lead, "host");
   assert.equal(f.act("host", "accept", "swap").lead, "host");
+});
+
+test("a voluntary oven break survives serialization, needs two ready players, and excludes all paused time", () => {
+  const f = fixture();
+  prepare(f);
+  f.act("guest", "icing", "lavender", 3000);
+  const round = { kind: "bake-carry", round: f.round.round };
+  let room = { ...f.room, bakeCarry: f.round };
+  assert.equal(playRoomBreak(room, "guest", { ...round, action: "request" }, 4500), true);
+  const pause = activeRoomBreak(room);
+  assert.equal(ovenHeat(room.bakeCarry, pause.at), 2500);
+  room = JSON.parse(JSON.stringify(room));
+  assert.equal(playRoomBreak(room, "host", { ...round, action: "ready", at: 4499 }, 5000), false);
+  assert.equal(playRoomBreak(room, "host", { ...round, action: "ready", at: 4500 }, 5000), true);
+  room.guest.socket = null;
+  assert.equal(playRoomBreak(room, "guest", { ...round, action: "ready", at: 4500 }, 15000), false);
+  room.guest.socket = { readyState: 1 };
+  assert.equal(playRoomBreak(room, "guest", { ...round, action: "ready", at: 4500 }, 16000), true);
+  assert.equal(activeRoomBreak(room), null);
+  assert.equal(ovenHeat(room.bakeCarry, 16000), 2500);
+  assert.equal(room.bakeCarry.icing, "lavender");
+  assert.equal(room.bakeCarry.step, 6);
 });

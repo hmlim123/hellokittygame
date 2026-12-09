@@ -1,5 +1,7 @@
 import type { CROPS, FESTIVALS, FESTIVAL_LIGHTS, FESTIVAL_SIGNS } from "../../shared/village-events.mjs";
 
+import type { ActivityBreak } from "../../shared/activity-break.mjs";
+
 export type EventSeat = "host" | "guest";
 type Pair = Record<EventSeat, boolean>;
 export type EventPoint = { x: number; z: number; label: string };
@@ -41,6 +43,8 @@ export type DeliveryRoute = {
   stop: number;
   waypoint: EventPoint | null;
   started: number | null;
+  break?: ActivityBreak | null;
+  breakTime?: number;
   finished: number | null;
   unpacked: Pair;
   best: Record<number, number | undefined>;

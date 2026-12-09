@@ -1,3 +1,4 @@
+import { startActivityBreak } from "./activity-break.mjs";
 import { CORNER_SITES, VILLAGE_PICNIC, inVillagePhotoRange } from "./village-world.mjs";
 import { validOutingPhoto } from "./picnic-outing.mjs";
 
@@ -230,6 +231,11 @@ export function routeObstacle(route) {
   return route?.stage === "carry" ? DELIVERY_ROUTES[route.variant].closed : null;
 }
 
+export function deliveryElapsed(route, now) {
+  if (route.started === null) return 0;
+  return Math.max(0, (route.finished ?? route.break?.at ?? now) - route.started - (route.breakTime ?? 0));
+}
+
 function routeAction(current, input, role, room, now) {
   const action = input.action;
   if (action === "route-start") {
@@ -240,10 +246,25 @@ function routeAction(current, input, role, room, now) {
     return {
       number, variant: (number - 1) % DELIVERY_ROUTES.length, mode: input.mode, guide: current ? other(current.guide) : role,
       stage: "pickup", stop: 0, waypoint: null, started: null, finished: null, unpacked: flags(),
+      break: null, breakTime: 0,
       best: current?.best ?? {},
     };
   }
   if (!current || input.number !== current.number) fail("Open the current delivery to continue.");
+  if (action === "route-break" && current.mode === "timed" && ["carry", "unpack"].includes(current.stage)) {
+    needPair(room);
+    if (!current.break) return { ...current, break: startActivityBreak(role, now) };
+    return current;
+  }
+  if (action === "route-ready" && current.break && input.at === current.break.at) {
+    needPair(room);
+    if (current.break.ready[role]) return current;
+    const ready = { ...current.break.ready, [role]: true };
+    return both(ready)
+      ? { ...current, break: null, breakTime: (current.breakTime ?? 0) + Math.max(0, now - current.break.at) }
+      : { ...current, break: { ...current.break, ready } };
+  }
+  if (current.break) fail("Both players need to be ready before you continue the delivery.");
   const route = DELIVERY_ROUTES[current.variant];
   const guiding = role === current.guide;
   if (action === "route-pickup" && !guiding && current.stage === "pickup") {
@@ -266,7 +287,7 @@ function routeAction(current, input, role, room, now) {
     needPlace(room, role, route.stops.at(-1));
     const unpacked = { ...current.unpacked, [role]: true };
     if (!both(unpacked)) return { ...current, unpacked };
-    const elapsed = now - current.started;
+    const elapsed = deliveryElapsed(current, now);
     const best = current.mode === "timed"
       ? { ...current.best, [current.variant]: Math.min(current.best[current.variant] ?? Infinity, elapsed) } : current.best;
     return { ...current, stage: "done", finished: now, unpacked, best };

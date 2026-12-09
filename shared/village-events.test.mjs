@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newVillageProjects, updateVillageProjects, villageProjectsView, projectStand } from "./village-projects.mjs";
-import { CROP_GROWTH, DELIVERY_ROUTES, EVENT_PLACES, festivalPhotoPlace, routeObstacle, villageEventSuggestion } from "./village-events.mjs";
+import { CROP_GROWTH, DELIVERY_ROUTES, EVENT_PLACES, deliveryElapsed, festivalPhotoPlace, routeObstacle, villageEventSuggestion } from "./village-events.mjs";
 import { VILLAGE_SPAWN, villagePath, villageWalkable } from "./village-world.mjs";
 
 function village() {
@@ -109,6 +109,19 @@ test("the guide has a private map, the carrier must check in at each pin, and bo
   for (const [stop, point] of path.stops.entries()) {
     assert.throws(() => game.call("guest", "route-guide", { number, label: point.label, stop }), /map and whose turn/);
     game.call("host", "route-guide", { number, label: point.label, stop });
+    if (stop === 0) {
+      game.call("guest", "route-break", { number });
+      const at = game.data.route.break.at;
+      assert.deepEqual(game.see("guest").route.waypoint, point);
+      assert.equal(game.see("guest").route.map, null);
+      game.tick(120000);
+      assert.equal(deliveryElapsed(game.data.route, at + 120000), 0);
+      assert.throws(() => game.call("guest", "route-arrive", { number, stop }), /Both players need to be ready/);
+      game.call("host", "route-ready", { number, at });
+      assert.equal(game.see("guest").route.break.ready.host, true);
+      game.call("guest", "route-ready", { number, at });
+      assert.equal(game.data.route.break, null);
+    }
     assert.throws(() => game.call("guest", "route-arrive", { number, stop }), /Walk to/);
     game.go("guest", point);
     game.call("guest", "route-arrive", { number, stop });

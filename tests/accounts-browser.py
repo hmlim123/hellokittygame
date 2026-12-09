@@ -93,6 +93,16 @@ def play_bake_carry(host, guest, results):
     button(nancy, 'Keep playing').tap()
     nancy.get_by_text('Round options', exact=True).tap()
     button(nancy, 'Close details').tap()
+    guest.bring_to_front()
+    melody.get_by_text('Round options', exact=True).tap()
+    button(melody, 'I need a minute').tap()
+    expect(nancy.get_by_text('Melody needs a minute.', exact=True)).to_be_visible()
+    host.bring_to_front()
+    button(nancy, 'Ready to continue').tap()
+    expect(nancy.get_by_text('Waiting for Melody to be ready.', exact=True)).to_be_visible()
+    guest.bring_to_front()
+    button(melody, 'Ready to continue').tap()
+    expect(button(nancy, 'Ready to continue')).to_have_count(0)
     for page, panel in zip(pages, rounds):
         walk = button(panel, 'Walk to my café spot')
         if walk.count():
@@ -129,12 +139,11 @@ def play_bake_carry(host, guest, results):
     print('PASS each player gets a different recipe card, an ingredient mistake is counted, and the baker swaps', flush=True)
 
     dock = nancy.get_by_role('group', name='Current activity action', exact=True)
-    button(dock, 'Put cookies in the oven').tap()
-    expect(button(dock, 'Pull the cookies')).to_be_disabled()
-    expect(guest.locator('.activity-stage-caption')).to_contain_text('put the cookies in the oven')
+    expect(button(melody, 'Get the cooling tray ready')).to_be_enabled()
     button(melody, 'Get the cooling tray ready').tap()
     button(melody, 'Lavender icing').tap()
     expect(nancy.get_by_text('Lavender icing selected for this batch.', exact=True)).to_be_visible()
+    button(dock, 'Put cookies in the oven').tap()
     button(nancy, 'Pull the cookies').tap()
     expect(nancy.get_by_text('Too pale. Put the tray back to finish the bake.', exact=True)).to_be_visible()
     button(nancy, 'Return cookies to the oven').tap()
@@ -228,6 +237,14 @@ def play_bake_carry(host, guest, results):
             expect(panel.get_by_text(score, exact=True).first).to_be_visible()
         assert page.evaluate('window.finishVillageWatch()') == []
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    guest.bring_to_front()
+    melody.get_by_role('button', name='Activity details', exact=True).tap()
+    button(melody, 'Taste your cookie').tap()
+    expect(button(melody, 'Cookie tasted ✓')).to_be_disabled()
+    assert button(nancy, 'Taste your cookie').count() == 1
+    melody.get_by_role('button', name='Close details', exact=True).tap()
+    print('PASS a shared café break needs both players ready and each person can taste their own cookie', flush=True)
+    host.bring_to_front()
     host.screenshot(path=str(results/'nancy-bake-carry-mobile.png'))
     host.set_viewport_size({'width': 812, 'height': 375})
     host.evaluate('window.scrollTo(0, 0)')
@@ -1428,6 +1445,13 @@ def play_village_events(host, guest, results):
     guest.bring_to_front()
     guest.get_by_role('group', name='Play together', exact=True).get_by_role('button', name='Finish our festival setup', exact=True).tap(timeout=30000)
     station(host, 'Café prep table', 'Set out the first tray')
+    tap(host, 'Close project')
+    host.get_by_role('button', name=re.compile(r'^Start baking')).tap()
+    oven = host.get_by_role('region', name='Bake together at the café', exact=True)
+    expect(oven).to_be_visible()
+    oven.get_by_text('Round options', exact=True).tap()
+    oven.get_by_role('button', name='Leave the counter', exact=True).tap()
+    open_project(host, 'Village festival')
     host.get_by_role('button', name='Come here', exact=True).tap()
     host.get_by_role('button', name='Momo ♡', exact=True).tap()
     expect(host.get_by_text('Your meetup marker is visible.', exact=True)).to_be_visible()
@@ -1507,6 +1531,16 @@ def play_village_events(host, guest, results):
     expect(guest.get_by_text('Puddle · lane closed', exact=True)).to_be_attached()
     for point in ('Garden gate', 'Plaza lantern', 'Picnic table'):
         tap(host, point)
+        if point == 'Garden gate':
+            tap(guest, 'I need a minute')
+            expect(dock(host).get_by_text('Melody needs a minute.', exact=False)).to_be_visible()
+            timer = dock(guest).get_by_text(re.compile(r'^\d+s elapsed'))
+            frozen_time = timer.inner_text()
+            expect(dock(guest).get_by_text('Your map and progress are saved.', exact=False)).to_be_visible()
+            tap(host, 'Ready to continue')
+            expect(button(host, 'Waiting for Melody')).to_be_disabled()
+            assert timer.inner_text() == frozen_time
+            tap(guest, 'Ready to continue')
         station(guest, point, f'Check in at {point}')
         tap(guest, f'Check in at {point}')
     for page in [guest, host]:
@@ -1539,7 +1573,24 @@ def play_village_events(host, guest, results):
     menu.get_by_role('button', name='Finish what we started', exact=True).tap()
     expect(menu.get_by_role('button', name='Two-player delivery route', exact=True)).to_be_visible()
     print('PASS shared scrapbook photo loading and pinning, time groups and resume choices', flush=True)
-    print('PASS private guide map, dry route pins, both unloading jobs, timers and swapped roles', flush=True)
+    print('PASS private guide map, dry route pins, both unloading jobs, a frozen delivery timer and swapped roles', flush=True)
+    menu.get_by_role('button', name='Close Village projects', exact=True).tap()
+    for page in [host, guest]:
+        page.bring_to_front()
+        if button(page, 'Close project').is_visible():
+            tap(page, 'Close project')
+        page.get_by_role('button', name=re.compile(r'^Take your seat')).tap()
+        expect(page.get_by_role('region', name='At the picnic table')).to_be_visible(timeout=30000)
+    for page, label in [(host, 'Lay the cloth'), (guest, 'Bring the cookies'), (host, 'Pour the tea')]:
+        page.bring_to_front()
+        page.get_by_role('button', name=label, exact=True).tap()
+    for page in [guest, host]:
+        page.bring_to_front()
+        picnic = page.get_by_role('region', name='At the picnic table')
+        picnic.get_by_role('button', name='Activity details', exact=True).tap()
+        picnic.get_by_role('button', name='Taste a cookie', exact=True).tap()
+        expect(picnic.get_by_role('button', name='Cookie tasted ✓', exact=True)).to_be_disabled()
+    print('PASS Nancy and Melody walk up to the table, take their seats, pour tea, and taste their cookies', flush=True)
 
 
 with socket.socket() as probe:

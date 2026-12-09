@@ -1,3 +1,4 @@
+import { RoomBreakButton } from "./ActivityBreak";
 import { CafeCameraButton } from "./PicnicOuting";
 import { ActivityDock, ActivitySheet, StageCaption } from "./ActivityDock";
 import { PlayTogetherCard, RoundOptions, SelectedLabel } from "./PlayTogether";
@@ -58,6 +59,7 @@ export function BakeCarryHUD() {
   const friend = useVisitsStore((s) => s.players.find((p) => p.id !== s.role));
   const online = useVisitsStore((s) => s.status === "online");
   const offset = useVisitsStore((s) => s.clockOffset);
+  const pause = useVisitsStore((s) => s.activityBreak?.kind === "bake-carry" ? s.activityBreak : null);
   const action = useVisitsStore((s) => s.bakeCarryAction);
   const village = useGameStore((s) => s.mode === "village");
   const ready = useGameStore((s) => s.sceneReady);
@@ -87,30 +89,30 @@ export function BakeCarryHUD() {
     return () => clearTimeout(timer);
   }, [caption]);
   useEffect(() => {
-    if (!round?.ovenAt) return;
+    if (!round?.ovenAt || pause) return;
     const timer = setInterval(() => setNow(visitTime()), 125);
     return () => clearInterval(timer);
-  }, [round?.ovenAt]);
+  }, [round?.ovenAt, pause]);
   useEffect(() => {
     setCookie("");
     setTea("");
     setConfirmEnd(false);
   }, [round?.round]);
   useEffect(() => {
-    if (!round?.walkAt || !role || !online || !village || !ready) return;
+    if (pause || !round?.walkAt || !role || !online || !village || !ready) return;
     const target = carrierStop(round, role);
     const start = setTimeout(() => {
       useGameStore.getState().closePanel();
       useVillageMotion.getState().walkTo(target);
     }, Math.max(0, round.walkAt - visitTime() - offset));
     return () => clearTimeout(start);
-  }, [round?.walkAt, round?.leg, role, online, village, ready]);
+  }, [round?.walkAt, round?.leg, role, online, village, ready, pause]);
   useEffect(() => {
     if (!round?.dropped || !online) {
       setRecovering(false);
       return;
     }
-    if (!recovering || !role || !round.available || !village || !ready) return;
+    if (pause || !recovering || !role || !round.available || !village || !ready) return;
     const dropped = round.dropped;
     const target = recoverySpot(dropped, role);
     const moveToCookie = () => {
@@ -131,7 +133,7 @@ export function BakeCarryHUD() {
       clearInterval(retry);
       offInput();
     };
-  }, [round?.dropped?.x, round?.dropped?.z, round?.available, online, recovering, role, village, ready]);
+  }, [round?.dropped?.x, round?.dropped?.z, round?.available, online, recovering, role, village, ready, pause]);
   if (!round || !role || round.phase === "idle" || (!village && round.phase === "done")) return null;
 
   const available = online && round.available && village && friend?.area === "village";
@@ -144,7 +146,7 @@ export function BakeCarryHUD() {
   const baker = recipeBaker(round.step, ovenRole);
   const icingName = round.icing && BAKING_ICINGS[round.icing as keyof typeof BAKING_ICINGS];
   const bakingRole = baker === role;
-  const heat = ovenHeat(round, Math.max(now, visitTime()) + offset);
+  const heat = ovenHeat(round, pause?.at ?? Math.max(now, visitTime()) + offset);
   const bakeText = !round.ovenAt ? round.heat > 0 ? "Too pale. Put the tray back to finish the bake." : "Get the tray ready for the oven."
     : heat < GOLD_AT ? "Edges still pale" : heat <= DARK_AT ? "Golden edges · pull now" : "Dark edges · still good to serve";
   const dropped = round.dropped;
@@ -290,11 +292,14 @@ export function BakeCarryHUD() {
           useVillageMotion.getState().walkTo(VILLAGE_PICNIC, "picnic");
         }}>Stay for a picnic</button>
         <p role="status">Cheers! You served the picnic together.</p>
+        <button disabled={!available || !ownSeat || !!round.tasted?.[role]} onClick={() => action("taste")}>
+          {round.tasted?.[role] ? "Cookie tasted ✓" : "Taste your cookie"}
+        </button>
         <dl className="banquet-score">
           {Object.entries(round.scores).map(([label, score]) => <div key={label}><dt>{label}</dt><dd>{Number(score)}/100</dd></div>)}
         </dl>
       </>}
-      {isBakeActive(round) ? <RoundOptions>{confirmEnd ? <div className="banquet-confirm">
+      {isBakeActive(round) ? <RoundOptions>{!pause && <RoomBreakButton kind="bake-carry" round={round.round} />}{confirmEnd ? <div className="banquet-confirm">
         <p role="status">End this order for both players?</p>
         <div className="banquet-actions">
           <button onClick={() => setConfirmEnd(false)}>Keep playing</button>
@@ -305,8 +310,8 @@ export function BakeCarryHUD() {
         {round.phase === "done" ? "Choose another order" : round.inviter !== role ? "Decline order" : "End order"}
       </button>}
       </ActivitySheet>
-      {primary && <ActivityDock progress={{ value: ["recipe", "oven", "lift", "carry", "serve", "toast", "done"].indexOf(round.phase), total: 6, label: "Café challenge progress" }} cue={ovenCue || (round.phase === "recipe" ? `${round.step} of 6 added` : undefined)}>{primary}</ActivityDock>}
-      {village && isBakeActive(round) && <StageCaption signal={pullNow} work={!!workCaption}>{workCaption || caption || ovenCue}</StageCaption>}
+      {(primary || pause) && <ActivityDock progress={{ value: ["recipe", "oven", "lift", "carry", "serve", "toast", "done"].indexOf(round.phase), total: 6, label: "Café challenge progress" }} cue={pause ? undefined : ovenCue || (round.phase === "recipe" ? `${round.step} of 6 added` : undefined)}>{pause ? <RoomBreakButton kind="bake-carry" round={round.round} /> : primary}</ActivityDock>}
+      {village && !pause && isBakeActive(round) && <StageCaption signal={pullNow} work={!!workCaption}>{workCaption || caption || ovenCue}</StageCaption>}
     </section>
   );
 }

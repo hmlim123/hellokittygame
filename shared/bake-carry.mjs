@@ -82,7 +82,7 @@ export function newBakeCarry() {
     lead: HOST, icing: null, work: both(null),
     ovenAt: 0, heat: 0, ovenResult: "", trayReady: false, grip: both(false),
     ...clearWalk, leg: 0, strain: 0, sampleAt: 0, warmupUntil: 0, dropped: null, spills: 0,
-    served: both(false), tableMisses: both(0), cheers: both(false), toastAt: 0,
+    served: both(false), pours: both(0), tasted: both(false), tableMisses: both(0), cheers: both(false), toastAt: 0,
   };
 }
 const count = (input, limit = 99) => Number.isSafeInteger(input) ? Math.min(limit, Math.max(0, input)) : 0;
@@ -107,6 +107,8 @@ export function restoreBakeCarry(raw) {
     dropped: raw.dropped && villageWalkable(raw.dropped.x, raw.dropped.z) ? { x: raw.dropped.x, z: raw.dropped.z } : null,
     spills: count(raw.spills),
     served: { host: raw.served?.host === true, guest: raw.served?.guest === true },
+    pours: { host: clock(raw.pours?.host), guest: clock(raw.pours?.guest) },
+    tasted: { host: raw.tasted?.host === true, guest: raw.tasted?.guest === true },
     tableMisses: { host: count(raw.tableMisses?.host), guest: count(raw.tableMisses?.guest) },
     cheers: { host: raw.cheers?.host === true, guest: raw.cheers?.guest === true }, toastAt: clock(raw.toastAt),
   };
@@ -244,7 +246,13 @@ export function playBakeCarry(round, room, role, message, now) {
     if (value !== target.cookie || message.tea !== target.tea)
       return { ...round, tableMisses: { ...round.tableMisses, [role]: Math.min(99, round.tableMisses[role] + 1) } };
     const served = { ...round.served, [role]: true };
-    return { ...round, served, phase: served.host && served.guest ? "toast" : "serve" };
+    return { ...round, served, pours: { ...round.pours, [role]: now }, phase: served.host && served.guest ? "toast" : "serve" };
+  }
+  if (round.phase === "done" && action === "taste" && !round.tasted?.[role] &&
+      atServiceSpot(room[role], serviceSeat(role), 0.46)) {
+    const diner = room[role];
+    diner.gesture = { id: diner.gesture.id + 1, kind: "softHappy" };
+    return { ...round, tasted: { ...round.tasted, [role]: true } };
   }
   if (round.phase === "toast" && action === "cheers" && !round.cheers[role] && withinBoth(room, serviceSeat, 0.46)) {
     const cheers = { ...round.cheers, [role]: true };

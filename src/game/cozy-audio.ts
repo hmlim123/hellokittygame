@@ -18,7 +18,7 @@ type Channel = typeof AUDIO_CHANNELS[number]["id"];
 export type AudioOptions = Record<Channel, boolean>;
 type Area = "room" | "village" | "adventure";
 type Surface = "wood" | "rug" | "stone" | "grass";
-type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell" | "tumbler" | "keepsake" | "spill";
+type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell" | "tumbler" | "keepsake" | "spill" | "plate" | "pour" | "crunch" | "sip" | "icing";
 
 const soundEvent = "kitty-activity-sound";
 const storageKey = "kitty-audio-options-v1";
@@ -114,6 +114,36 @@ export class CozyAudio extends RoomSound {
     if (this.options.effects) super.chime(kind);
   }
 
+  private foodTexture(seconds: number, center: number, volume: number, delay = 0) {
+    const audio = this.context as AudioContext | null;
+    if (!this.enabled || audio?.state !== "running" || this.voices.size >= 12) return;
+    const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * seconds), audio.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const source = audio.createBufferSource();
+    const filter = audio.createBiquadFilter();
+    const fade = audio.createGain();
+    const at = audio.currentTime + delay;
+    source.buffer = buffer;
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(center, at);
+    filter.frequency.exponentialRampToValueAtTime(center * 0.58, at + seconds);
+    fade.gain.setValueAtTime(0.0001, at);
+    fade.gain.exponentialRampToValueAtTime(volume, at + 0.018);
+    fade.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+    source.connect(filter);
+    filter.connect(fade);
+    fade.connect(audio.destination);
+    this.voices.add(source);
+    source.onended = () => {
+      this.voices.delete(source);
+      source.disconnect();
+      filter.disconnect();
+      fade.disconnect();
+    };
+    source.start(at);
+  }
+
   cue(cue: Cue) {
     if (!this.options.effects || document.hidden) return;
     if (cue === "door") {
@@ -143,6 +173,21 @@ export class CozyAudio extends RoomSound {
       this.note(784, 0.025, 0.72);
       this.note(1175, 0.013, 0.63, 0.02);
       this.note(988, 0.02, 0.76, 0.16);
+    } else if (cue === "plate") {
+      this.note(415, 0.014, 0.12);
+      this.note(1245, 0.009, 0.19, 0.023);
+    } else if (cue === "pour") {
+      this.foodTexture(0.62, 1560, 0.024);
+      this.note(466, 0.009, 0.15, 0.21);
+      this.note(552, 0.008, 0.14, 0.42);
+    } else if (cue === "sip") {
+      this.foodTexture(0.28, 970, 0.016);
+    } else if (cue === "crunch") {
+      this.foodTexture(0.14, 2320, 0.035);
+      this.foodTexture(0.12, 1840, 0.019, 0.092);
+    } else if (cue === "icing") {
+      this.note(988, 0.012, 0.16);
+      this.note(1175, 0.009, 0.22, 0.08);
     } else if (cue === "cheers") {
       this.note(1319, 0.018, 0.62);
       this.note(1760, 0.010, 0.44, 0.05);
@@ -226,11 +271,24 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
     const dash = useVisitsStore.subscribe((state, previous) => {
       if (previous.hideDash?.phase === "chase" && state.hideDash?.result === "bell")
         sound.cue("bell");
-      if (state.bakeCarry && previous.bakeCarry?.round === state.bakeCarry.round) {
+      const sameVisit = state.roomId && state.roomId === previous.roomId && previous.status === "online";
+      if (sameVisit) {
+        if (state.picnicPourAt > previous.picnicPourAt) sound.cue("pour");
+        else if (state.picnic.some((laid, index) => laid && !previous.picnic[index])) sound.cue("plate");
+        if ((["host", "guest"] as const).some((role) => !previous.picnicTasted[role] && state.picnicTasted[role]))
+          sound.cue("crunch");
+      }
+      if (sameVisit && state.bakeCarry && previous.bakeCarry?.round === state.bakeCarry.round) {
         const round = state.bakeCarry, prior = previous.bakeCarry;
         if (round.spills > prior.spills) sound.cue("spill");
         else if (round.phase === "lift" && prior.phase === "oven") sound.cue("oven");
         else if (round.phase === "done" && prior.phase === "toast") sound.cue("cheers");
+        else if ((["host", "guest"] as const).some((role) => !prior.tasted?.[role] && round.tasted?.[role])) sound.cue("crunch");
+        else if ((["host", "guest"] as const).some((role) => !prior.served[role] && round.served[role])) {
+          sound.cue("plate");
+          sound.cue("pour");
+        } else if (round.icing && round.icing !== prior.icing) sound.cue("icing");
+        else if (round.trayReady && !prior.trayReady) sound.cue("plate");
         else if (round.step > prior.step) sound.cue("stir");
       }
       if (previous.keepsakeBox?.round === state.keepsakeBox?.round && state.keepsakeBox) {

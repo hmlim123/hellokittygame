@@ -1,3 +1,4 @@
+import { activeRoomBreak } from "../shared/activity-break.mjs";
 import { villageMemoryPhoto } from "../shared/village-scrapbook.mjs";
 import { newVillageProjects, updateVillageProjects, villageProjectsView } from "../shared/village-projects.mjs";
 import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
@@ -76,6 +77,10 @@ export function createVisitService({
     players: [room.host, room.guest].filter(Boolean).map(publicActor),
     chat: room.chat,
     picnic: room.picnic,
+    activityBreak: activeRoomBreak(room),
+    activityBreakAvailable: true,
+    picnicPourAt: room.picnicPourAt ?? 0,
+    picnicTasted: room.picnicTasted ?? {},
     outing: outingView(room.outing),
     outingsAvailable: [room.host, room.guest].every((p) => p?.outingsReady === true && p.socket?.readyState === 1),
     meetup: !room.hideDash?.endAt && room.meetup?.at + MEETUP_DURATION > now() ? room.meetup : null,
@@ -100,17 +105,18 @@ export function createVisitService({
         if (p?.outingsReady) send(p.socket, { type: "outing-journal-changed" });
   }
   const broadcast = (room) => {
-    const updatedDash = advanceHideDash(room.hideDash, room, now());
+    const paused = activeRoomBreak(room);
+    const updatedDash = paused ? room.hideDash : advanceHideDash(room.hideDash, room, now());
     if (updatedDash !== room.hideDash) {
       room.hideDash = updatedDash;
       dirty();
     }
-    const updatedBox = advanceKeepsakeBox(room.keepsakeBox, room, now());
+    const updatedBox = paused ? room.keepsakeBox : advanceKeepsakeBox(room.keepsakeBox, room, now());
     if (updatedBox !== room.keepsakeBox) {
       room.keepsakeBox = updatedBox;
       dirty();
     }
-    const updatedBake = pauseBakeCarry(room.bakeCarry, room, now());
+    const updatedBake = paused ? room.bakeCarry : pauseBakeCarry(room.bakeCarry, room, now());
     if (updatedBake !== room.bakeCarry) {
       room.bakeCarry = updatedBake;
       dirty();
@@ -219,6 +225,9 @@ export function createVisitService({
           hideDash: restoreHideDash(r.hideDash),
           keepsakeBox: restoreKeepsakeBox(r.keepsakeBox),
           bakeCarry: restoreBakeCarry(r.bakeCarry),
+          activityBreak: r.activityBreak ?? null,
+          picnicPourAt: r.picnicPourAt ?? 0,
+          picnicTasted: r.picnicTasted ?? {},
           villageMarket: restoreVillageMarket(r.villageMarket),
         });
       }
@@ -267,7 +276,7 @@ export function createVisitService({
         {
           ok: true,
           protocol: 1,
-          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true, villageProjectsAvailable: true, villageEventsAvailable: true, villageScrapbookAvailable: true } : {}),
+          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true, villageProjectsAvailable: true, villageEventsAvailable: true, villageScrapbookAvailable: true, activityBreakAvailable: true } : {}),
         },
         allowed.has(origin) ? origin : null,
       );
@@ -722,6 +731,7 @@ export function createVisitService({
         ws,
         readJournal: () => journal,
         saveJournal,
+        deliveryPaused: !!projects.route?.break && player.id !== projects.route.guide,
         endRoom: (id) => rooms.delete(id),
       });
     });

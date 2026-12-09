@@ -1,3 +1,4 @@
+import { useVillageMotion } from "./village-motion";
 import type { VillageEvents } from "./village-event-types";
 import { routeObstacle } from "../../shared/village-events.mjs";
 import { villageWalkable } from "../../shared/village-world.mjs";
@@ -76,10 +77,11 @@ async function requestProjects(input?: ProjectAction) {
 
 function accept(data: ProjectsView, token: string) {
   if (useAccounts.getState().session?.token !== token) return;
-  useVillageProjects.setState((state) => ({
-    view: state.view && state.view.revision > data.revision ? state.view : data,
-    unavailable: false,
-  }));
+  const previous = useVillageProjects.getState().view;
+  if (previous && previous.revision > data.revision) return;
+  useVillageProjects.setState({ view: data, unavailable: false });
+  if (data.route?.break && previous?.route?.break?.at !== data.route.break.at && deliveryPaused())
+    useVillageMotion.getState().stop();
 }
 
 export const useVillageProjects = create<ProjectsUI>((set, get) => ({
@@ -134,6 +136,12 @@ export function deliveryWalkableFor(role: Seat | null, x: number, z: number) {
   const route = useVillageProjects.getState().view?.route;
   const puddle = role && route && role !== route.guide ? routeObstacle(route) : null;
   return !puddle || Math.abs(x - puddle.x) > puddle.w / 2 + 0.22 || Math.abs(z - puddle.z) > puddle.d / 2 + 0.22;
+}
+
+export function deliveryPaused() {
+  const role = useVisitsStore.getState().role;
+  const route = useVillageProjects.getState().view?.route;
+  return !!role && !!route?.break && role !== route.guide;
 }
 
 export function deliveryWalkable(x: number, z: number) {
