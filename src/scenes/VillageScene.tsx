@@ -54,6 +54,7 @@ import { VisitAvatars } from "./VisitAvatars";
 import { useVisitsStore, villagePartner } from "../game/visits";
 import { GroundShadow } from "./GroundShadow";
 import { VillageSpeech } from "./VillageSpeech";
+import { CookieCrumbs, PicnicTea } from "./PicnicTea";
 import { CafeCookies, CafeWorktop } from "./CafeWorktop";
 import { albumComposition, albumShoot, markOption, useVillageAlbum } from "../game/village-album";
 import { visitTime } from "../game/visit-clock";
@@ -460,8 +461,17 @@ function PicnicTable() {
     inVisit = useVisitsStore((s) => !!s.role),
     practice = useVillageMotion((s) => s.picnic === "practice"),
     practiceSlots = useCafeWorkshop((s) => s.practiceSlots),
+    practicePourAt = useCafeWorkshop((s) => s.practicePourAt),
+    practiceTasted = useCafeWorkshop((s) => s.practiceTasted),
+    pourAt = useVisitsStore((s) => s.picnicPourAt),
+    toastAt = useVisitsStore((s) => s.together?.action === "highfive" ? s.together.at : 0),
+    tasted = useVisitsStore((s) => s.picnicTasted),
+    clockOffset = useVisitsStore((s) => s.clockOffset),
     banquet = useVisitsStore((s) => ["serve", "toast", "done"].includes(s.bakeCarry?.phase ?? "")),
-    placed = banquet ? [false, false, false] : !inVisit || practice ? practiceSlots : slots;
+    solo = !inVisit || practice,
+    placed = banquet ? [false, false, false] : solo ? practiceSlots : slots;
+  const taken = solo ? [practiceTasted] : [!!tasted.host, !!tasted.guest];
+  const teaAt = solo ? practicePourAt : pourAt;
   return (
     <group
       position={[-5.5, 0, 5.8]}
@@ -498,14 +508,19 @@ function PicnicTable() {
           <RoundedBox args={[1.34, 0.05, 0.51]} radius={0.024}>
             <meshStandardMaterial color="#ad718e" />
           </RoundedBox>
-          <group position={[0, 0.033, 0]}><CafeCookies /></group>
+          <group position={[0, 0.033, 0]}><CafeCookies taken={taken} /></group>
         </PicnicPlacement>
       </group>}
-      {placed[2] && <group position={[0, 0.67, -0.4]}>
-        <PicnicPlacement>
-          <Toy name="Cup" position={[-0.78, 0, 0]} scale={0.72} />
-          <Toy name="Cup" position={[0.78, 0, 0]} scale={0.72} />
-        </PicnicPlacement>
+      {placed[1] && taken.map((finished, i) => finished && <group key={i} position={[i ? 0.78 : -0.78, 0.638, -0.24]}>
+        <mesh>
+          <cylinderGeometry args={[0.19, 0.174, 0.036, 22]} />
+          <meshStandardMaterial color={i ? "#eadbec" : "#f5d8ca"} />
+        </mesh>
+        <CookieCrumbs icing={i ? "#edc251" : "#e381a4"} />
+      </group>)}
+      {placed[2] && <group position={[0, 0.67, -0.45]}>
+        <PicnicTea position={[-0.78, 0, 0]} at={teaAt} offset={solo ? 0 : clockOffset} liftAt={solo ? 0 : toastAt} />
+        <PicnicTea position={[0.78, 0, 0]} at={teaAt ? teaAt + 750 : 0} offset={solo ? 0 : clockOffset} liftAt={solo ? 0 : toastAt} />
       </group>}
       <Toy name="Flowers" position={[0.08, 0.67, 0.53]} scale={0.38} />
       {[-0.95, 0.95].map((x, i) => (

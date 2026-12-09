@@ -11,6 +11,7 @@ import { ThumbControl } from "./ThumbControl";
 import { useGameStore } from "../game/store";
 import {
   actInVillage,
+  atVillageBakingSpot,
   canTapVillage,
   nearbyVillageAction,
   openVillageBaking,
@@ -96,7 +97,7 @@ export function VillageControls() {
   const cafeWorkshop = useVillageProjects((s) => s.inside);
   const projectsAvailable = useVillageProjects((s) => !!s.view && !s.unavailable);
   const dashPlaying = useVisitsStore((s) => isHideDashActive(s.hideDash));
-  const held = useVisitsStore((s) => hideDashHeld(s.hideDash, s.role));
+  const held = useVisitsStore((s) => !!s.activityBreak || hideDashHeld(s.hideDash, s.role));
   useVillageInput();
   const outingOpen = useOutingUI((s) => s.open);
   const inVisit = useVisitsStore((s) => !!s.role);
@@ -120,7 +121,10 @@ export function VillageControls() {
     v = useGameStore((s) => s.cozy.village),
     goal = villageGoal(v),
     next = VILLAGE_ACTIONS.find((o) => o.id === (goal.action || "cafe")),
-    deliver = !partner && packed && near?.id !== "momo" && near?.id !== "pip";
+    deliver = !partner && packed && !near;
+  const context = near?.id === "cafe" ? canBakeTogether && partner && atVillageBakingSpot(partner)
+    ? `Join ${visitPartnerName(partner)}` : "Start baking"
+    : near?.id === "picnic" ? "Take your seat" : near?.label;
   if (cafeWorkshop) return null;
   if (dashPlaying || bakePlaying) return held ? null : (
     <div className={`village-controls ${bakePlaying ? "bake-carry-steer" : "hide-dash-steer"}`}>
@@ -157,7 +161,7 @@ export function VillageControls() {
               {deliver
                 ? "Bring your cookie to Momo"
                 : near
-                  ? near.label
+                  ? context
                   : partner
                     ? `Walk to ${partner.name}`
                     : next?.id === "momo"

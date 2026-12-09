@@ -168,6 +168,22 @@ progress, with estimated times and jobs. The shared scrapbook keeps up to
 completions are included where the existing village record has them. Photos
 load on request, and either account can pin a memory to Together Corner.
 
+## Walk-up activities and shared breaks
+
+At Momo’s café and the picnic table, the main village button offers the
+nearby action. The café shows when you can join your partner, and the picnic
+action walks you to your own seat. The existing E key uses the same action.
+
+The café tray carries the chosen icing into the picnic. Tea pours into the
+cups, and each player can taste a cookie and see the plate change. Mixing,
+icing, serving, pouring, tasting and toasting have distinct effects.
+
+Either player can pause Bake, Carry & Serve, Hide & Dash, the keepsake-box
+puzzle, or an active timed delivery. The server pauses the activity and
+preserves the choices and remaining time. Both players signal that they’re
+ready. Delivery breaks keep the map pin and exclude break time from the
+record. Voice and chat remain available throughout a break.
+
 ## Picnic and baking in the village
 
 The picnic’s cloth, cookies, tea and cup controls sit below the village scene.

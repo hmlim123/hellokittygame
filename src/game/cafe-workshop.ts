@@ -44,6 +44,8 @@ type Workshop = {
   lastHandoffAt: number;
   practicePhase: CafePhase;
   practiceSlots: readonly boolean[];
+  practicePourAt: number;
+  practiceTasted: boolean;
   rehearsal: { action: CafeAction; at: number } | null;
   motion: { action: CafeAction; at: number } | null;
   begin(key: string): void;
@@ -60,17 +62,17 @@ export const useCafeWorkshop = create<Workshop>((set, get) => ({
   restartAt: null,
   lastHandoffAt: 0,
   practicePhase: "mix",
-  practiceSlots: [false, false, false],
+  practiceSlots: [false, false, false], practicePourAt: 0, practiceTasted: false,
   rehearsal: null,
   motion: null,
   begin(key) {
     if (get().key !== key)
       set({ key, draft: newDraft(), restartAt: null, lastHandoffAt: 0, practicePhase: "mix",
-        practiceSlots: [false, false, false], rehearsal: null, motion: null });
+        practiceSlots: [false, false, false], practicePourAt: 0, practiceTasted: false, rehearsal: null, motion: null });
   },
   newBatch(at) {
     set({ draft: newDraft(), restartAt: at ?? null, practicePhase: "mix",
-      practiceSlots: [false, false, false], rehearsal: null, motion: null });
+      practiceSlots: [false, false, false], practicePourAt: 0, practiceTasted: false, rehearsal: null, motion: null });
   },
   syncHandoff(room, action, at) {
     const { key, lastHandoffAt, draft } = get();
@@ -89,10 +91,10 @@ export const useCafeWorkshop = create<Workshop>((set, get) => ({
       rehearsal: { action, at: visitTime() },
       motion: null,
       practicePhase: action === "stir" ? "decorate" : action === "decorate" ? "ready" : "served",
-      ...(action === "present" ? { practiceSlots: [false, true, false] } : {}),
+      ...(action === "present" ? { practiceSlots: [false, true, false], practicePourAt: 0, practiceTasted: false } : {}),
     });
   },
   setPracticeSlot(slot) {
-    set((s) => ({ practiceSlots: s.practiceSlots.map((value, i) => value || i === slot) }));
+    set((s) => ({ ...(slot === 2 && !s.practiceSlots[2] ? { practicePourAt: visitTime() } : {}), practiceSlots: s.practiceSlots.map((value, i) => value || i === slot) }));
   },
 }));

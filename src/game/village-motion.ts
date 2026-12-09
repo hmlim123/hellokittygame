@@ -1,4 +1,4 @@
-import { deliveryWalkable } from "./village-projects";
+import { deliveryPaused, deliveryWalkable } from "./village-projects";
 import { isBakeActive, serviceCounter, serviceSeat } from "../../shared/bake-carry.mjs";
 import { create } from "zustand";
 import { useEffect } from "react";
@@ -87,7 +87,7 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
   guestName: "Your friend",
   guestVisit: false,
   setInput(x, z) {
-    if (hideDashMovementHeld()) return;
+    if (hideDashMovementHeld() || deliveryPaused()) return;
     const length = Math.hypot(x, z);
     set({
       input: length > 1 ? { x: x / length, z: z / length } : { x, z },
@@ -100,7 +100,7 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
     set({ input: { x: 0, z: 0 }, path: [], pending: null, speed: 0 });
   },
   walkTo(p, action) {
-    if (hideDashMovementHeld() || (action === "home" && nightDashInVillage()) ||
+    if (hideDashMovementHeld() || deliveryPaused() || (action === "home" && nightDashInVillage()) ||
         (action && isBakeActive(useVisitsStore.getState().bakeCarry))) return false;
     const s = useGameStore.getState();
     if (
@@ -175,7 +175,7 @@ export function nearbyVillageAction(position: VillagePoint) {
     .sort((a, b) => a.distance - b.distance)[0];
 }
 export function actInVillage(id?: string) {
-  if (isBakeActive(useVisitsStore.getState().bakeCarry)) return;
+  if (hideDashMovementHeld() || deliveryPaused() || isBakeActive(useVisitsStore.getState().bakeCarry)) return;
   const s = useGameStore.getState(),
     motion = useVillageMotion.getState();
   if (

@@ -1,3 +1,4 @@
+import { activeRoomBreak } from "../shared/activity-break.mjs";
 import { villageMemoryPhoto } from "../shared/village-scrapbook.mjs";
 import { newVillageProjects, updateVillageProjects, villageProjectsView } from "../shared/village-projects.mjs";
 import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
@@ -264,17 +265,18 @@ export class PrivateVillage extends DurableObject {
   }
   broadcast(room) {
     if (!room || room !== this.room) return;
-    const updatedDash = advanceHideDash(room.hideDash, room, Date.now());
+    const paused = activeRoomBreak(room);
+    const updatedDash = paused ? room.hideDash : advanceHideDash(room.hideDash, room, Date.now());
     if (updatedDash !== room.hideDash) {
       room.hideDash = updatedDash;
       this.saveRoom();
     }
-    const updatedBox = advanceKeepsakeBox(room.keepsakeBox, room, Date.now());
+    const updatedBox = paused ? room.keepsakeBox : advanceKeepsakeBox(room.keepsakeBox, room, Date.now());
     if (updatedBox !== room.keepsakeBox) {
       room.keepsakeBox = updatedBox;
       this.saveRoom();
     }
-    const updatedBake = pauseBakeCarry(room.bakeCarry, room, Date.now());
+    const updatedBake = paused ? room.bakeCarry : pauseBakeCarry(room.bakeCarry, room, Date.now());
     if (updatedBake !== room.bakeCarry) {
       room.bakeCarry = updatedBake;
       this.saveRoom();
@@ -289,6 +291,10 @@ export class PrivateVillage extends DurableObject {
         .map((p) => this.publicActor(p)),
       chat: room.chat,
       picnic: room.picnic,
+      activityBreak: activeRoomBreak(room),
+      activityBreakAvailable: true,
+      picnicPourAt: room.picnicPourAt ?? 0,
+      picnicTasted: room.picnicTasted ?? {},
       outing: outingView(room.outing),
       outingsAvailable: [room.host, room.guest].every((p) => p?.outingsReady === true && p.socket?.readyState === 1),
       meetup: !room.hideDash?.endAt && room.meetup?.at + MEETUP_DURATION > Date.now() ? room.meetup : null,
@@ -402,6 +408,7 @@ export class PrivateVillage extends DurableObject {
           villageProjectsAvailable: true,
           villageEventsAvailable: true,
           villageScrapbookAvailable: true,
+          activityBreakAvailable: true,
           provider: "cloudflare",
           storage: "sqlite",
           freeTierCompatible: true,
@@ -722,6 +729,7 @@ export class PrivateVillage extends DurableObject {
       ws,
       readJournal: () => this.journal,
       saveJournal: (entries) => this.saveJournal(entries),
+      deliveryPaused: !!this.projects.route?.break && player.id !== this.projects.route.guide,
       endRoom: () => {
         this.room = null;
       },

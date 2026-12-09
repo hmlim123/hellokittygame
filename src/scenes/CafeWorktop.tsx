@@ -33,12 +33,12 @@ function cookieShape(index: number) {
   return shape;
 }
 
-export function CafeCookies({ count = 3, iced = 3, baked = true, icingColor }: {
-  count?: number; iced?: number; baked?: boolean; icingColor?: string;
+export function CafeCookies({ count = 3, iced = 3, baked = true, icingColor, taken }: {
+  count?: number; iced?: number; baked?: boolean; icingColor?: string; taken?: readonly boolean[];
 }) {
   const shapes = useMemo(() => CAFE_COOKIES.map((_, i) => cookieShape(i)), []);
   return <group>
-    {CAFE_COOKIES.slice(0, count).map((cookie, i) => (
+    {CAFE_COOKIES.slice(0, count).map((cookie, i) => taken?.[i] ? null : (
       <group key={cookie.name} position={[(i - 1) * 0.39, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <mesh>
           <extrudeGeometry args={[shapes[i], { depth: 0.045, bevelEnabled: false }]} />

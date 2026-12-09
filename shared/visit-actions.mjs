@@ -1,6 +1,7 @@
+import { activeRoomBreak, playRoomBreak } from "./activity-break.mjs";
 import { atOutingSeat, MAX_JOURNAL_ENTRIES, OUTING_FRAMES, OUTING_POSES, OUTING_SPOTS, playMeetup, playOuting } from "./picnic-outing.mjs";
 import { checkVisitPhoto, invalidatePhotoReady, visitPhotoId, visitPhotoView } from "./visit-photo.mjs";
-import { atServiceSpot, serviceCounter, bakeProgressChanged, isBakeActive, newBakeCarry, pauseBakeCarry, playBakeCarry, trackBakeCarry } from "./bake-carry.mjs";
+import { atServiceSpot, serviceCounter, serviceSeat, ovenHeat, bakeProgressChanged, isBakeActive, newBakeCarry, pauseBakeCarry, playBakeCarry, trackBakeCarry } from "./bake-carry.mjs";
 import { advanceKeepsakeBox, newKeepsakeBox, playKeepsakeBox } from "./keepsake-box.mjs";
 import {
   advanceHideDash, hideDashAllowsMove, hideDashHeld, isHideDashActive, newHideDash, playHideDash,
@@ -89,6 +90,7 @@ export function applyVisitAction({
   endRoom,
   readJournal = () => [],
   saveJournal = () => {},
+  deliveryPaused = false,
 }) {
   const updateDash = (next) => {
     if (!next || next === room.hideDash) return false;
@@ -96,7 +98,8 @@ export function applyVisitAction({
     dirty(true);
     return true;
   };
-  if (room.hideDash?.endAt && updateDash(advanceHideDash(room.hideDash, room, now()))) broadcast(room);
+  const paused = activeRoomBreak(room);
+  if (!paused && room.hideDash?.endAt && updateDash(advanceHideDash(room.hideDash, room, now()))) broadcast(room);
 
   const updateBox = (next) => {
     if (!next || next === room.keepsakeBox) return false;
@@ -104,9 +107,25 @@ export function applyVisitAction({
     dirty(true);
     return true;
   };
-  if (["cords", "opening"].includes(room.keepsakeBox?.phase) &&
+  if (!paused && ["cords", "opening"].includes(room.keepsakeBox?.phase) &&
       updateBox(advanceKeepsakeBox(room.keepsakeBox, room, now()))) broadcast(room);
 
+  if (m.type === "activity-break") {
+    if (playRoomBreak(room, player.id, m, now())) {
+      dirty(true);
+      broadcast(room);
+    }
+    return;
+  }
+  if ((paused || deliveryPaused && m.type === "move") && !["voice", "chat", "appearance", "leave", "end"].includes(m.type)) {
+    if (m.type === "move") {
+      if (player.area !== m.area || Math.hypot(player.x - m.x, player.z - m.z) > 0.015)
+        send(ws, { type: "correction", x: player.x, z: player.z, yaw: player.yaw });
+      return;
+    }
+    if (m.type !== paused?.kind || m.action !== "cancel" || m.round !== paused.round) return;
+    room.activityBreak = null;
+  }
   const playingBake = isBakeActive(room.bakeCarry);
   const reservingBake = playingBake || room.bakeCarry?.phase === "invite";
   if (m.type === "bake-carry") {
@@ -274,7 +293,10 @@ export function applyVisitAction({
           ? m.pose
           : previous.pose,
     };
-    if (m.action === "present") room.picnic[1] = true;
+    if (m.action === "present") {
+      room.picnic[1] = true;
+      room.picnicTasted = {};
+    }
     broadcast(room);
     dirty();
   } else if (m.type === "postcard-walk") {
@@ -609,6 +631,13 @@ export function applyVisitAction({
       broadcast(room);
       dirty();
     }
+  } else if (m.type === "picnic-taste") {
+    if (!room.picnic[1] || !room.picnic[2] || room.picnicTasted?.[player.id] ||
+        !atServiceSpot(player, serviceSeat(player.id), 0.46)) return;
+    room.picnicTasted = { ...room.picnicTasted, [player.id]: true };
+    player.gesture = { id: player.gesture.id + 1, kind: "softHappy" };
+    broadcast(room);
+    dirty(true);
   } else if (m.type === "picnic") {
     if (!Number.isInteger(m.slot) || m.slot < 0 || m.slot > 2) return;
     if (!room.host.socket || !room.guest?.socket) {
@@ -624,6 +653,7 @@ export function applyVisitAction({
     }
     if (room.picnic[m.slot]) return;
     room.picnic[m.slot] = true;
+    if (m.slot === 2) room.picnicPourAt = now();
     if (room.picnic.every(Boolean))
       for (const a of [room.host, room.guest])
         a.gesture = { id: a.gesture.id + 1, kind: "softHappy" };
@@ -632,6 +662,9 @@ export function applyVisitAction({
   } else if (m.type === "leave") {
     if (player.id !== "guest") return;
     if (room.benchTea) room.benchTea = standAtTeaBench(room.benchTea, "guest");
+    if (paused?.kind === "bake-carry" && room.bakeCarry.ovenAt)
+      room.bakeCarry = { ...room.bakeCarry, heat: ovenHeat(room.bakeCarry, paused.at), ovenAt: 0 };
+    room.activityBreak = null;
     room.guest = null;
     room.guestHash = null;
     send(ws, { type: "ended" });

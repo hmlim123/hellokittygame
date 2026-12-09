@@ -1,3 +1,4 @@
+import { RoomBreakButton } from "./ActivityBreak";
 import { ActivityProgress } from "./ActivityDock";
 import { PlayTogetherCard, RoundOptions } from "./PlayTogether";
 import { useEffect, useState } from "react";
@@ -82,14 +83,15 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
   const startable = useVisitsStore(canStart);
   const mode = useGameStore((s) => s.mode);
   const ready = useGameStore((s) => s.sceneReady);
-  const now = useDashTime(round?.endAt ?? 0, online);
+  const pause = useVisitsStore((s) => s.activityBreak?.kind === "hide-dash" ? s.activityBreak : null);
+  const now = useDashTime(round?.endAt ?? 0, online && !pause);
   if (!round || !role || round.phase === "idle") return null;
 
   const hiding = role === round.hider;
   const night = round.mode === "night";
   const invited = round.inviter !== role;
   const active = isHideDashActive(round);
-  const remaining = Math.ceil(Math.max(0, round.endAt - now - offset) / 1000);
+  const remaining = Math.ceil(Math.max(0, round.endAt - (pause?.at ?? now + offset)) / 1000);
   const bell = hideDashBell(round.bell);
   const canRing = hideDashCanRing(own, bell);
   const canCatch = hideDashCanCatch(own, peer) &&
@@ -161,6 +163,7 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
         )}
       </div>
       <div className="hide-dash-actions">
+        {pause ? <RoomBreakButton kind="hide-dash" round={round.round} /> : <>
         {round.phase === "hiding" && hiding && (
           <button disabled={!online || !ready || own?.area !== (mode === "room" ? "home" : mode)} className="hide-dash-primary" onClick={() => action("hidden")}>I’m hidden</button>
         )}
@@ -182,7 +185,7 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
         ) : (
           <button disabled={!online || !canCatch} className="hide-dash-primary" onClick={() => action("catch")}>Catch the ribbon</button>
         ))}
-        {active && <RoundOptions><button disabled={!online} onClick={() => action("cancel")}>End round</button></RoundOptions>}
+
         {round.phase === "invite" && !invited && <button disabled={!online} onClick={() => action("cancel")}>Cancel invitation</button>}
         {round.phase === "result" && (
           <>
@@ -190,6 +193,11 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
             <button disabled={!online} onClick={() => action("dismiss")}>Done</button>
           </>
         )}
+        </>}
+        {active && <RoundOptions>
+          {!pause && <RoomBreakButton kind="hide-dash" round={round.round} />}
+          <button disabled={!online} onClick={() => action("cancel")}>End round</button>
+        </RoundOptions>}
       </div>
       {round.available && !startable && online && (
         round.phase === "result" ? <p className="hide-dash-rematch">Meet in the village to play again.</p>

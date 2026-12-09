@@ -1,3 +1,4 @@
+import type { RoomBreak, RoomRound } from "../../shared/activity-break.mjs";
 import { validOutingPhoto } from "../../shared/picnic-outing.mjs";
 import { useOutingUI, type Meetup, type OutingView, type OutingPose, type OutingFrame } from "./picnic-outing";
 import { savedOutingId } from "./together-checkpoint";
@@ -34,7 +35,7 @@ type KeepsakeBoxAction = "invite" | "accept" | "cancel" | "read" | "share" | "ma
 type KeepsakeBoxView = ReturnType<typeof keepsakeBoxView>;
 type BakeCarryView = ReturnType<typeof bakeCarryView>;
 type BakeCarryAction = "invite" | "accept" | "cancel" | "share" | "add" | "tray" | "icing" |
-  "oven" | "pull" | "grip" | "walk" | "hold" | "pickup" | "serve" | "cheers";
+  "oven" | "pull" | "grip" | "walk" | "hold" | "pickup" | "serve" | "cheers" | "taste";
 export interface VisitPlayer {
   id: "host" | "guest";
   name: string;
@@ -101,6 +102,9 @@ interface Visits {
   hideDash: HideDashView | null;
   keepsakeBox: KeepsakeBoxView | null;
   bakeCarry: BakeCarryView | null;
+  activityBreak: RoomBreak | null;
+  activityBreakAvailable: boolean;
+  activityBreakAction(round: RoomRound, action: "request" | "ready"): void;
   bakeCarryAction(action: BakeCarryAction, value?: string, tea?: string, lead?: VisitPlayer["id"]): void;
   keepsakeBoxAction(action: KeepsakeBoxAction, mark?: string): void;
   hideDashAction(action: HideDashAction): void;
@@ -116,6 +120,9 @@ interface Visits {
   players: VisitPlayer[];
   chat: ChatLine[];
   picnic: boolean[];
+  picnicPourAt: number;
+  picnicTasted: Partial<Record<VisitPlayer["id"], boolean>>;
+  tastePicnicCookie(): void;
   garden: boolean[];
   postcardWalk: PostcardWalk | null;
   lanternEvening: LanternEvening | null;
@@ -347,7 +354,7 @@ function connect(server: string, hello: object) {
         role: m.role,
         roomId: m.roomId,
         voiceAvailable: m.voiceAvailable === true,
-        ...(rejoining ? {} : { clueTrail: null, petalMatch: null, benchTea: null, villageMarket: null, hideDash: null, keepsakeBox: null, bakeCarry: null }),
+        ...(rejoining ? {} : { clueTrail: null, petalMatch: null, benchTea: null, villageMarket: null, hideDash: null, keepsakeBox: null, bakeCarry: null, activityBreak: null }),
         error: "",
         link:
           m.role === "host" && m.invite
@@ -513,9 +520,17 @@ function connect(server: string, hello: object) {
         ? m.outing : null;
       const meetup: Meetup | null = m.meetup && Number.isFinite(m.meetup.at) &&
         ["host", "guest"].includes(m.meetup.from) && villageWalkable(m.meetup.x, m.meetup.z) ? m.meetup : null;
+      const activityBreak: RoomBreak | null = m.activityBreak && Number.isFinite(m.activityBreak.at) &&
+        ["host", "guest"].includes(m.activityBreak.by) ? m.activityBreak : null;
+      if (activityBreak && previous.activityBreak?.at !== activityBreak.at) {
+        useVillageMotion.getState().stop();
+        useHomeMotion.getState().stop();
+      }
       useVisitsStore.setState({
         together,
         outing,
+        activityBreak,
+        activityBreakAvailable: m.activityBreakAvailable === true,
         meetup,
         outingsAvailable: m.outingsAvailable === true,
         ...(outing?.id !== previous.outing?.id ? { outingImages: {} } : {}),
@@ -548,6 +563,8 @@ function connect(server: string, hello: object) {
               }))
           : [],
         picnic,
+        picnicPourAt: Number.isFinite(m.picnicPourAt) ? m.picnicPourAt : 0,
+        picnicTasted: { host: m.picnicTasted?.host === true, guest: m.picnicTasted?.guest === true },
         garden,
         postcardWalk,
         lanternEvening,
@@ -661,6 +678,7 @@ function connect(server: string, hello: object) {
         hideDash: null,
         keepsakeBox: null,
         bakeCarry: null,
+        activityBreak: null,
         roomId: null,
         error: "This visit has ended. Your own home and memories are safe.",
       });
@@ -716,6 +734,7 @@ function connect(server: string, hello: object) {
         hideDash: null,
         keepsakeBox: null,
         bakeCarry: null,
+        activityBreak: null,
         roomId: null,
         link: "",
         error:
@@ -756,6 +775,12 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   hideDash: null,
   keepsakeBox: null,
   bakeCarry: null,
+  activityBreak: null,
+  activityBreakAvailable: false,
+  activityBreakAction(round, action) {
+    const { activityBreak, status } = get();
+    if (status === "online") transmit({ type: "activity-break", ...round, action, at: activityBreak?.at });
+  },
   bakeCarryAction(action, value, tea, lead) {
     const { status, bakeCarry } = get();
     if (status === "online" && bakeCarry)
@@ -780,6 +805,8 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   players: [],
   chat: [],
   picnic: [false, false, false],
+  picnicPourAt: 0,
+  picnicTasted: {},
   garden: [false, false, false],
   postcardWalk: null,
   lanternEvening: null,
@@ -882,6 +909,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       hideDash: null,
       keepsakeBox: null,
       bakeCarry: null,
+        activityBreak: null,
       petalMatch: null,
       benchTea: null,
       villageMarket: null,
@@ -961,6 +989,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       hideDash: null,
       keepsakeBox: null,
       bakeCarry: null,
+        activityBreak: null,
       petalMatch: null,
       benchTea: null,
       villageMarket: null,
@@ -992,6 +1021,7 @@ export const useVisitsStore = create<Visits>((set, get) => ({
       hideDash: null,
       keepsakeBox: null,
       bakeCarry: null,
+        activityBreak: null,
       roomId: null,
       players: [],
       chat: [],
@@ -1007,6 +1037,9 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   },
   gesture(kind) {
     if (get().status === "online") useGameStore.getState().react(kind);
+  },
+  tastePicnicCookie() {
+    if (get().status === "online") transmit({ type: "picnic-taste" });
   },
   placePicnic(slot) {
     if (get().status === "online") transmit({ type: "picnic", slot });
@@ -1048,8 +1081,8 @@ export function nightDashInVillage() {
 }
 
 export function hideDashMovementHeld() {
-  const { hideDash, role } = useVisitsStore.getState();
-  return hideDashHeld(hideDash, role);
+  const { hideDash, role, activityBreak } = useVisitsStore.getState();
+  return !!activityBreak || hideDashHeld(hideDash, role);
 }
 
 export function useVisitLifecycle() {

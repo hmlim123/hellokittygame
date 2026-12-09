@@ -51,6 +51,9 @@ export function VillagePicnic() {
   const status = useVisitsStore((s) => s.status);
   const slots = useVisitsStore((s) => s.picnic);
   const practiceSlots = useCafeWorkshop((s) => s.practiceSlots);
+  const practiceTasted = useCafeWorkshop((s) => s.practiceTasted);
+  const tasted = useVisitsStore((s) => !!(s.role && s.picnicTasted[s.role]));
+  const ate = practice ? practiceTasted : tasted;
   const laid = practice ? practiceSlots : slots;
   const partnerOnline = useVisitsStore((s) => !!villagePartner(s));
   const bothSeated = useVisitsStore((s) => s.togetherAvailable &&
@@ -62,7 +65,8 @@ export function VillagePicnic() {
   const [sippingUntil, sip] = useState(0);
   const sipping = useDeadline(sippingUntil);
   useEffect(() => {
-    if (toasting || sipping) playActivitySound("cheers");
+    if (toasting) playActivitySound("cheers");
+    else if (sipping) playActivitySound("sip");
   }, [toasting, sipping]);
   const complete = laid.every(Boolean);
   const next = laid.indexOf(false);
@@ -79,7 +83,10 @@ export function VillagePicnic() {
   function contribution(i: number) {
     return <button key={i} className={next === i ? "primary" : undefined} aria-pressed={laid[i]} disabled={!canSet || laid[i]}
       onClick={() => {
-        if (practice) useCafeWorkshop.getState().setPracticeSlot(i);
+        if (practice) {
+          useCafeWorkshop.getState().setPracticeSlot(i);
+          playActivitySound(i === 2 ? "pour" : "plate");
+        }
         else useVisitsStore.getState().placePicnic(i);
       }}>{laid[i] ? "✓ " : ""}{tableLabels[i]}</button>;
   }
@@ -106,6 +113,16 @@ export function VillagePicnic() {
       <div className="picnic-contributions" aria-label="Set the picnic table" role="group">
         {tableLabels.map((_, i) => i !== next && contribution(i))}
       </div>
+      {complete && <button className="picnic-taste" disabled={arriving || ate || (!practice && status !== "online")}
+        onClick={() => {
+          if (!practice) {
+            useVisitsStore.getState().tastePicnicCookie();
+            return;
+          }
+          useCafeWorkshop.setState({ practiceTasted: true });
+          useGameStore.getState().react("softHappy");
+          playActivitySound("crunch");
+        }}>{ate ? "Cookie tasted ✓" : "Taste a cookie"}</button>}
       {complete && <h3>{practice ? "Your practice picnic is ready." : "A little picnic, made together ♡"}</h3>}
       </ActivitySheet>
       <ActivityDock progress={{ value: laid.filter(Boolean).length, total: 3, label: "Picnic table progress" }}>
