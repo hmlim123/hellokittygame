@@ -4,6 +4,7 @@ import { KeepsakeBoxHUD } from "./KeepsakeBox";
 import { HideDashHUD } from "./HideDash";
 import { VisitVoice } from "./VisitVoice";
 import { JournalButton } from "./OutingJournal";
+import { useVillageProjects } from "../game/village-projects";
 import { openVillageAlbum } from "../game/village-album-entry";
 import { AccountAccess } from "./AccountAccess";
 import { accountSession, useAccounts } from "../game/accounts";
@@ -71,6 +72,7 @@ export function VisitPresence() {
   );
 }
 export function VisitsPanel() {
+  const parcel = useVillageProjects((s) => !!s.view?.mailbox.inbox);
   const state = useVisitsStore(),
     close = useGameStore((s) => s.closePanel),
     [view, setView] = useState<"host" | "join">(
@@ -133,6 +135,10 @@ export function VisitsPanel() {
         <AccountAccess server={connectedServer} active={active} />
       )}
       {accountSession(connectedServer) && <JournalButton />}
+      {villageReady && parcel && <button type="button" className="visit-navigation primary" onClick={() => {
+        close();
+        requestAnimationFrame(() => useVillageProjects.getState().open("mail"));
+      }}>Check doorstep parcel</button>}
       {!active && !busy && villageReady && accounts.session && (
         <div className="visit-emotes">
           <button className="visit-navigation" onClick={() => {

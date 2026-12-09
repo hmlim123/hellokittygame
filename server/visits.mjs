@@ -1,3 +1,4 @@
+import { newVillageProjects, updateVillageProjects, villageProjectsView } from "../shared/village-projects.mjs";
 import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
 import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
 import { bakeCarryView, bakeJobsAvailable, bakePair, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
@@ -47,6 +48,7 @@ export function createVisitService({
     creationRates = new Map();
   let saveTimer;
   let journal = [];
+  let projects = newVillageProjects();
   const publicActor = (a) =>
     a
       ? {
@@ -129,7 +131,7 @@ export function createVisitService({
       });
     }
   };
-  function save() {
+  function save(nextProjects = projects) {
     clearTimeout(saveTimer);
     saveTimer = null;
     if (!storeFile) return;
@@ -143,7 +145,7 @@ export function createVisitService({
         guest: serializeActor(r.guest),
       }));
     mkdirSync(dirname(storeFile), { recursive: true, mode: 0o700 });
-    writeFileSync(storeFile + ".tmp", JSON.stringify({ rooms: values, journal }), { mode: 0o600 });
+    writeFileSync(storeFile + ".tmp", JSON.stringify({ rooms: values, journal, projects: nextProjects }), { mode: 0o600 });
     renameSync(storeFile + ".tmp", storeFile);
   }
   function dirty() {
@@ -162,6 +164,7 @@ export function createVisitService({
     try {
       const checkpoint = JSON.parse(readFileSync(storeFile, "utf8"));
       if (Array.isArray(checkpoint?.journal)) journal = checkpoint.journal;
+      if (checkpoint?.projects) projects = checkpoint.projects;
       const values = Array.isArray(checkpoint) ? checkpoint : checkpoint?.rooms;
       for (const r of Array.isArray(values) ? values.slice(0, maxRooms) : []) {
         if (
@@ -263,7 +266,7 @@ export function createVisitService({
         {
           ok: true,
           protocol: 1,
-          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true } : {}),
+          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true, villageProjectsAvailable: true } : {}),
         },
         allowed.has(origin) ? origin : null,
       );
@@ -333,6 +336,38 @@ export function createVisitService({
     }
     const identity = accounts?.authenticate(accountToken);
     const requestURL = new URL(req.url, "http://localhost");
+    if (requestURL.pathname === "/village-projects") {
+      try {
+        if (!identity) throw Object.assign(Error("Sign in to open your village projects."), { status: 401 });
+        if (!["GET", "POST"].includes(req.method)) throw Object.assign(Error("Method not allowed."), { status: 405 });
+        if (req.method === "POST") {
+          let data = "", bytes = 0;
+          for await (const part of req) {
+            bytes += part.length;
+            if (bytes > 4096) throw Object.assign(Error("That request is too large."), { status: 413 });
+            data += part;
+          }
+          if (!accounts.authenticate(accountToken)) throw Object.assign(Error("Sign in again to open your village projects."), { status: 401 });
+          const input = JSON.parse(data);
+          const room = rooms.get(input?.roomId);
+          const next = updateVillageProjects(projects, identity.role, input, {
+            now: now(), journal, melodyRegistered: accounts.hasMelody(),
+            room: room?.[identity.role]?.profile === identity.id && now() - room.createdAt < expires ? room : null,
+          });
+          if (next !== projects) {
+            save(next);
+            projects = next;
+            for (const village of rooms.values())
+              for (const player of [village.host, village.guest])
+                if (player?.profile) send(player.socket, { type: "village-projects-changed" });
+          }
+        }
+        response(res, 200, villageProjectsView(projects, identity.role, journal), origin);
+      } catch (error) {
+        response(res, error.status ?? 400, { error: error.status ? error.message : "The village project could not be updated." }, origin);
+      }
+      return;
+    }
     if (requestURL.pathname === "/outing-journal") {
       if (!identity) {
         response(res, 401, { error: "Sign in to open your shared journal." }, origin);

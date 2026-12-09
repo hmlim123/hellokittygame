@@ -543,3 +543,34 @@ test("paired reunion discovery is authenticated and shared moments survive recon
   );
   assert.deepEqual(restored.together, h.together);
 });
+
+test("village projects notify both accounts and preserve private offline deliveries across restarts and invitations", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "kitty-projects-persist-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const first = await pair(t, { persist: dir });
+  const path = "/village-projects";
+  assert.equal((await first.request(path)).status, 401);
+  assert.equal((await first.request(path, { action: "corner-site", value: "cafe" }, first.n.token)).status, 200);
+  await first.guest.until((m) => m.type === "village-projects-changed");
+  const decoration = { action: "corner-item", item: "bench", value: "mint" };
+  assert.equal((await first.request(path, decoration, first.m.token)).status, 200);
+  first.guest.ws.close(1000, "Melody went offline");
+  const parcel = { id: randomUUID(), cookie: "lemon", wrap: "gingham", note: "A cookie for your next visit" };
+  const sent = await first.request(path, { action: "mail-send", ...parcel }, first.n.token);
+  assert.equal(sent.body.mailbox.outgoing, "delivered");
+  assert.equal(JSON.stringify(sent.body).includes(parcel.note), false);
+  const replacement = await first.request("/rooms", {}, first.n.token);
+  assert.equal(replacement.status, 201);
+  assert.notEqual(replacement.body.roomId, first.room.roomId);
+  await first.mf.dispose();
+
+  const second = await setup(t, { persist: dir });
+  const arrival = await second.request(path, null, first.m.token);
+  assert.equal(arrival.status, 200);
+  assert.equal(arrival.body.corner.items.bench.value, "mint");
+  assert.equal(arrival.body.mailbox.inbox.note, parcel.note);
+  assert.equal((await second.request(path, { action: "mail-open", id: parcel.id }, first.n.token)).status, 409);
+  const opened = await second.request(path, { action: "mail-open", id: parcel.id }, first.m.token);
+  assert.equal(opened.body.mailbox.inbox, null);
+  assert.equal(opened.body.mailbox.opened.note, parcel.note);
+});

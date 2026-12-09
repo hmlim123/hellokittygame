@@ -5,6 +5,8 @@ import { OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
 import { hideDashHeld, isHideDashActive } from "../../shared/hide-dash.mjs";
 import { useEffect, useRef, useState } from "react";
 import { ActivityAction, ActivityPicker } from "./ActivityPicker";
+import { VillageProjectEntries } from "./VillageProjects";
+import { useVillageProjects } from "../game/village-projects";
 import { ThumbControl } from "./ThumbControl";
 import { useGameStore } from "../game/store";
 import {
@@ -91,6 +93,8 @@ export function VillageControls() {
   const [practicePicker, setPracticePicker] = useState(false);
   const practiceTrigger = useRef<HTMLButtonElement>(null);
   const bakePlaying = useVisitsStore(playingBakeCarry);
+  const cafeWorkshop = useVillageProjects((s) => s.inside);
+  const projectsAvailable = useVillageProjects((s) => !!s.view && !s.unavailable);
   const dashPlaying = useVisitsStore((s) => isHideDashActive(s.hideDash));
   const held = useVisitsStore((s) => hideDashHeld(s.hideDash, s.role));
   useVillageInput();
@@ -117,6 +121,7 @@ export function VillageControls() {
     goal = villageGoal(v),
     next = VILLAGE_ACTIONS.find((o) => o.id === (goal.action || "cafe")),
     deliver = !partner && packed && near?.id !== "momo" && near?.id !== "pip";
+  if (cafeWorkshop) return null;
   if (dashPlaying || bakePlaying) return held ? null : (
     <div className={`village-controls ${bakePlaying ? "bake-carry-steer" : "hide-dash-steer"}`}>
       <div className="village-steer">
@@ -187,6 +192,7 @@ export function VillageControls() {
         returnFocus={practiceTrigger.current}
         description="Play on your own while your friend is away."
         groups={{
+          village: projectsAvailable ? <VillageProjectEntries only={["corner", "mail"]} onOpen={() => setPracticePicker(false)} /> : undefined,
           food: <ActivityAction title="Practice baking" description="Bake a batch of cookies and set up a picnic."
             onClick={() => { setPracticePicker(false); openVillageBaking("practice"); }} />,
           photos: <ActivityAction title="Practice photo album" description="Set up and take three village photos."

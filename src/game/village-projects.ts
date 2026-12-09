@@ -1,0 +1,124 @@
+import { create } from "zustand";
+import type { CORNER_ITEMS, CORNER_SITES, DRINKS, GIFT_COOKIES, PASTRIES, WINDOW_LIGHTS, WRAPS } from "../../shared/village-projects.mjs";
+import type { OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
+import { accountSession, useAccounts } from "./accounts";
+import { useVisitsStore } from "./visits";
+
+export type Project = "corner" | "mail" | "market" | "window";
+export type Seat = "host" | "guest";
+type CornerItem = keyof typeof CORNER_ITEMS;
+export type CornerSite = keyof typeof CORNER_SITES;
+export type Placement = "left" | "middle" | "right";
+export type Pastry = keyof typeof PASTRIES;
+export type Drink = keyof typeof DRINKS;
+export type Light = keyof typeof WINDOW_LIGHTS;
+export type Wrap = keyof typeof WRAPS;
+export type Cookie = keyof typeof GIFT_COOKIES;
+export type Parcel = { id: string; cookie: Cookie; wrap: Wrap; note: string; sentAt: number; openedAt?: number };
+export type WindowDisplay = { number: number; baker: Seat; pastries: (Pastry | null)[]; light: Light | null; sign: string };
+type Order = {
+  number: number; talker: Seat; asked: boolean[]; pinned: boolean; visitor: string;
+  stage: "ask" | "pack" | "serve"; clues: (string | null)[]; correction: "food" | "drink" | "both" | null;
+  basket: { food: Pastry; drink: Drink } | null;
+};
+export type ProjectsView = {
+  revision: number;
+  corner: {
+    site: CornerSite | null;
+    items: Record<CornerItem, { value: string; position: Placement } | null>;
+    photo: string | null; image: string | null;
+  };
+  photos: { id: string; at: number; spot: keyof typeof OUTING_SPOTS }[];
+  mailbox: { inbox: Parcel | null; opened: Parcel | null; outgoing: "opened" | "delivered" | null; outgoingWrap: Wrap | null };
+  market: { served: number; last: string | null; nextTalker: Seat | null; order: Order | null };
+  window: { draft: WindowDisplay | null; display: WindowDisplay | null };
+};
+type ProjectAction = { action: string } & Record<string, string | number | null>;
+
+interface ProjectsUI {
+  view: ProjectsView | null;
+  unavailable: boolean;
+  active: Project | null;
+  inside: boolean;
+  route: { x: number; z: number; label: string } | null;
+  sending: boolean;
+  error: string;
+  open(project: Project | null): void;
+  refresh(): Promise<void>;
+  save(action: ProjectAction): Promise<boolean>;
+}
+
+async function requestProjects(input?: ProjectAction) {
+  const current = useAccounts.getState().session;
+  const session = current && accountSession(current.server);
+  if (!session) throw Error("Sign in to open your village projects.");
+  const response = await fetch(session.server + "/village-projects", {
+    method: input ? "POST" : "GET",
+    headers: {
+      Authorization: "Bearer " + session.token,
+      ...(input && { "Content-Type": "application/json" }),
+    },
+    ...(input && { body: JSON.stringify({ ...input, roomId: useVisitsStore.getState().roomId }) }),
+    signal: AbortSignal.timeout(12000),
+    credentials: "omit",
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data || !Number.isInteger(data.revision))
+    throw Object.assign(Error(data?.error || "The village projects couldn’t load. Try again."), { status: response.status });
+  return { data: data as ProjectsView, token: session.token };
+}
+
+function accept(data: ProjectsView, token: string) {
+  if (useAccounts.getState().session?.token !== token) return;
+  useVillageProjects.setState((state) => ({
+    view: state.view && state.view.revision > data.revision ? state.view : data,
+    unavailable: false,
+  }));
+}
+
+export const useVillageProjects = create<ProjectsUI>((set, get) => ({
+  view: null,
+  unavailable: false,
+  active: null,
+  inside: false,
+  route: null,
+  sending: false,
+  error: "",
+  open(active) {
+    set({ active, inside: false, route: null, error: "" });
+    if (active) void get().refresh();
+  },
+  async refresh() {
+    const token = useAccounts.getState().session?.token;
+    if (!token) return;
+    try {
+      const result = await requestProjects();
+      accept(result.data, result.token);
+    } catch (error) {
+      if (useAccounts.getState().session?.token !== token) return;
+      const unavailable = error instanceof Error && "status" in error && error.status === 404;
+      set({ unavailable, ...(!unavailable && !get().view ? { error: "Couldn’t reach your village projects. Try again." } : {}) });
+    }
+  },
+  async save(input) {
+    const token = useAccounts.getState().session?.token;
+    if (!token || get().sending) return false;
+    set({ sending: true, error: "" });
+    try {
+      const result = await requestProjects(input);
+      accept(result.data, result.token);
+      return useAccounts.getState().session?.token === token;
+    } catch (error) {
+      if (useAccounts.getState().session?.token === token)
+        set({ error: error instanceof Error ? error.message : "That change couldn’t be saved. Try again." });
+      return false;
+    } finally {
+      if (useAccounts.getState().session?.token === token) set({ sending: false });
+    }
+  },
+}));
+
+useAccounts.subscribe((next, prior) => {
+  if (next.session?.token !== prior.session?.token)
+    useVillageProjects.setState({ view: null, unavailable: false, active: null, inside: false, route: null, sending: false, error: "" });
+});

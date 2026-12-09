@@ -1,3 +1,6 @@
+import { CafeWindowWorkshop, DoorstepParcels, GlowingCafeWindow, MarketVisitorDisplay, TogetherCornerSet } from "./VillageProjectSets";
+import { useVillageProjects } from "../game/village-projects";
+import { CAFE_WINDOW_DOOR, CORNER_SITES, nearProject } from "../../shared/village-projects.mjs";
 import { MeetupMarker, PicnicOutingScene } from "./PicnicOutingScene";
 import { OUTING_SPOTS, atOutingSeat } from "../../shared/picnic-outing.mjs";
 import { useOutingUI, villageGroundTap, walkToOuting } from "../game/picnic-outing";
@@ -88,6 +91,7 @@ function Label({ text, at }: { text: string; at: [number, number, number] }) {
   );
 }
 function House({ cafe = false, night = false }: { cafe?: boolean; night?: boolean }) {
+  const display = useVillageProjects((s) => cafe && !!s.view?.window.display);
   const x = cafe ? 7 : -7,
     id = cafe ? "cafe" : "home";
   return (
@@ -136,7 +140,7 @@ function House({ cafe = false, night = false }: { cafe?: boolean; night?: boolea
         <meshStandardMaterial color={cafe ? "#b8d1b9" : "#d4b3d9"} />
       </RoundedBox>
       <Blob at={[0.26, 0.9, 1.78]} scale={[0.06, 0.06, 0.06]} color="#e6bf77" />
-      {[-1.25, 1.25].map((side) => (
+      {(display ? [-1.25] : [-1.25, 1.25]).map((side) => (
         <group key={side} position={[side, 1.55, 1.69]}>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.42, 0.42, 0.11, 20]} />
@@ -152,11 +156,12 @@ function House({ cafe = false, night = false }: { cafe?: boolean; night?: boolea
           </mesh>
         </group>
       ))}
+      {display && <GlowingCafeWindow />}
       {cafe &&
         Array.from({ length: 7 }, (_, i) => (
           <mesh
             key={i}
-            position={[-1.5 + i * 0.5, 2.02, 2]}
+            position={[-1.5 + i * 0.5, display ? 2.24 : 2.02, 2]}
             rotation={[-0.18, 0, 0]}
           >
             <boxGeometry args={[0.5, 0.13, 0.95]} />
@@ -580,6 +585,7 @@ function VillageMarketStall() {
         </RoundedBox>
       ))}
       <Label text="LITTLE VILLAGE MARKET" at={[0, 2.49, 0]} />
+      <MarketVisitorDisplay />
       {parcels.map((handed, i) => handed && (
         <group key={i} position={[i ? 0.65 : -0.65, 1.09, 0.12]}>
           <RoundedBox args={[0.42, 0.23, 0.38]} radius={0.035}>
@@ -595,6 +601,7 @@ function VillageMarketStall() {
   );
 }
 function Landscape({ night }: { night: boolean }) {
+  const inside = useVillageProjects((s) => s.inside);
   return (
     <>
       <mesh
@@ -631,7 +638,9 @@ function Landscape({ night }: { night: boolean }) {
         </mesh>
       ))}
       <House night={night} />
-      <House cafe night={night} />
+      {inside ? <CafeWindowWorkshop /> : <House cafe night={night} />}
+      <TogetherCornerSet />
+      <DoorstepParcels />
       <Trees />
       <Fountain />
       <Label text="LITTLE PLAZA ♡" at={[0, 1.9, -0.6]} />
@@ -642,7 +651,7 @@ function Landscape({ night }: { night: boolean }) {
       <Neighbour id="momo" />
       <Neighbour id="pip" />
       <PicnicTable />
-      <BakingCounter />
+      {!inside && <BakingCounter />}
       <VillageTeaBench />
       <VillageMarketStall />
       <RigidBody type="fixed" colliders={false}>
@@ -894,7 +903,17 @@ function Player() {
         : baking && cafePhase === "decorate" ? "icing" : "counter"
       : "";
     const focusFood = !photoPartner && !seatedRole && (seated || atCounter);
-    const target = shot && albumAtMark
+    const projects = useVillageProjects.getState();
+    const { inside } = projects;
+    const site = projects.view?.corner.site;
+    const spot = site && CORNER_SITES[site];
+    const cornerFocus = spot && !motion.path.length && projects.active === "corner" &&
+      nearProject(p, { x: spot.x, z: spot.z + 1 }, 1.5) ? spot : null;
+    const windowFocus = !motion.path.length && projects.active === "window" && nearProject(p, CAFE_WINDOW_DOOR);
+    const projectFocus = inside ? new THREE.Vector3(7, 1.04, -5.85) :
+      windowFocus ? new THREE.Vector3(7, 1.28, -4.2) :
+      cornerFocus ? new THREE.Vector3(cornerFocus.x, 0.72, cornerFocus.z + 0.34) : null;
+    const target = projectFocus ?? (shot && albumAtMark
       ? new THREE.Vector3(shot.x, 0.95, shot.z - shot.side * 0.1)
       : picnicPlace && outingHere
         ? new THREE.Vector3(picnicPlace.x, 0.85, (picnicPlace.z + picnicPlace.seatZ) / 2)
@@ -907,17 +926,17 @@ function Player() {
             : atCounter
               ? new THREE.Vector3(VILLAGE_BAKING.x + (cafeFocus === "oven" ? visit.bakeCarry && ovenBaker(visit.bakeCarry) === "guest" ? -0.57 : 0.57 : 0),
                 cafeFocus === "icing" || cafeFocus === "oven" ? 0.84 : 0.96, VILLAGE_BAKING.z - 0.69)
-              : new THREE.Vector3(p.x, 0.9, p.z);
+              : new THREE.Vector3(p.x, 0.9, p.z));
     follow.current.lerp(
       target,
       reduced ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 8),
     );
-    camera.position.copy(follow.current).add(shot && albumAtMark
+    camera.position.copy(follow.current).add(inside ? new THREE.Vector3(0.25, 3.6, 10.2) : shot && albumAtMark
       ? new THREE.Vector3(0.3, 5.4, 9 * shot.side)
       : new THREE.Vector3(focusFood ? 1.4 : 0, focusFood ? 7.8 : 7.2, 10.2));
     camera.lookAt(follow.current);
     const cam = camera as THREE.OrthographicCamera;
-    const zoom = composition
+    const zoom = projectFocus ? Math.min(size.width / 4.5, size.height / (inside ? 3.05 : 3.95)) : composition
       ? Math.min(size.width / (composition.frame === 1 ? 5.4 : 4.1),
           size.height / (composition.frame === 1 ? 3.95 : 3.25))
       : cafeFocus === "icing" || cafeFocus === "oven" ? Math.min(size.width / 3.18, size.height / 3.25)
@@ -1018,6 +1037,7 @@ function Destination() {
   const baking = useVillageMotion((s) => s.baking);
   const phase = useVisitsStore((s) => s.bakeCarry?.phase);
   const role = useVisitsStore((s) => s.role);
+  const projectRoute = useVillageProjects((s) => s.route);
   const cafe = !!baking || phase === "recipe" || phase === "oven" || phase === "lift";
   const cafeSpot = cafe ? villageBakingSpot(role ?? "host") : null;
   const placeSetting = role && (phase === "serve" || phase === "toast") ? villagePicnicSeat(role === "guest") : null;
@@ -1026,7 +1046,8 @@ function Destination() {
   const matches = (spot: typeof end | null) => spot && Math.hypot(end.x - spot.x, end.z - spot.z) < 0.08;
   const label = matches(cafeSpot) ? "Your café spot"
     : pending === "picnic" || pending === "practice-picnic" ? "Your picnic seat"
-    : matches(placeSetting) ? "Your place setting" : null;
+    : matches(placeSetting) ? "Your place setting"
+    : matches(projectRoute) ? projectRoute?.label : null;
   return <>
     {label && path.map((point, i) => <GuideSegment key={`${point.x},${point.z}`} from={path[i - 1]} to={point} />)}
     <mesh position={[end.x, 0.037, end.z]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
@@ -1045,6 +1066,7 @@ function VillageRain() {
   useFrame(({ clock }) => {
     const mesh = rain.current;
     if (!mesh) return;
+    const inside = useVillageProjects.getState().inside;
     mesh.position.set(villageRender.x, 0, villageRender.z);
     for (let i = 0; i < mesh.count; i++) {
       const fall = reduced ? 0 : clock.elapsedTime * 0.45;
@@ -1053,6 +1075,8 @@ function VillageRain() {
         5 - ((i * 47 / 103 + fall) % 1) * 5,
         ((i * 13 % 89) / 89 - 0.5) * 8,
       );
+      const x = mesh.position.x + drop.position.x, z = mesh.position.z + drop.position.z;
+      drop.scale.setScalar(inside && x > 4.88 && x < 9.12 && z > -7.55 && z < -4.45 ? 0 : 1);
       drop.updateMatrix();
       mesh.setMatrixAt(i, drop.matrix);
     }
