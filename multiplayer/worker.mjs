@@ -52,7 +52,7 @@ function json(status, body, origin) {
     headers: headers(origin),
   });
 }
-async function body(request) {
+async function body(request, limit = 4096) {
   const reader = request.body?.getReader();
   if (!reader) return {};
   const chunks = [];
@@ -62,7 +62,7 @@ async function body(request) {
       const next = await reader.read();
       if (next.done) break;
       bytes += next.value.byteLength;
-      if (bytes > 4096) {
+      if (bytes > limit) {
         await reader.cancel();
         throw Object.assign(Error("That request is too large."), {
           status: 413,
@@ -399,6 +399,7 @@ export class PrivateVillage extends DurableObject {
           photoCheckAvailable: true,
           outingsAvailable: true,
           villageProjectsAvailable: true,
+          villageEventsAvailable: true,
           provider: "cloudflare",
           storage: "sqlite",
           freeTierCompatible: true,
@@ -429,7 +430,7 @@ export class PrivateVillage extends DurableObject {
       if (path === "/village-projects") {
         if (!["GET", "POST"].includes(request.method)) return json(405, { error: "Method not allowed." }, origin);
         if (!this.accounts.authenticate(secret)) return json(401, { error: "Sign in to open your village projects." }, origin);
-        const input = request.method === "POST" ? await body(request) : null;
+        const input = request.method === "POST" ? await body(request, 11000) : null;
         const identity = this.accounts.authenticate(secret);
         if (!identity) return json(401, { error: "Sign in again to open your village projects." }, origin);
         if (input) {

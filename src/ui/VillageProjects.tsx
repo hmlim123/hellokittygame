@@ -16,6 +16,9 @@ import {
   type Placement, type Project, type ProjectsView, type Seat, type WindowDisplay, type Wrap,
 } from "../game/village-projects";
 import { Dialog } from "./Dialog";
+import { Walk } from "./VillageProjectWalk";
+import { VillageEventPanel } from "./VillageEvents";
+import { villageEventSuggestion } from "../../shared/village-events.mjs";
 import { ActivityAction } from "./ActivityPicker";
 import { playingBakeCarry } from "./BakeCarry";
 import { isHideDashActive } from "../../shared/hide-dash.mjs";
@@ -25,6 +28,9 @@ const projects = {
   corner: { title: "Together Corner", description: "Decorate a village spot and frame a favorite picnic photo." },
   mail: { title: "Surprise delivery", description: "Wrap a cookie and leave a note at your partner’s door." },
   market: { title: "Market visitor orders", description: "Interview a visitor, then work together to pack their order." },
+  festival: { title: "Village festival", description: "Host guests, serve their orders, and take a group photo." },
+  harvest: { title: "Garden-to-table picnic", description: "Grow your ingredients, make a dish and a drink, and share them at the picnic." },
+  route: { title: "Two-player delivery route", description: "Read the map, guide the basket around a puddle, and unpack it together." },
   window: { title: "Rainy café window", description: "Arrange pastries, lights, and a handwritten sign for the café window." },
 };
 const positions = { left: "Left", middle: "Middle", right: "Right" };
@@ -48,20 +54,6 @@ function Options({ options }: { options: Record<string, string> }) {
   return <>{Object.entries(options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</>;
 }
 
-function Walk({ point, children }: { point: { x: number; z: number }; children: string }) {
-  const moving = useVillageMotion((s) => s.path.length > 0);
-  return <button type="button" className="primary" disabled={moving}
-    onClick={() => {
-      if (useVillageMotion.getState().walkTo(point)) {
-        useVillageProjects.setState({ error: "", route: { ...point, label: children.replace(/^Walk to /, "") } });
-        document.getElementById("world")?.scrollIntoView({ block: "nearest" });
-      } else {
-        useVillageProjects.setState({ error: "Couldn’t find a path from here. Move onto the path and try again." });
-      }
-    }}>
-    {moving ? "Walking…" : children}
-  </button>;
-}
 
 function Corner({ view, busy, role }: { view: ProjectsView; busy: boolean; role: Seat }) {
   const { site, items, photo, image, photoPosition } = view.corner;
@@ -208,7 +200,7 @@ function MarketOrder({ order, role, busy }: { order: NonNullable<ProjectsView["m
   const talker = order.talker === role;
   const { number, visitor } = order;
   return <>
-    <p><strong>{visitor} is at the stall.</strong> {talker ? "Your job is to take the order and serve the visitor." : "Your job is to pack the order."}</p>
+    <p><strong>{order.returning ? `${visitor} is back for their favorite.` : `${visitor} is at the stall.`}</strong> {talker ? "Your job is to take the order and serve the visitor." : "Your job is to pack the order."}</p>
     {talker && order.stage === "ask" && <div className="project-buttons">
       {["Ask about a pastry", "Ask about a drink"].map((label, question) => (
         <button type="button" key={label} disabled={busy || order.asked[question]}
@@ -327,6 +319,15 @@ function WindowJobs({ draft, role, busy }: { draft: WindowDisplay; role: Seat; b
   </>;
 }
 
+export function VillageEventResume({ disabled }: { disabled?: boolean }) {
+  const active = useVillageProjects((s) => s.active);
+  const view = useVillageProjects((s) => s.view);
+  const suggestion = villageEventSuggestion(view);
+  if (active || !suggestion) return null;
+  return <button type="button" className="activity-turn project-suggestion" disabled={disabled}
+    onClick={() => useVillageProjects.getState().open(suggestion.project)}>{suggestion.label}</button>;
+}
+
 export function VillageProjectsDock() {
   const session = useAccounts((s) => s.session);
   const status = useVisitsStore((s) => s.status);
@@ -367,7 +368,7 @@ export function VillageProjectsDock() {
   }, [playing, outing, album, food]);
   if (!session || unavailable || playing || outing || album || food) return null;
   const role = session.profile.role;
-  const reconnecting = status === "reconnecting" && (active === "market" || active === "window");
+  const reconnecting = status === "reconnecting" && !!active && active !== "corner" && active !== "mail";
   return <section className="village-projects" aria-label="Village projects" data-open={!!active}>
     {active && view ? <>
       <header>
@@ -382,6 +383,8 @@ export function VillageProjectsDock() {
         {active === "mail" && <Delivery view={view} role={role} busy={sending} />}
         {active === "market" && <Market view={view} role={role} busy={sending || reconnecting} available={available} />}
         {active === "window" && <WindowWorkshop view={view} role={role} busy={sending || reconnecting} available={available} />}
+        {(active === "festival" || active === "harvest" || active === "route") &&
+          <VillageEventPanel key={active} project={active} view={view} role={role} busy={sending || reconnecting} available={available} />}
       </div>
       {reconnecting && <p className="project-feedback" role="status">Reconnecting to your visit…</p>}
       {sending && <p className="project-feedback" role="status">Saving…</p>}

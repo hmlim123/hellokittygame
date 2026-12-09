@@ -574,3 +574,27 @@ test("village projects notify both accounts and preserve private offline deliver
   assert.equal(opened.body.mailbox.inbox, null);
   assert.equal(opened.body.mailbox.opened.note, parcel.note);
 });
+
+test("festival setup persists across an invitation replacement and full Worker restart", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "kitty-festival-persist-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const first = await pair(t, { persist: dir }, { x: 6.12, z: -2.985 });
+  const start = await first.request("/village-projects", {
+    roomId: first.room.roomId, action: "festival-start", theme: "berry",
+  }, first.n.token);
+  assert.equal(start.status, 200);
+  assert.equal(start.body.festival.cook, "host");
+  await first.guest.until((packet) => packet.type === "village-projects-changed");
+  const menu = await first.request("/village-projects", {
+    roomId: first.room.roomId, action: "festival-menu", number: 1, food: "cookie", drink: "lemonade",
+  }, first.n.token);
+  assert.equal(menu.status, 200);
+  assert.equal((await first.request("/rooms", {}, first.n.token)).status, 201);
+  await first.mf.dispose();
+  const restarted = await setup(t, { persist: dir });
+  const snapshot = await restarted.request("/village-projects", null, first.m.token);
+  assert.equal(snapshot.status, 200);
+  assert.deepEqual(snapshot.body.festival.menu, { food: "cookie", drink: "lemonade" });
+  assert.equal(snapshot.body.festival.stage, "setup");
+  assert.equal(snapshot.body.festival.theme, "berry");
+});

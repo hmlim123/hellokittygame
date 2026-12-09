@@ -1366,6 +1366,126 @@ def play_village_projects(host, guest, ready, results):
     print('PASS doorstep delivery with the sender gone and the opened note still available after reload', flush=True)
 
 
+def play_village_events(host, guest, results):
+    def dock(page):
+        return page.get_by_role('region', name='Village projects', exact=True)
+
+    def button(page, label):
+        return dock(page).get_by_role('button', name=label, exact=True)
+
+    def tap(page, label):
+        page.bring_to_front()
+        button(page, label).tap(timeout=30000)
+
+    def open_project(page, title):
+        page.bring_to_front()
+        if button(page, 'Close project').is_visible():
+            tap(page, 'Close project')
+        tap(page, 'Village projects')
+        page.get_by_role('dialog', name='Village projects', exact=True).get_by_role('button', name=title, exact=True).tap()
+        dock(page).get_by_role('heading', name=title, exact=True).wait_for()
+
+    def station(page, place, next_action):
+        page.bring_to_front()
+        walk = button(page, 'Walk to ' + place)
+        action = button(page, next_action)
+        walk.or_(action).first.wait_for(timeout=30000)
+        if walk.is_visible():
+            walk.tap()
+        try:
+            action.wait_for(timeout=75000)
+        except Exception:
+            print('Station', place, dock(page).inner_text(),
+                  page.locator('#world canvas').evaluate('(el) => ({x: el.dataset.villageX,z: el.dataset.villageZ,route: el.dataset.villageRoute})'),
+                  flush=True)
+            raise
+
+    def select(page, field, value):
+        page.bring_to_front()
+        dock(page).get_by_label(field, exact=True).select_option(value)
+
+    together = host.get_by_role('group', name='Play together', exact=True)
+    host.bring_to_front()
+    together.get_by_role('button', name='Plan a festival together', exact=True).tap(timeout=30000)
+    tap(host, 'Start festival setup')
+    guest.bring_to_front()
+    guest.get_by_role('group', name='Play together', exact=True).get_by_role('button', name='Finish our festival setup', exact=True).tap(timeout=30000)
+    station(host, 'Café prep table', 'Set out the first tray')
+    tap(host, 'Set out the first tray')
+    station(guest, 'Festival plaza', 'Light the lanterns')
+    dock(guest).get_by_label('Your festival sign', exact=True).fill('Lantern tea with Nancy')
+    select(guest, 'Festival lights', 'rose')
+    tap(guest, 'Light the lanterns')
+    stall = 'Festival stall at the market'
+    station(guest, stall, 'Welcome festival guests')
+    tap(guest, 'Welcome festival guests')
+    station(host, stall, 'Pack the festival tray')
+    expect(dock(host).get_by_text('Something lemony', exact=False)).to_have_count(0)
+    for guest_name, food, drink in [('Hazel', 'tart', 'tea'), ('Rue', 'bun', 'cocoa')]:
+        tap(guest, 'Share this order')
+        select(host, 'Guest pastry', food)
+        select(host, 'Guest drink', drink)
+        tap(host, 'Pack the festival tray')
+        tap(guest, 'Serve ' + guest_name)
+    for page in [host, guest]:
+        station(page, 'Picnic table', 'Raise my festival cup')
+        tap(page, 'Raise my festival cup')
+    for page in [host, guest]:
+        station(page, 'Festival plaza', 'Ready for our photo')
+    tap(host, 'Ready for our photo')
+    tap(guest, 'Ready for our photo')
+    for page in [host, guest]:
+        photo = dock(page).get_by_role('img', name='Nancy and Melody in the festival plaza')
+        expect(photo).to_be_visible(timeout=23000)
+        assert photo.evaluate('(img) => img.decode().then(() => img.naturalWidth > 0)')
+    guest.locator('.village-event-photo').screenshot(path=str(results/'festival-keepsake.png'))
+    print('PASS paired festival setup, both customer orders, picnic toast and saved in-village group photo', flush=True)
+
+    open_project(host, 'Garden-to-table picnic')
+    tap(host, 'Start a garden picnic')
+    open_project(guest, 'Garden-to-table picnic')
+    for page, crop in [(guest, 'mint'), (host, 'blueberry')]:
+        station(page, 'Pip’s garden', 'Plant the seeds')
+        select(page, 'Choose seeds', crop)
+        tap(page, 'Plant the seeds')
+        tap(page, 'Water my bed')
+    for page in [guest, host]:
+        tap(page, 'Pick my crop')
+    for page, recipe, action in [(guest, 'iced', 'Brew our herbs'), (host, 'shortcake', 'Bake our berries')]:
+        station(page, 'Café prep table', action)
+        select(page, 'Picnic recipe', recipe)
+        tap(page, action)
+    for page, action in [(host, 'Set our pastry on the table'), (guest, 'Pour our garden tea')]:
+        station(page, 'Picnic table', action)
+        tap(page, action)
+    expect(dock(guest).get_by_text('Your picnic is served.', exact=False)).to_be_visible()
+    expect(guest.get_by_text('Blueberries · Berry shortcake', exact=True)).to_be_attached()
+    expect(host.get_by_text('Mint · Iced tea', exact=True)).to_be_attached()
+    print('PASS both crop timers, recipes, and the garden food and drink in the picnic scene', flush=True)
+
+    open_project(host, 'Two-player delivery route')
+    tap(host, 'Start timed delivery')
+    open_project(guest, 'Two-player delivery route')
+    expect(dock(host).get_by_role('img', name='Map of Garden lane.', exact=False)).to_be_visible()
+    expect(dock(guest).get_by_role('img', name='Map of Garden lane.', exact=False)).to_have_count(0)
+    station(guest, 'Momo’s café', 'Pick up the delivery basket')
+    tap(guest, 'Pick up the delivery basket')
+    expect(guest.get_by_text('Puddle · lane closed', exact=True)).to_be_attached()
+    for point in ('Garden gate', 'Plaza lantern', 'Picnic table'):
+        tap(host, point)
+        station(guest, point, f'Check in at {point}')
+        tap(guest, f'Check in at {point}')
+    for page in [guest, host]:
+        station(page, 'Picnic table', 'Unpack my half')
+        tap(page, 'Unpack my half')
+    expect(dock(host).get_by_text('Delivered and unpacked together', exact=False)).to_be_visible()
+    tap(host, 'Start relaxed delivery')
+    expect(dock(guest).get_by_role('img', name='Map of Market lane.', exact=False)).to_be_visible()
+    for page in [host, guest]:
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    print('PASS private guide map, dry route pins, both unloading jobs, timers and swapped roles', flush=True)
+
+
 with socket.socket() as probe:
     probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
 SERVICE=f'http://127.0.0.1:{port}'
@@ -1388,7 +1508,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
                       '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
             host_browser=p.chromium.launch(**launch)
-            mixed_mobile = os.environ.get('KITTY_MIXED_MOBILE') and (os.environ.get('KITTY_OUTING_ONLY') or os.environ.get('KITTY_PROJECTS_ONLY'))
+            mixed_mobile = os.environ.get('KITTY_MIXED_MOBILE') and (os.environ.get('KITTY_OUTING_ONLY') or os.environ.get('KITTY_PROJECTS_ONLY') or os.environ.get('KITTY_FESTIVAL_ONLY'))
             guest_browser=p.webkit.launch() if mixed_mobile else p.chromium.launch(**launch)
             phone = {'width':320,'height':568} if os.environ.get('KITTY_BAKE_ONLY') else {'width':390,'height':844}
             phone_options = dict(viewport=phone, is_mobile=True, has_touch=True, device_scale_factor=2)
@@ -1506,6 +1626,10 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             idle_start=time.monotonic();host.wait_for_timeout(2100)
             assert len([row for row in sent if row[0]>=idle_start])<=2,'Idle avatars must not send ten packets per second'
             print('PASS idle connection traffic stays quiet while movement and final stops remain immediate',flush=True)
+            if os.environ.get('KITTY_FESTIVAL_ONLY'):
+                play_village_events(host, guest, results)
+                assert not errors, errors
+                raise SystemExit(0)
             if os.environ.get('KITTY_PROJECTS_ONLY'):
                 play_village_projects(host, guest, ready, results)
                 assert not errors, errors

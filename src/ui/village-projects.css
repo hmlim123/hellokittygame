@@ -143,3 +143,38 @@
   .village-projects { gap: 8px; }
   .project-buttons > button, .project-body > button { flex: 1 1 auto; }
 }
+
+.project-suggestion {
+  background: #fff7de;
+  border-color: #e0bf83;
+  color: #6a4e37;
+}
+
+.village-event-photo,
+.delivery-map {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.village-event-photo img {
+  width: min(100%, 360px);
+  border: 7px solid #fffaf0;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px #5d425525;
+}
+.delivery-map {
+  padding: 10px;
+  max-width: 395px;
+  border: 1px solid #e1c7ab;
+  border-radius: 13px;
+  background: #fff0d7;
+  color: #5e4d43;
+}
+.delivery-map svg {
+  display: block;
+  width: min(100%, 300px);
+  background: #fff9e9;
+  border-radius: 10px;
+}
+.delivery-map ol { margin: 0; padding-left: 1.6em; }

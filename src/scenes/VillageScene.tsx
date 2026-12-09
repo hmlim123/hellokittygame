@@ -1,5 +1,7 @@
-import { CafeWindowWorkshop, DoorstepParcels, GlowingCafeWindow, MarketVisitorDisplay, TogetherCornerSet } from "./VillageProjectSets";
-import { useVillageProjects } from "../game/village-projects";
+import { festivalPhotoPlace } from "../../shared/village-events.mjs";
+import { FestivalPicnicTray, HarvestPicnicFood, VillageEventLandmarks, VillageEventProp } from "./VillageEventSets";
+import { CafeWindowWorkshop, DoorstepParcels, GlowingCafeWindow, MarketVisitorDisplay, TogetherCornerSet, WindowVisitor } from "./VillageProjectSets";
+import { deliveryWalkable, useVillageProjects } from "../game/village-projects";
 import { CAFE_WINDOW_DOOR, CORNER_SITES, nearProject } from "../../shared/village-projects.mjs";
 import { MeetupMarker, PicnicOutingScene } from "./PicnicOutingScene";
 import { OUTING_SPOTS, atOutingSeat } from "../../shared/picnic-outing.mjs";
@@ -475,6 +477,8 @@ function PicnicTable() {
           <meshStandardMaterial color="#c5a58c" />
         </mesh>
       ))}
+      {!banquet && <HarvestPicnicFood />}
+      {!banquet && <FestivalPicnicTray />}
       {placed[0] && <group position={[0, 0.63, 0]}>
         <PicnicPlacement>
           <mesh>
@@ -640,6 +644,8 @@ function Landscape({ night }: { night: boolean }) {
       <House night={night} />
       {inside ? <CafeWindowWorkshop /> : <House cafe night={night} />}
       <TogetherCornerSet />
+      {!inside && <WindowVisitor />}
+      <VillageEventLandmarks />
       <DoorstepParcels />
       <Trees />
       <Fountain />
@@ -808,7 +814,7 @@ function Player() {
         if (ahead > 0.37 && gap > 1.95) speed *= THREE.MathUtils.clamp((2.65 - gap) / 0.7, 0.16, 1);
       }
     }
-    const next = moveVillage(p, (dx * speed) / 60, (dz * speed) / 60);
+    const next = moveVillage(p, (dx * speed) / 60, (dz * speed) / 60, deliveryWalkable);
     body.current!.setNextKinematicTranslation({ x: next.x, y: 0, z: next.z });
     locomotion.current.speed = Math.hypot(next.x - p.x, next.z - p.z) * 60;
     if (locomotion.current.speed > 0.03)
@@ -841,6 +847,10 @@ function Player() {
     if (shot && albumAtMark && locomotion.current.speed < 0.05)
       yaw.current = shot.side > 0 ? 0 : Math.PI;
     if (atCounter && locomotion.current.speed < 0.05) yaw.current = 0;
+    const festival = useVillageProjects.getState().view?.festival;
+    const festivalPoint = festival?.stage === "photo" ? festivalPhotoPlace(festival) : null;
+    const festivalPhoto = festivalPoint && nearProject(p, festivalPoint, 1.45) ? festivalPoint : null;
+    if (festivalPhoto && locomotion.current.speed < 0.05) yaw.current = 0;
     villageRender.x = p.x;
     villageRender.z = p.z;
     saveTime.current += dt;
@@ -910,7 +920,7 @@ function Player() {
     const cornerFocus = spot && !motion.path.length && projects.active === "corner" &&
       nearProject(p, { x: spot.x, z: spot.z + 1 }, 1.5) ? spot : null;
     const windowFocus = !motion.path.length && projects.active === "window" && nearProject(p, CAFE_WINDOW_DOOR);
-    const projectFocus = inside ? new THREE.Vector3(7, 1.04, -5.85) :
+    const projectFocus = festivalPhoto ? new THREE.Vector3(festivalPhoto.x, 1.05, festivalPhoto.z - 0.12) : inside ? new THREE.Vector3(7, 1.04, -5.85) :
       windowFocus ? new THREE.Vector3(7, 1.28, -4.2) :
       cornerFocus ? new THREE.Vector3(cornerFocus.x, 0.72, cornerFocus.z + 0.34) : null;
     const target = projectFocus ?? (shot && albumAtMark
@@ -931,7 +941,7 @@ function Player() {
       target,
       reduced ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 8),
     );
-    camera.position.copy(follow.current).add(inside ? new THREE.Vector3(0.25, 3.6, 10.2) : shot && albumAtMark
+    camera.position.copy(follow.current).add(festivalPhoto ? new THREE.Vector3(1.1, 4.6, 10.2) : inside ? new THREE.Vector3(0.25, 3.6, 10.2) : shot && albumAtMark
       ? new THREE.Vector3(0.3, 5.4, 9 * shot.side)
       : new THREE.Vector3(focusFood ? 1.4 : 0, focusFood ? 7.8 : 7.2, 10.2));
     camera.lookAt(follow.current);
@@ -997,6 +1007,7 @@ function Player() {
             />
           )}
         </Suspense>
+        {ownRole && <VillageEventProp role={ownRole} />}
         {ownRole && (
           <Html center position={[0, seatedRole ? 2.45 : 2.02, 0]} zIndexRange={[5, 1]}>
             <VillageSpeech role={ownRole} />
@@ -1108,7 +1119,8 @@ export function VillageScene() {
   const night = useVisitsStore((s) => activeNightDash(s.hideDash));
   const liveWeather = useVisitsStore(s => s.role ? s.together?.weather : null);
   const lanternShoot = useVillageAlbum(s => s.active?.scene === "lanterns");
-  const weather = lanternShoot ? "sunset" : liveWeather;
+  const festivalEvening = useVillageProjects((s) => s.active === "festival" && s.view?.festival?.decor && s.view.festival.stage !== "done");
+  const weather = lanternShoot || festivalEvening ? "sunset" : liveWeather;
   const sky = night ? "#35364f" : weather === "sunset" ? "#edc4c7" : weather === "rain" ? "#cdd7e5" : "#e9eddd";
   return (
     <>

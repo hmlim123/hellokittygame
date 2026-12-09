@@ -1,11 +1,9 @@
-import { VILLAGE_HOME_DOOR } from "./village-world.mjs";
+import { updateVillageEvent, villageEventView } from "./village-events.mjs";
+import { CORNER_SITES, VILLAGE_HOME_DOOR } from "./village-world.mjs";
 import { atMarketSpot } from "./village-market.mjs";
 import { validOutingPhoto } from "./picnic-outing.mjs";
 
-export const CORNER_SITES = {
-  cafe: { label: "By the café", x: 9.48, z: -3.15 },
-  garden: { label: "In Pip’s garden", x: 6.1, z: 7.28 },
-};
+export { CORNER_SITES } from "./village-world.mjs";
 export const PROJECT_DOORS = {
   host: VILLAGE_HOME_DOOR,
   guest: { x: -10, z: 1.35 },
@@ -59,7 +57,7 @@ export function villageProjectsView(state, role, journal) {
   const selected = journal.find((page) => page.id === corner.photo);
   const partner = mail[otherPlayer(role)];
   const order = market.order;
-  const visitor = order && visitors[order.number % visitors.length];
+  const { visitor, returning } = order ? visitorAt(order.number) : {};
   return {
     revision,
     corner: { ...corner, photoPosition: corner.photoPosition ?? "middle", image: validOutingPhoto(selected?.image) ? selected.image : null },
@@ -72,11 +70,12 @@ export function villageProjectsView(state, role, journal) {
     market: {
       served: market.served, last: market.last ?? null, nextTalker: market.nextTalker ?? null,
       order: order && {
-        ...order, visitor: visitor.name,
+        ...order, visitor: visitor.name, returning,
         clues: order.asked.map((asked, i) => asked && (order.talker === role || order.pinned) ? visitor.clues[i] : null),
       },
     },
     window,
+    ...villageEventView(state, role),
   };
 }
 
@@ -122,6 +121,12 @@ function editMail(mail, role, input, now) {
   return { ...mail, [target]: { ...mailbox, inbox, recent: [input.id, ...(mailbox.recent ?? [])].slice(0, 16) } };
 }
 
+function visitorAt(number) {
+  const seats = [0, 1, 2, 0, 3, 4, 5, 1];
+  const slot = number % seats.length;
+  return { visitor: visitors[seats[slot]], returning: number >= seats.length || slot === 3 || slot === 7 };
+}
+
 function editMarket(market, role, input) {
   const { served, order } = market;
   const { action } = input;
@@ -132,7 +137,7 @@ function editMarket(market, role, input) {
     return { ...market, order: { number: served, talker, asked: [false, false], pinned: false, stage: "ask", correction: null, basket: null } };
   }
   if (!order || input.number !== order.number) fail("This visitor’s order has changed.");
-  const visitor = visitors[order.number % visitors.length];
+  const { visitor } = visitorAt(order.number);
   const talker = role === order.talker;
   let change;
   if (action === "market-ask" && talker && order.stage === "ask" && [0, 1].includes(input.question)) {
@@ -184,6 +189,7 @@ function editWindow(window, role, input) {
 
 export function updateVillageProjects(state, role, input, { now, journal, room, melodyRegistered }) {
   const action = typeof input?.action === "string" ? input.action : "";
+  if (/^(festival|harvest|route)-/.test(action)) return updateVillageEvent(state, role, input, { room, now });
   let change;
   if (["corner-site", "corner-item", "corner-move", "corner-photo"].includes(action)) {
     change = { corner: editCorner(state.corner, input, journal) };

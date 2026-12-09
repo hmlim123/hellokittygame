@@ -1,4 +1,6 @@
-import { Suspense, useEffect, useMemo } from "react";
+import { visitTime } from "../game/visit-clock";
+import { useVisitsStore } from "../game/visits";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { RoundedBox, useTexture } from "@react-three/drei";
 import { CanvasTexture, SRGBColorSpace } from "three";
 import {
@@ -18,7 +20,7 @@ const lightTones: Record<string, string> = { honey: "#ffd49b", rose: "#fdaed1", 
 const wrapTones = { rose: "#eba3bc", gingham: "#a9c9e2", lavender: "#c4ace6" };
 const slotOffsets: Record<Placement, number> = { left: -1, middle: 0, right: 1 };
 
-function Label({ children, at }: { children: string; at: [number, number, number] }) {
+export function Label({ children, at }: { children: string; at: [number, number, number] }) {
   return <SceneHtml center position={at} zIndexRange={[3, 0]}>
     <span className="village-landmark">{children}</span>
   </SceneHtml>;
@@ -71,7 +73,7 @@ function FlowerPot({ color, variety }: { color: string; variety: string }) {
   </>;
 }
 
-function Lantern({ color }: { color: string }) {
+export function Lantern({ color }: { color: string }) {
   return <>
     <mesh position={[0, 0.45, 0]}>
       <cylinderGeometry args={[0.044, 0.07, 0.9, 8]} />
@@ -117,7 +119,10 @@ export function TogetherCornerSet() {
       <circleGeometry args={[1, 32]} />
       <meshStandardMaterial color="#e9d5c1" />
     </mesh>
-    {bench && <group position={[slotOffsets[bench.position] * 0.81, 0, 0]}><Bench color={tones[bench.value]} /></group>}
+    {bench && <group position={[slotOffsets[bench.position] * 0.81, 0, 0]}>
+      <Bench color={tones[bench.value]} />
+      <BenchVisitor />
+    </group>}
     {flowers && <group position={[slotOffsets[flowers.position] * 1.16, 0, 0.48]}><FlowerPot color={tones[flowers.value]} variety={flowers.value} /></group>}
     {lantern && <group position={[slotOffsets[lantern.position] * 1.12, 0, -0.23]}><Lantern color={tones[lantern.value]} /></group>}
     {corner.image && <group position={[slotOffsets[corner.photoPosition ?? "middle"] * 0.91, 1.21, -0.45]} rotation={[0.09, 0, 0]}>
@@ -203,7 +208,7 @@ export function DisplayPastry({ pastry, scale = 1 }: { pastry: Pastry; scale?: n
   </group>;
 }
 
-function HandwrittenSign({ message, small }: { message: string; small: boolean }) {
+export function HandwrittenSign({ message, small }: { message: string; small: boolean }) {
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 448;
@@ -302,9 +307,9 @@ const visitorCoats: Record<string, string> = {
   Juniper: "#bfd6b1", Fern: "#d8bbab", Maple: "#efc39e",
 };
 
-function MarketGuest({ guest }: { guest: string }) {
+export function MarketGuest({ guest, position = [1.65, 0, 0.17], seated = false }: { guest: string; position?: [number, number, number]; seated?: boolean }) {
   const coat = visitorCoats[guest] ?? "#e7bfba";
-  return <group position={[1.65, 0, 0.17]} rotation={[0, -0.37, 0]}>
+  return <group position={position} rotation={[0, -0.37, 0]} scale={seated ? [0.93, 0.81, 0.93] : 1}>
     <mesh position={[0, 0.31, 0]} scale={[0.24, 0.28, 0.22]}>
       <sphereGeometry args={[1, 16, 12]} /><meshStandardMaterial color="#f3e7cf" />
     </mesh>
@@ -339,4 +344,34 @@ export function MarketVisitorDisplay() {
       </mesh>
     </group>}
   </>;
+}
+
+
+function useVisitorMoment() {
+  const offset = useVisitsStore((s) => s.clockOffset);
+  const [time, setTime] = useState(visitTime);
+  useEffect(() => {
+    const timer = window.setInterval(() => setTime(visitTime()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return Math.floor((time + offset) / 7000) % 3;
+}
+
+function BenchVisitor() {
+  const time = useVisitorMoment();
+  if (time === 2) return null;
+  return <>
+    <MarketGuest guest="Fern" position={[time ? 0.27 : 0.84, time ? 0.41 : 0, time ? 0.03 : 0.53]} seated={time === 1} />
+    <Label at={[0.37, 1.48, 0.3]}>{time ? "Fern is resting on your bench" : "Fern stops to admire your corner"}</Label>
+  </>;
+}
+
+export function WindowVisitor() {
+  const sign = useVillageProjects((s) => s.view?.window.display?.sign);
+  const time = useVisitorMoment();
+  if (!sign || time === 2) return null;
+  return <group position={[8.46, 0, -3.44]}>
+    <MarketGuest guest="Clover" position={[time ? 0 : 0.46, 0, time ? -0.08 : 0.42]} />
+    <Label at={[0, 1.24, 0.23]}>{time ? `Clover reads “${sign}”` : "Clover stops at the café window"}</Label>
+  </group>;
 }

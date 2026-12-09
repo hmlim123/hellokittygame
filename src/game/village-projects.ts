@@ -1,10 +1,13 @@
+import type { VillageEvents } from "./village-event-types";
+import { routeObstacle } from "../../shared/village-events.mjs";
+import { villageWalkable } from "../../shared/village-world.mjs";
 import { create } from "zustand";
 import type { CORNER_ITEMS, CORNER_SITES, DRINKS, GIFT_COOKIES, PASTRIES, WINDOW_LIGHTS, WRAPS } from "../../shared/village-projects.mjs";
 import type { OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
 import { accountSession, useAccounts } from "./accounts";
 import { useVisitsStore } from "./visits";
 
-export type Project = "corner" | "mail" | "market" | "window";
+export type Project = "corner" | "mail" | "market" | "window" | "festival" | "harvest" | "route";
 export type Seat = "host" | "guest";
 type CornerItem = keyof typeof CORNER_ITEMS;
 export type CornerSite = keyof typeof CORNER_SITES;
@@ -17,11 +20,11 @@ export type Cookie = keyof typeof GIFT_COOKIES;
 export type Parcel = { id: string; cookie: Cookie; wrap: Wrap; note: string; sentAt: number; openedAt?: number };
 export type WindowDisplay = { number: number; baker: Seat; pastries: (Pastry | null)[]; light: Light | null; sign: string };
 type Order = {
-  number: number; talker: Seat; asked: boolean[]; pinned: boolean; visitor: string;
+  number: number; talker: Seat; asked: boolean[]; pinned: boolean; visitor: string; returning?: boolean;
   stage: "ask" | "pack" | "serve"; clues: (string | null)[]; correction: "food" | "drink" | "both" | null;
   basket: { food: Pastry; drink: Drink } | null;
 };
-export type ProjectsView = {
+export type ProjectsView = VillageEvents & {
   revision: number;
   corner: {
     site: CornerSite | null;
@@ -33,7 +36,7 @@ export type ProjectsView = {
   market: { served: number; last: string | null; nextTalker: Seat | null; order: Order | null };
   window: { draft: WindowDisplay | null; display: WindowDisplay | null };
 };
-type ProjectAction = { action: string } & Record<string, string | number | null>;
+export type ProjectAction = { action: string } & Record<string, string | number | null>;
 
 interface ProjectsUI {
   view: ProjectsView | null;
@@ -122,3 +125,11 @@ useAccounts.subscribe((next, prior) => {
   if (next.session?.token !== prior.session?.token)
     useVillageProjects.setState({ view: null, unavailable: false, active: null, inside: false, route: null, sending: false, error: "" });
 });
+
+export function deliveryWalkable(x: number, z: number) {
+  if (!villageWalkable(x, z)) return false;
+  const route = useVillageProjects.getState().view?.route;
+  const role = useVisitsStore.getState().role;
+  const puddle = role && route && role !== route.guide ? routeObstacle(route) : null;
+  return !puddle || Math.abs(x - puddle.x) > puddle.w / 2 + 0.22 || Math.abs(z - puddle.z) > puddle.d / 2 + 0.22;
+}

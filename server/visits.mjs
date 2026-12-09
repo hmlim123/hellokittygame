@@ -266,7 +266,7 @@ export function createVisitService({
         {
           ok: true,
           protocol: 1,
-          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true, villageProjectsAvailable: true } : {}),
+          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true, villageProjectsAvailable: true, villageEventsAvailable: true } : {}),
         },
         allowed.has(origin) ? origin : null,
       );
@@ -344,7 +344,7 @@ export function createVisitService({
           let data = "", bytes = 0;
           for await (const part of req) {
             bytes += part.length;
-            if (bytes > 4096) throw Object.assign(Error("That request is too large."), { status: 413 });
+            if (bytes > 11000) throw Object.assign(Error("That request is too large."), { status: 413 });
             data += part;
           }
           if (!accounts.authenticate(accountToken)) throw Object.assign(Error("Sign in again to open your village projects."), { status: 401 });
