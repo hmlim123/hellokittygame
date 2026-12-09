@@ -11,6 +11,7 @@
 .activity-detail-sheet:focus-visible { outline-offset: -3px; }
 
 .activity-dock {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -173,4 +174,11 @@
   height: 7px;
   accent-color: #8c527e;
   flex: 0 0 100%;
+}
+
+.activity-dock > .activity-progress {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  pointer-events: none;
 }
