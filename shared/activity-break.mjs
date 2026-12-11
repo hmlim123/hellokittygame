@@ -59,6 +59,7 @@ export function playRoomBreak(room, role, message, now) {
     const bake = room.bakeCarry;
     room.bakeCarry = {
       ...bake, ovenAt: shift(bake.ovenAt), walkAt: shift(bake.walkAt),
+      menu: bake.menu ? { ...bake.menu, batchAt: shift(bake.menu.batchAt) } : null,
       sampleAt: now, warmupUntil: Math.max(shift(bake.warmupUntil), now + 600),
     };
   } else if (round.kind === "hide-dash") {

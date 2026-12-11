@@ -1,9 +1,9 @@
 import { activeRoomBreak } from "../shared/activity-break.mjs";
-import { villageMemoryPhoto } from "../shared/village-scrapbook.mjs";
+import { saveCafeMemory, villageMemoryPhoto } from "../shared/village-scrapbook.mjs";
 import { newVillageProjects, updateVillageProjects, villageProjectsView } from "../shared/village-projects.mjs";
 import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
 import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
-import { bakeCarryView, bakeJobsAvailable, bakePair, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
+import { bakeCarryView, bakeJobsAvailable, bakePair, cafeMenuAvailable, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
 import { advanceKeepsakeBox, keepsakeBoxView, keepsakePair, newKeepsakeBox, restoreKeepsakeBox } from "../shared/keepsake-box.mjs";
 import { advanceHideDash, hideDashActor, hideDashAvailable, hideDashView, nightAvailable, newHideDash, restoreHideDash } from "../shared/hide-dash.mjs";
 import { MAX_VISIT_MESSAGE_BYTES, MAX_VOICE_MESSAGE_BYTES } from "../shared/visit-voice.mjs";
@@ -324,7 +324,7 @@ export class PrivateVillage extends DurableObject {
         villageMarket: villageMarketView(market, p.id),
         players: snapshot.players.map((actor) => hideDashActor(actor, room.hideDash, p.id)),
         ...(p.hideDashReady ? { hideDash: hideDashView(room.hideDash ?? newHideDash(), p.id, dashAvailable, nightAvailable(room)) } : {}),
-        ...(p.bakeCarryReady ? { bakeCarry: bakeCarryView(room.bakeCarry ?? newBakeCarry(), p.id, bakePair(room), bakeJobsAvailable(room)) } : {}),
+        ...(p.bakeCarryReady ? { bakeCarry: bakeCarryView(room.bakeCarry ?? newBakeCarry(), p.id, bakePair(room), bakeJobsAvailable(room), cafeMenuAvailable(room)) } : {}),
         ...(p.detailReady ? { keepsakeBox: keepsakeBoxView(room.keepsakeBox ?? newKeepsakeBox(), p.id, keepsakePair(room)) } : {}),
       });
     }
@@ -403,6 +403,7 @@ export class PrivateVillage extends DurableObject {
           afterDarkAvailable: true,
           keepsakeBoxAvailable: true,
           bakeCarryAvailable: true,
+          cafeMenuAvailable: true,
           photoCheckAvailable: true,
           outingsAvailable: true,
           villageProjectsAvailable: true,
@@ -667,6 +668,7 @@ export class PrivateVillage extends DurableObject {
       if (room.outing) room.outing.ready = { host: false, guest: false };
       player.bakeCarryReady = m.bakeCarry === true;
       player.workReady = player.bakeCarryReady && m.sharedWork === true;
+      player.cafeMenuReady = player.bakeCarryReady && m.cafeMenu === true;
       player.disconnectedAt = 0;
       player.lastMove = now;
       player.budget = 1.5;
@@ -729,6 +731,13 @@ export class PrivateVillage extends DurableObject {
       ws,
       readJournal: () => this.journal,
       saveJournal: (entries) => this.saveJournal(entries),
+      saveCafePicnic: (id, round, at) => {
+        const next = saveCafeMemory(this.projects, id, round, at);
+        if (next === this.projects) return;
+        this.write("village-projects", next);
+        this.projects = next;
+        for (const actor of [room.host, room.guest]) send(actor?.socket, { type: "village-projects-changed" });
+      },
       deliveryPaused: !!this.projects.route?.break && player.id !== this.projects.route.guide,
       endRoom: () => {
         this.room = null;

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newVillageProjects, updateVillageProjects, villageProjectsView } from "./village-projects.mjs";
-import { recordVillageMemories, villageMemoryPhoto, villageMemories } from "./village-scrapbook.mjs";
+import { eatSavedCafeCookie, saveCafeMemory, recordVillageMemories, villageMemoryPhoto, villageMemories } from "./village-scrapbook.mjs";
 
 const image = "data:image/jpeg;base64,/9j/AAAA";
 const previousFestival = { theme: "lantern", number: 1, at: 1000, image };
@@ -37,4 +37,22 @@ test("the timeline is bounded and retains an older pinned memory", () => {
   assert.equal(recent.length, 60);
   assert.equal(recent[0].id, "route-60");
   assert.equal(recent.at(-1).id, "route-0");
+});
+
+test("a café ending saves once, preserves a plate for Pip, and shares one leftover between both players", () => {
+  const state = newVillageProjects();
+  const lemon = { phase: "done", round: 3, menu: { recipe: "lemon", tea: "Berry tea", ending: "pip", batch: "fresh" } };
+  const withPip = saveCafeMemory(state, "visit-one", lemon, 1100);
+  assert.deepEqual(withPip.pipPlate, { recipe: "lemon", sundae: false });
+  assert.equal(saveCafeMemory(withPip, "visit-one", lemon, 1200), withPip);
+  const withTin = saveCafeMemory(withPip, "visit-two", {
+    phase: "done", round: 3, menu: { recipe: "stars", tea: "Mint tea", ending: "take", batch: "sundae" },
+  }, 2000);
+  assert.deepEqual(withTin.pipPlate, withPip.pipPlate);
+  const saved = villageMemories(withTin).find(({ id }) => id === "cafe-visit-two-3");
+  assert.equal(saved.summary, "Cookie crumble sundaes · Mint tea");
+  assert.equal(eatSavedCafeCookie(withTin, "cafe-visit-one-3"), withTin);
+  const shared = eatSavedCafeCookie(withTin, saved.id);
+  assert.equal(villageMemories(shared).find(({ id }) => id === saved.id).eaten, true);
+  assert.equal(eatSavedCafeCookie(shared, saved.id), shared);
 });

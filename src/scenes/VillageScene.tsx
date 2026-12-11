@@ -6,8 +6,8 @@ import { CAFE_WINDOW_DOOR, CORNER_SITES, nearProject } from "../../shared/villag
 import { MeetupMarker, PicnicOutingScene } from "./PicnicOutingScene";
 import { OUTING_SPOTS, atOutingSeat } from "../../shared/picnic-outing.mjs";
 import { useOutingUI, markVillageLandmark, villageGroundTap, walkToOuting } from "../game/picnic-outing";
-import { BakeCarryScene } from "./BakeCarryScene";
-import { carrierStop, ovenBaker, serviceSeated } from "../../shared/bake-carry.mjs";
+import { BakeCarryScene, PipPicnicPlate } from "./BakeCarryScene";
+import { banquetAtCounter, banquetAtTable, carrierStop, ovenBaker, serviceSeated } from "../../shared/bake-carry.mjs";
 import { VILLAGE_PATHS, VILLAGE_PAVING } from "../../shared/village-world.mjs";
 import { activeNightDash } from "../../shared/hide-dash.mjs";
 import { VillageNightDetails, VillagePathDetails } from "./VillageNight";
@@ -467,7 +467,7 @@ function PicnicTable() {
     toastAt = useVisitsStore((s) => s.together?.action === "highfive" ? s.together.at : 0),
     tasted = useVisitsStore((s) => s.picnicTasted),
     clockOffset = useVisitsStore((s) => s.clockOffset),
-    banquet = useVisitsStore((s) => ["serve", "toast", "done"].includes(s.bakeCarry?.phase ?? "")),
+    banquet = useVisitsStore((s) => banquetAtTable(s.bakeCarry)),
     solo = !inVisit || practice,
     placed = banquet ? [false, false, false] : solo ? practiceSlots : slots;
   const taken = solo ? [practiceTasted] : [!!tasted.host, !!tasted.guest];
@@ -715,7 +715,7 @@ function Player() {
   );
   const ownRole = useVisitsStore(s => s.role);
   const banquetSeat = useVisitsStore((s) => serviceSeated(s.bakeCarry, s.players.find((p) => p.id === s.role)));
-  const banquetCounter = useVisitsStore((s) => ["recipe", "oven", "lift"].includes(s.bakeCarry?.phase ?? ""));
+  const banquetCounter = useVisitsStore((s) => banquetAtCounter(s.bakeCarry));
   const benchRole = useVisitsStore((s) => s.role && s.benchTea?.seated[s.role] ? s.role : undefined);
   const onRoute = useVillageMotion((s) => s.path.length > 0);
   const seatedRole = onRoute ? undefined : benchRole;
@@ -922,13 +922,13 @@ function Player() {
       atOutingSeat({ ...p, area: "village", speed: locomotion.current.speed }, picnicPlace, visit.role);
     const wideCafe = useOutingUI.getState().wideCafe;
     const activeBake = visit.bakeCarry?.phase;
-    const cafeWork = ["oven", "lift"].includes(activeBake ?? "") &&
+    const cafeWork = ["oven", "finish-tray", "lift"].includes(activeBake ?? "") &&
       [visit.bakeCarry?.work?.host, visit.bakeCarry?.work?.guest].some((work) =>
         work && ["tray", "icing", "pull"].includes(work.kind) && visitTime() + visit.clockOffset - work.at < 1750);
     const outingFrame = outingHere && outing?.phase === "photo"
       ? (moment?.shot === "outing" && moment.at === outing.pending && togetherElapsed(moment, visit.clockOffset) < 6.2
         ? moment.framing ?? outing.framing : outing.framing) ?? "portrait" : "";
-    const cafeHandoff = activeBake === "lift" || (!banquetCounter &&
+    const cafeHandoff = activeBake === "lift" || activeBake === "finish-tray" || (!banquetCounter &&
       (moment?.action === "stir" || moment?.action === "decorate" || moment?.action === "present") &&
       togetherElapsed(moment, visit.clockOffset) < togetherDuration(moment.action));
     const cafePhase = baking === "practice" ? useCafeWorkshop.getState().practicePhase : moment?.baking;
@@ -1160,6 +1160,11 @@ function VillagePhotoCapture() {
   return null;
 }
 
+function SavedPipPlate() {
+  const plate = useVillageProjects((s) => s.view?.pipPlate);
+  return plate ? <PipPicnicPlate recipe={plate.recipe} sundae={plate.sundae} /> : null;
+}
+
 export function VillageScene() {
   const night = useVisitsStore((s) => activeNightDash(s.hideDash));
   const liveWeather = useVisitsStore(s => s.role ? s.together?.weather : null);
@@ -1192,6 +1197,7 @@ export function VillageScene() {
       <Player />
       <Destination />
       <BakeCarryScene />
+      <SavedPipPlate />
       <DashBell />
       <VisitAvatars />
     </>

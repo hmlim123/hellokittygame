@@ -1,4 +1,4 @@
-import { recordVillageMemories, villageMemories, villageScrapbookView } from "./village-scrapbook.mjs";
+import { eatSavedCafeCookie, recordVillageMemories, villageMemories, villageScrapbookView } from "./village-scrapbook.mjs";
 import { updateVillageEvent, villageEventView } from "./village-events.mjs";
 import { CORNER_SITES, VILLAGE_HOME_DOOR } from "./village-world.mjs";
 import { atMarketSpot } from "./village-market.mjs";
@@ -76,6 +76,7 @@ export function villageProjectsView(state, role, journal) {
       },
     },
     window,
+    pipPlate: state.pipPlate ?? null,
     ...villageEventView(state, role),
     ...villageScrapbookView(state),
   };
@@ -198,6 +199,7 @@ export function updateVillageProjects(state, role, input, { now, journal, room, 
     if (action.endsWith("-start") || next[kind]?.stage === "done") return recordVillageMemories(state, next, now);
     return next;
   }
+  if (action === "cafe-taste-saved") return eatSavedCafeCookie(state, input.id);
   let change;
   if (action === "scrapbook-pin") {
     if (!state.corner.site) fail("Choose a location for Together Corner first.");

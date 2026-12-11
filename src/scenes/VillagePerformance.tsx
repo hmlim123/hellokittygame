@@ -14,6 +14,7 @@ import { atVillageBakingSpot, useVillageMotion, villageBakingSpot } from "../gam
 import { CafeCookies } from "./CafeWorktop";
 import { useVisitsStore, type VisitPlayer } from "../game/visits";
 import { togetherDuration, togetherElapsed } from "../game/village-together";
+import { registerSharedTrayGrip } from "./shared-tray-grips";
 import { useReducedMotion } from "./use-reduced-motion";
 
 export function VillagePerformance({
@@ -73,6 +74,12 @@ export function VillagePerformance({
         return [clip.name, mixer.clipAction(clip)];
       }),
     );
+    const present = clips.togetherPresent?.getClip().clone();
+    if (present) {
+      present.name = "SharedTrayGrip";
+      present.tracks = present.tracks.filter((track) => /CTRL_Arm_[LR]\./.test(track.name));
+      clips.sharedTrayGrip = mixer.clipAction(present);
+    }
     return { mixer, clips, current: null as THREE.AnimationAction | null };
   }, [model, library]);
   const grip = useMemo(() => {
@@ -81,12 +88,25 @@ export function VillagePerformance({
     if (source) socket.position.copy(source.position);
     return socket;
   }, [library]);
+  const leftGrip = useMemo(() => {
+    const socket = new THREE.Group();
+    const source = library.scene.getObjectByName("Together_Grip_L");
+    if (source) socket.position.copy(source.position);
+    return socket;
+  }, [library]);
   useEffect(() => {
-    model.getObjectByName("CTRL_Arm_R")?.add(grip);
+    const left = model.getObjectByName("CTRL_Arm_L");
+    const right = model.getObjectByName("CTRL_Arm_R");
+    if (!left || !right) return;
+    left.add(leftGrip);
+    right.add(grip);
+    const unregister = registerSharedTrayGrip(canvas, role, [leftGrip, grip]);
     return () => {
+      unregister();
+      leftGrip.removeFromParent();
       grip.removeFromParent();
     };
-  }, [grip, model]);
+  }, [grip, leftGrip, model, canvas, role]);
   useEffect(
     () => () => {
       animation.mixer.stopAllAction();
@@ -146,6 +166,7 @@ export function VillagePerformance({
     const workLength = work?.kind === "pull" || work?.kind === "flowers" ? WORK_HANDOFF_MS / 1000 : 1.4;
     const busy = work && workElapsed >= 0 && workElapsed < workLength ? work.kind : null;
     const workAction = busy === "mix" ? "stir" : busy === "icing" ? "decorate" : busy ? "present" : undefined;
+    const carrying = shared && isBakeActive(visit.bakeCarry) && visit.bakeCarry?.phase === "carry" && !visit.bakeCarry.dropped;
     const photoPreview = outingPreview && !busy;
     const kind = soloPhoto || photoPreview ? "photo"
       : workAction ?? cafe ?? (!practice && !practiceAlbum && !isCafeAction(moment?.action) ? moment?.action : undefined);
@@ -154,7 +175,7 @@ export function VillagePerformance({
     const photoPose = soloPhoto ? album.pose : photoPreview ? outing.expressions?.[role] ?? outing.pose : moment?.expressions?.[role] ?? moment?.pose;
     const active = cafe || busy || ((shared || soloPhoto) && kind && kind !== "cancel" && elapsed >= 0 &&
       elapsed < togetherDuration(kind));
-    const nextProp = busy ? busy === "flowers" ? "flowers" : busy === "pull" ? "oven-tray"
+    const nextProp = carrying ? "" : busy ? busy === "flowers" ? "flowers" : busy === "pull" ? "oven-tray"
       : workAction === "present" ? "" : workAction ?? ""
       : !cafePerformance && cafe === "decorate" && workshop.draft.iced === 0 ? "cut" : cafe ?? "";
     if (prop.current !== nextProp) {
@@ -185,7 +206,7 @@ export function VillagePerformance({
             : kind === "present"
               ? "togetherPresent"
               : "togetherWave";
-    const action = !active
+    const action = carrying ? animation.clips.sharedTrayGrip : !active
       ? null
       : dance && danceClip
         ? animation.mixer.clipAction(danceClip)
@@ -194,8 +215,8 @@ export function VillagePerformance({
       animation.current?.stop();
       action?.reset().play();
       animation.current = action;
-      hero.userData.villagePerformance = !!action;
-      if (!action) {
+      hero.userData.villagePerformance = !!action && !carrying;
+      if (!action || carrying) {
         delete canvas.dataset[attribute];
         delete canvas.dataset[`${attribute}Phase`];
         hero.rotation.set(0, 0, 0);
@@ -205,8 +226,20 @@ export function VillagePerformance({
     else delete canvas.dataset[`${attribute}Work`];
     if (action && kind === "photo" && photoPose) canvas.dataset[`${attribute}Expression`] = photoPose;
     else delete canvas.dataset[`${attribute}Expression`];
-    if (!action || !kind) return;
+    if (!action) return;
     const duration = action.getClip().duration;
+    if (carrying) {
+      action.paused = true;
+      action.time = duration * 0.44;
+      animation.mixer.update(0);
+      for (const mesh of rig.morphs || []) {
+        const index = mesh.morphTargetDictionary.EmptyRest;
+        if (index !== undefined) mesh.morphTargetInfluences[index] = 0;
+      }
+      delete canvas.dataset[attribute];
+      return;
+    }
+    if (!kind) return;
     const time = dance
       ? (elapsed * duration) / togetherDuration(kind)
       : kind === "highfive"

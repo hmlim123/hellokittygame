@@ -90,6 +90,7 @@ export function applyVisitAction({
   endRoom,
   readJournal = () => [],
   saveJournal = () => {},
+  saveCafePicnic = () => {},
   deliveryPaused = false,
 }) {
   const updateDash = (next) => {
@@ -133,7 +134,10 @@ export function applyVisitAction({
     const occupied = room.hideDash?.endAt || ["invite", "locks", "cords", "opening"].includes(room.keepsakeBox?.phase);
     // A canceled round is always clearable, even when another activity starts.
     if (occupied && m.action !== "cancel") return;
-    const next = playBakeCarry(current, room, player.id, m, now());
+    const time = now();
+    const next = playBakeCarry(current, room, player.id, m, time);
+    if (current.phase === "close-picnic" && next.phase === "done")
+      saveCafePicnic(room.id, next, time);
     if ((room.bakeCarry && room.bakeCarry !== next) || (!room.bakeCarry && next.phase !== "idle")) {
       room.bakeCarry = next;
       dirty(true);

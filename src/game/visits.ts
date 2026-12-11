@@ -35,7 +35,9 @@ type KeepsakeBoxAction = "invite" | "accept" | "cancel" | "read" | "share" | "ma
 type KeepsakeBoxView = ReturnType<typeof keepsakeBoxView>;
 type BakeCarryView = ReturnType<typeof bakeCarryView>;
 type BakeCarryAction = "invite" | "accept" | "cancel" | "share" | "add" | "tray" | "icing" |
-  "oven" | "pull" | "grip" | "walk" | "hold" | "pickup" | "serve" | "cheers" | "taste";
+  "oven" | "pull" | "grip" | "walk" | "hold" | "pickup" | "serve" | "cheers" | "taste" |
+  "plan-menu" | "choose-menu" | "lock-menu" | "check-batch" | "finish-batch" | "rescue-batch" |
+  "pack-leftovers" | "choose-ending" | "finish-picnic";
 export interface VisitPlayer {
   id: "host" | "guest";
   name: string;
@@ -303,6 +305,7 @@ function connect(server: string, hello: object) {
           detailPlay: true,
           bakeCarry: true,
           sharedWork: true,
+          cafeMenu: true,
           photoCheck: true,
           outings: true,
           ...(accountSession(server)
