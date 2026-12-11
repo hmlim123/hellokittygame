@@ -84,10 +84,36 @@ def play_cafe_menu(host, guest, results, voice):
     phase('carry')
     for page, _ in pairs:
         page.wait_for_function("document.querySelector('#world canvas').dataset.sharedTrayGrip === 'paws'", timeout=25000)
-    for place in ('Plaza lane', 'Willow bend', 'Picnic table'):
+    def recover_tray():
         for page, panel in pairs:
-            tap(page, panel, 'Walk to ' + place)
+            page.bring_to_front()
+            walk = button(panel, 'Walk to fallen cookie')
+            pickup = button(panel, 'Pick up cookie')
+            walk.or_(pickup).first.wait_for(timeout=20000)
+            if walk.is_visible():
+                walk.tap()
+        tap(host, nancy, 'Pick up cookie')
+
+    stops = ('Plaza lane', 'Willow bend', 'Picnic table')
+    for index, place in enumerate(stops):
+        drop = nancy.get_by_text('A cookie fell!', exact=False)
+        next_step = (button(nancy, 'Walk to ' + stops[index + 1]) if index + 1 < len(stops)
+                     else button(nancy, 'Serve my dessert and tea'))
+        for attempt in range(3):
+            host.bring_to_front()
+            button(nancy, 'Walk to ' + place).or_(drop).first.wait_for(timeout=45000)
+            if drop.is_visible():
+                recover_tray()
+            for page, panel in pairs:
+                tap(page, panel, 'Walk to ' + place)
+            host.bring_to_front()
+            next_step.or_(drop).first.wait_for(timeout=65000)
+            if not drop.is_visible():
+                break
+        else:
+            raise AssertionError('The pair could not carry the tray to ' + place)
     phase('serve')
+    host.screenshot(path=str(results / 'cafe-menu-at-the-table.png'))
     for page, panel in pairs:
         page.bring_to_front()
         expect(panel.get_by_text('Berry tea', exact=False)).to_be_visible()
