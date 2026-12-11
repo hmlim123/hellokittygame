@@ -1,10 +1,13 @@
+import { cafeMenuStep } from "./CafeMenu";
+import { useVillageProjects } from "../game/village-projects";
+import { CAFE_ENDINGS } from "../../shared/cafe-menu.mjs";
 import { RoomBreakButton } from "./ActivityBreak";
 import { CafeCameraButton } from "./PicnicOuting";
 import { ActivityDock, ActivitySheet, StageCaption } from "./ActivityDock";
 import { PlayTogetherCard, RoundOptions, SelectedLabel } from "./PlayTogether";
 import { useEffect, useRef, useState } from "react";
 import {
-  atServiceSpot, BAKING_ICINGS, BAKING_ORDERS, carrierStop, COOKIES, DARK_AT, GOLD_AT, INGREDIENTS,
+  atServiceSpot, BAKING_ICINGS, BAKING_ORDERS, banquetAtCounter, carrierStop, COOKIES, DARK_AT, GOLD_AT, INGREDIENTS,
   isBakeActive, ovenBaker, ovenHeat, recipeBaker, trayDecorator, recoverySpot, serviceCounter, serviceSeat, TEAS,
 } from "../../shared/bake-carry.mjs";
 import { useGameStore } from "../game/store";
@@ -24,6 +27,7 @@ export function BakeCarryEntry({ onStart }: { onStart?: () => void }) {
     s.players.every((player) => player.area === "village") && !s.hideDash?.endAt && (!s.keepsakeBox || ["idle", "open"].includes(s.keepsakeBox.phase)));
   const seated = useVisitsStore((s) => !!(s.benchTea?.seated.host || s.benchTea?.seated.guest));
   const canChoose = useVisitsStore((s) => s.bakeCarry?.jobsAvailable);
+  const canPlan = useVisitsStore((s) => s.bakeCarry?.menuAvailable);
   const [lead, setLead] = useState<"host" | "guest">("host");
   if (!show) return null;
   return <details name="village-activity" className="bake-carry-entry">
@@ -39,6 +43,10 @@ export function BakeCarryEntry({ onStart }: { onStart?: () => void }) {
       <small>{lead === "host" ? "Melody" : "Nancy"} sets up the cooling tray and chooses the icing.</small>
     </fieldset>}
     <div className="banquet-orders">
+      {canPlan && <button className="banquet-primary" disabled={seated} onClick={() => {
+        useVisitsStore.getState().bakeCarryAction("plan-menu", undefined, undefined, lead);
+        onStart?.();
+      }}>Plan our picnic menu</button>}
       {BAKING_ORDERS.map((order) => (
         <button key={order.id} disabled={seated} onClick={() => {
           useVisitsStore.getState().bakeCarryAction("invite", order.id, undefined, lead);
@@ -89,10 +97,10 @@ export function BakeCarryHUD() {
     return () => clearTimeout(timer);
   }, [caption]);
   useEffect(() => {
-    if (!round?.ovenAt || pause) return;
+    if (!(round?.ovenAt || round?.phase === "finish-tray") || pause) return;
     const timer = setInterval(() => setNow(visitTime()), 125);
     return () => clearInterval(timer);
-  }, [round?.ovenAt, pause]);
+  }, [round?.ovenAt, round?.phase, pause]);
   useEffect(() => {
     setCookie("");
     setTea("");
@@ -146,22 +154,24 @@ export function BakeCarryHUD() {
   const baker = recipeBaker(round.step, ovenRole);
   const icingName = round.icing && BAKING_ICINGS[round.icing as keyof typeof BAKING_ICINGS];
   const bakingRole = baker === role;
-  const heat = ovenHeat(round, pause?.at ?? Math.max(now, visitTime()) + offset);
+  const time = pause?.at ?? Math.max(now, visitTime()) + offset;
+  const heat = ovenHeat(round, time);
   const bakeText = !round.ovenAt ? round.heat > 0 ? "Too pale. Put the tray back to finish the bake." : "Get the tray ready for the oven."
     : heat < GOLD_AT ? "Edges still pale" : heat <= DARK_AT ? "Golden edges · pull now" : "Dark edges · still good to serve";
   const dropped = round.dropped;
   const pickup = dropped && atServiceSpot(own, dropped, 0.85) && atServiceSpot(friend, dropped, 1.85);
   const stage: Record<string, string> = {
-    invite: "Invitation", recipe: "Recipe", oven: "Oven", lift: "Lift", carry: "Carry",
-    serve: "Set the table", toast: "Toast", done: "Order served",
+    invite: "Invitation", menu: "Pick the menu", recipe: "Recipe", oven: "Oven", "finish-tray": "Finish the tray",
+    lift: "Lift", carry: "Carry", serve: "Set the table", toast: "Toast", "close-picnic": "Pack up", done: "Order served",
   };
   function walk(point: { x: number; z: number }) {
     useGameStore.getState().closePanel();
     useVillageMotion.getState().walkTo(point);
   }
 
-  const nearCounterStep = ["recipe", "oven", "lift"].includes(round.phase);
-  const nearSeatStep = round.phase === "serve" || round.phase === "toast";
+  const nearCounterStep = banquetAtCounter(round);
+  const nearSeatStep = ["serve", "toast", "close-picnic"].includes(round.phase);
+  const menuStep = cafeMenuStep({ round, baking: !decorates, role, friendName, available, atCounter: bothCafe, atTable: ownSeat, time });
   const bakingTime = Math.max(0, GOLD_AT - heat);
   const ovenCue = round.phase === "oven" && round.ovenAt
     ? heat < GOLD_AT ? `Golden in ${Math.ceil(bakingTime / 1000)}s`
@@ -173,6 +183,7 @@ export function BakeCarryHUD() {
       onClick={() => walk(serviceCounter(role))}>Walk to my café spot</button>
     : nearSeatStep && !ownSeat ? <button className="banquet-primary" disabled={!available || !ready}
       onClick={() => walk(serviceSeat(role))}>Walk to my place setting</button>
+    : ["menu", "finish-tray", "close-picnic"].includes(round.phase) ? menuStep.primary
     : round.phase === "recipe" && !bakingRole ? <button className="banquet-primary" disabled={!bothCafe || round.shared}
       onClick={() => action("share")}>{round.shared ? "Card shared" : "Share recipe card"}</button>
     : round.phase === "recipe" ? <div className="banquet-actions banquet-ingredients" role="group" aria-label="Ingredients">
@@ -182,7 +193,7 @@ export function BakeCarryHUD() {
     </div>
     : round.phase === "oven" && decorates && !round.trayReady ? <button className="banquet-primary" disabled={!bothCafe}
       onClick={() => action("tray")}>Get the cooling tray ready</button>
-    : round.phase === "oven" && decorates && round.jobsAvailable ? <div className="banquet-actions banquet-icing" role="group" aria-label="Choose the icing">
+    : round.phase === "oven" && decorates && round.jobsAvailable && !round.menu ? <div className="banquet-actions banquet-icing" role="group" aria-label="Choose the icing">
       {Object.entries(BAKING_ICINGS).map(([id, name]) => <button key={id} disabled={!bothCafe || round.icing === id}
         aria-pressed={round.icing === id} onClick={() => action("icing", id)}>{name}</button>)}
     </div>
@@ -201,12 +212,16 @@ export function BakeCarryHUD() {
     : round.phase === "carry" ? <button className="banquet-primary" disabled={!available || !ready || round.walk[role]}
       onClick={() => action("walk")}>{round.walkAt ? `Walking to ${round.stop.name}`
         : round.walk[role] ? `Waiting for ${friendName} to walk` : `Walk to ${round.stop.name}`}</button>
-    : round.phase === "serve" && !round.served[role] ? <button className="banquet-primary" disabled={!available || !cookie || !tea}
-      onClick={() => action("serve", cookie, tea)}>Serve my setting</button>
+    : round.phase === "serve" && !round.served[role] ? <button className="banquet-primary" disabled={!available || !round.menu && (!cookie || !tea)}
+      onClick={() => action("serve", cookie, tea)}>{round.menu ? "Serve my dessert and tea" : "Serve my setting"}</button>
     : round.phase === "toast" ? <button className="banquet-primary" disabled={!bothSeats || round.cheers[role]}
       onClick={() => action("cheers")}>Ready to toast</button>
     : round.phase === "done" ? <button className="banquet-primary" disabled={!available}
-      onClick={() => action("invite", round.order, undefined, ovenRole)}>Play again</button> : null;
+      onClick={() => round.menu ? action("plan-menu", undefined, undefined, ovenRole) : action("invite", round.order, undefined, ovenRole)}>
+      {round.menu ? "Plan another picnic" : "Play again"}</button> : null;
+
+  const phases = round.menu ? ["menu", "recipe", "oven", "finish-tray", "lift", "carry", "serve", "toast", "close-picnic", "done"]
+    : ["recipe", "oven", "lift", "carry", "serve", "toast", "done"];
 
   return (
     <section className="bake-carry" tabIndex={-1} aria-label="Bake, Carry & Serve round" data-banquet-phase={round.phase} data-active-dock={isBakeActive(round) || undefined}>
@@ -215,7 +230,8 @@ export function BakeCarryHUD() {
         <span>{stage[round.phase]}</span>
       </header>
       <ActivitySheet key={round.phase}>
-      {isBakeActive(round) && <ol className="banquet-progress" aria-label="Round progress">
+      {menuStep.details}
+      {isBakeActive(round) && !["menu", "finish-tray", "close-picnic"].includes(round.phase) && <ol className="banquet-progress" aria-label="Round progress">
         {["Recipe", "Oven", "Carry", "Set the table", "Toast"].map((label, index, labels) => {
           const step = stage[round.phase === "lift" ? "carry" : round.phase];
           return <li key={label} aria-current={label === step ? "step" : undefined}
@@ -272,12 +288,13 @@ export function BakeCarryHUD() {
         </div>
       </>}
       {round.phase === "serve" && <>
-        <p role="status">{round.served[role] ? `Your setting is ready. ${friendName} is finishing theirs.` : "Match your setting card at your side of the picnic table."}</p>
+        <p role="status">{round.served[role] ? `Your setting is ready. ${friendName} is finishing theirs.` : round.menu ? "Set out your chosen dessert and tea." : "Match your setting card at your side of the picnic table."}</p>
         <div className="banquet-setting" aria-label="Picture setting card">
-          <span>{icons[round.setting.cookie]} {round.setting.cookie} cookie</span>
+          <span>{round.menu?.batch === "sundae" ? "Cookie crumble sundae"
+            : round.menu ? round.name : `${icons[round.setting.cookie]} ${round.setting.cookie} cookie`}</span>
           <span>{icons[round.setting.tea]} {round.setting.tea}</span>
         </div>
-        {ownSeat && !round.served[role] && <div className="banquet-place-options">
+        {!round.menu && ownSeat && !round.served[role] && <div className="banquet-place-options">
           <SettingChoices label="Cookie" choices={COOKIES} value={cookie} onChoose={setCookie} />
           <SettingChoices label="Tea" choices={TEAS} value={tea} onChoose={setTea} />
         </div>}
@@ -291,7 +308,10 @@ export function BakeCarryHUD() {
           action("cancel");
           useVillageMotion.getState().walkTo(VILLAGE_PICNIC, "picnic");
         }}>Stay for a picnic</button>
-        <p role="status">Cheers! You served the picnic together.</p>
+        {round.menu?.ending ? <>
+          <p role="status">{CAFE_ENDINGS[round.menu.ending as keyof typeof CAFE_ENDINGS]?.result}</p>
+          <button type="button" onClick={() => useVillageProjects.getState().open("scrapbook")}>Open the shared scrapbook</button>
+        </> : <p role="status">Cheers! You served the picnic together.</p>}
         <button disabled={!available || !ownSeat || !!round.tasted?.[role]} onClick={() => action("taste")}>
           {round.tasted?.[role] ? "Cookie tasted ✓" : "Taste your cookie"}
         </button>
@@ -310,7 +330,9 @@ export function BakeCarryHUD() {
         {round.phase === "done" ? "Choose another order" : round.inviter !== role ? "Decline order" : "End order"}
       </button>}
       </ActivitySheet>
-      {(primary || pause) && <ActivityDock progress={{ value: ["recipe", "oven", "lift", "carry", "serve", "toast", "done"].indexOf(round.phase), total: 6, label: "Café challenge progress" }} cue={pause ? undefined : ovenCue || (round.phase === "recipe" ? `${round.step} of 6 added` : undefined)}>{pause ? <RoomBreakButton kind="bake-carry" round={round.round} /> : primary}</ActivityDock>}
+      {(primary || pause || menuStep.cue) && <ActivityDock
+        progress={{ value: Math.max(0, phases.indexOf(round.phase)), total: phases.length - 1, label: "Café challenge progress" }}
+        cue={pause ? undefined : menuStep.cue || ovenCue || (round.phase === "recipe" ? `${round.step} of 6 added` : undefined)}>{pause ? <RoomBreakButton kind="bake-carry" round={round.round} /> : primary}</ActivityDock>}
       {village && !pause && isBakeActive(round) && <StageCaption signal={pullNow} work={!!workCaption}>{workCaption || caption || ovenCue}</StageCaption>}
     </section>
   );

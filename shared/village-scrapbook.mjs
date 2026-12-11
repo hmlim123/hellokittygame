@@ -1,4 +1,5 @@
 import { CROPS, DELIVERY_ROUTES, FESTIVALS, GARDEN_RECIPES, deliveryElapsed } from "./village-events.mjs";
+import { CAFE_ENDINGS, CAFE_MENU_RECIPES } from "./cafe-menu.mjs";
 import { validOutingPhoto } from "./picnic-outing.mjs";
 
 const CAPACITY = 60;
@@ -41,6 +42,32 @@ export function villageMemories(state, harvestAt = null) {
   const recent = sorted.slice(0, CAPACITY);
   if (pinned && !recent.includes(pinned)) return [...recent.slice(0, -1), pinned];
   return recent;
+}
+
+export function saveCafeMemory(state, roomId, round, now) {
+  const { menu } = round;
+  if (round.phase !== "done" || !CAFE_MENU_RECIPES[menu?.recipe] || !CAFE_ENDINGS[menu.ending]) return state;
+  const id = `cafe-${roomId}-${round.round}`;
+  const before = villageMemories(state);
+  if (before.some((entry) => entry.id === id)) return state;
+  const recipe = CAFE_MENU_RECIPES[menu.recipe];
+  const record = { id, kind: "cafe", title: recipe.name, at: now,
+    summary: `${menu.batch === "sundae" ? "Cookie crumble sundaes" : recipe.name} · ${menu.tea}`,
+    recipe: menu.recipe, tea: menu.tea, ending: menu.ending,
+  };
+  return {
+    ...state, revision: state.revision + 1,
+    scrapbook: villageMemories({ ...state, scrapbook: [record, ...before] }),
+    ...(menu.ending === "pip" ? { pipPlate: { recipe: menu.recipe, sundae: menu.batch === "sundae" } } : {}),
+  };
+}
+
+export function eatSavedCafeCookie(state, id) {
+  const entries = villageMemories(state);
+  const existing = entries.find((entry) => entry.id === id && entry.kind === "cafe" && entry.ending === "take");
+  if (!existing || existing.eaten) return state;
+  return { ...state, revision: state.revision + 1,
+    scrapbook: entries.map((entry) => entry === existing ? { ...entry, eaten: true } : entry) };
 }
 
 export function villageMemoryPhoto(state, id) {

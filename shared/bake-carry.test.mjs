@@ -203,3 +203,82 @@ test("a voluntary oven break survives serialization, needs two ready players, an
   assert.equal(room.bakeCarry.icing, "lavender");
   assert.equal(room.bakeCarry.step, 6);
 });
+
+test("both picks lock the café menu, and warm lemon blossoms carry the selected tea into the picnic", () => {
+  const f = fixture();
+  for (const actor of Object.values(f.room)) {
+    actor.cafeMenuReady = true;
+    actor.gesture = { id: 0 };
+  }
+  f.act("host", "cancel");
+  f.act("host", "plan-menu");
+  f.act("guest", "accept");
+  assert.equal(f.round.phase, "menu");
+  f.act("guest", "choose-menu", "lemon");
+  assert.equal(f.round.menu.recipe, null);
+  f.act("host", "choose-menu", "lemon");
+  f.act("host", "lock-menu");
+  f.act("host", "choose-menu", "stars");
+  assert.equal(f.round.menu.recipe, "lemon");
+  f.act("guest", "lock-menu");
+  assert.equal(f.round.phase, "menu");
+  f.act("guest", "choose-menu", "Berry tea");
+  f.act("guest", "lock-menu");
+  assert.equal(f.round.phase, "recipe");
+  for (const item of ["Flour", "Butter", "Lemon zest"]) f.act("guest", "add", item);
+  for (const item of ["Honey", "Vanilla", "Oats"]) f.act("host", "add", item);
+  f.act("guest", "tray");
+  f.act("host", "oven", null, 2000);
+  f.act("host", "pull", null, 10000);
+  assert.equal(f.round.phase, "finish-tray");
+  f.act("guest", "finish-batch", null, 11000);
+  assert.equal(f.round.phase, "finish-tray");
+  f.act("host", "check-batch", null, 12000);
+  f.act("guest", "finish-batch", null, 13000);
+  assert.equal(f.round.phase, "lift");
+  assert.equal(f.round.icing, "lemon");
+  assert.deepEqual(bakeCarryView(f.round, "host", true).setting, { cookie: "Flower", tea: "Berry tea" });
+  let round = restoreBakeCarry({ ...f.round, phase: "serve" });
+  for (const role of ["host", "guest"]) {
+    Object.assign(f.room[role], serviceSeat(role));
+    round = playBakeCarry(round, f.room, role, { action: "serve", round: round.round }, 15000);
+  }
+  assert.deepEqual(bakeCarryView(round, "guest", true).servedSettings.guest, { cookie: "Flower", tea: "Berry tea" });
+  for (const role of ["host", "guest"])
+    round = playBakeCarry(round, f.room, role, { action: "cheers", round: round.round }, 18000);
+  assert.equal(round.phase, "close-picnic");
+  const act = (role, action, value) => {
+    round = playBakeCarry(round, f.room, role, { action, value, round: round.round }, 19000);
+  };
+  act("guest", "choose-ending", "recipe");
+  act("guest", "finish-picnic");
+  assert.equal(round.phase, "close-picnic");
+  act("host", "pack-leftovers");
+  act("guest", "finish-picnic");
+  assert.equal(round.phase, "done");
+  assert.equal(round.menu.ending, "recipe");
+});
+
+test("cocoa stars can be cooled, or a soft star can be made into a crumble sundae", () => {
+  const f = fixture();
+  for (const actor of Object.values(f.room)) actor.cafeMenuReady = true;
+  f.act("host", "cancel");
+  f.act("guest", "plan-menu", "stars", 1000, "Mint tea", "guest");
+  f.act("host", "accept");
+  f.act("host", "lock-menu");
+  f.act("guest", "lock-menu");
+  for (const item of ["Cocoa", "Flour", "Butter"]) f.act("host", "add", item);
+  for (const item of ["Vanilla", "Oats", "Cocoa"]) f.act("guest", "add", item);
+  f.act("host", "tray");
+  f.act("guest", "oven", null, 2000);
+  f.act("guest", "pull", null, 10000);
+  const round = f.round;
+  const fullyCooled = playBakeCarry(round, f.room, "host", { action: "check-batch", round: round.round }, 16500);
+  assert.equal(fullyCooled.menu.checked, true);
+  assert.equal(playBakeCarry(fullyCooled, f.room, "guest", { action: "finish-batch", round: round.round }, 17000).menu.batch, "fresh");
+  f.act("host", "check-batch", null, 11500);
+  assert.equal(f.round.menu.batch, "crumble");
+  f.act("guest", "rescue-batch", null, 12000);
+  assert.equal(f.round.phase, "lift");
+  assert.equal(f.round.menu.batch, "sundae");
+});

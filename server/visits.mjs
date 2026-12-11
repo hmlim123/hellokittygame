@@ -1,9 +1,9 @@
 import { activeRoomBreak } from "../shared/activity-break.mjs";
-import { villageMemoryPhoto } from "../shared/village-scrapbook.mjs";
+import { saveCafeMemory, villageMemoryPhoto } from "../shared/village-scrapbook.mjs";
 import { newVillageProjects, updateVillageProjects, villageProjectsView } from "../shared/village-projects.mjs";
 import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
 import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
-import { bakeCarryView, bakeJobsAvailable, bakePair, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
+import { bakeCarryView, bakeJobsAvailable, bakePair, cafeMenuAvailable, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
 import { advanceKeepsakeBox, keepsakeBoxView, keepsakePair, newKeepsakeBox, restoreKeepsakeBox } from "../shared/keepsake-box.mjs";
 import { advanceHideDash, hideDashActor, hideDashAvailable, hideDashView, nightAvailable, newHideDash, restoreHideDash } from "../shared/hide-dash.mjs";
 import { MAX_VISIT_MESSAGE_BYTES, MAX_VOICE_MESSAGE_BYTES } from "../shared/visit-voice.mjs";
@@ -133,7 +133,7 @@ export function createVisitService({
         villageMarket: villageMarketView(market, a.id),
         players: state.players.map((actor) => hideDashActor(actor, room.hideDash, a.id)),
         ...(a.hideDashReady ? { hideDash: hideDashView(room.hideDash ?? newHideDash(), a.id, dashAvailable, nightAvailable(room)) } : {}),
-        ...(a.bakeCarryReady ? { bakeCarry: bakeCarryView(room.bakeCarry ?? newBakeCarry(), a.id, bakePair(room), bakeJobsAvailable(room)) } : {}),
+        ...(a.bakeCarryReady ? { bakeCarry: bakeCarryView(room.bakeCarry ?? newBakeCarry(), a.id, bakePair(room), bakeJobsAvailable(room), cafeMenuAvailable(room)) } : {}),
         ...(a.detailReady ? { keepsakeBox: keepsakeBoxView(room.keepsakeBox ?? newKeepsakeBox(), a.id, keepsakePair(room)) } : {}),
       });
     }
@@ -276,7 +276,7 @@ export function createVisitService({
         {
           ok: true,
           protocol: 1,
-          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true, villageProjectsAvailable: true, villageEventsAvailable: true, villageScrapbookAvailable: true, activityBreakAvailable: true } : {}),
+          ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true, cafeMenuAvailable: true, villageProjectsAvailable: true, villageEventsAvailable: true, villageScrapbookAvailable: true, activityBreakAvailable: true } : {}),
         },
         allowed.has(origin) ? origin : null,
       );
@@ -700,6 +700,7 @@ export function createVisitService({
         if (room.outing) room.outing.ready = { host: false, guest: false };
         player.bakeCarryReady = !!player.profile && m.bakeCarry === true;
         player.workReady = player.bakeCarryReady && m.sharedWork === true;
+        player.cafeMenuReady = player.bakeCarryReady && m.cafeMenu === true;
         player.disconnectedAt = 0;
         player.budget = 1.5;
         player.lastMove = now();
@@ -731,6 +732,13 @@ export function createVisitService({
         ws,
         readJournal: () => journal,
         saveJournal,
+        saveCafePicnic: (id, round, at) => {
+          const next = saveCafeMemory(projects, id, round, at);
+          if (next === projects) return;
+          save(next);
+          projects = next;
+          for (const actor of [room.host, room.guest]) send(actor?.socket, { type: "village-projects-changed" });
+        },
         deliveryPaused: !!projects.route?.break && player.id !== projects.route.guide,
         endRoom: (id) => rooms.delete(id),
       });

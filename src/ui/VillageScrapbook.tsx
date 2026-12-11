@@ -1,7 +1,9 @@
+import { CAFE_MENU_RECIPES } from "../../shared/cafe-menu.mjs";
+import { useVisitsStore } from "../game/visits";
 import { useEffect, useState } from "react";
 import { loadMemoryPhoto, useVillageProjects, type ProjectsView, type ScrapbookMemory } from "../game/village-projects";
 
-const kinds = { festival: "Festival", harvest: "Garden picnic", route: "Delivery" };
+const kinds = { festival: "Festival", harvest: "Garden picnic", route: "Delivery", cafe: "Café picnics" };
 function MemoryPhoto({ memory }: { memory: ScrapbookMemory }) {
   const [image, setImage] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -20,19 +22,48 @@ function MemoryPhoto({ memory }: { memory: ScrapbookMemory }) {
   </div>;
 }
 
+function CafeMemoryActions({ memory, busy }: { memory: ScrapbookMemory; busy: boolean }) {
+  const canReplay = useVisitsStore((s) => s.status === "online" && s.bakeCarry?.available &&
+    s.bakeCarry.menuAvailable && ["idle", "done"].includes(s.bakeCarry.phase) &&
+    s.players.every((player) => player.area === "village") && !s.hideDash?.endAt &&
+    !s.benchTea?.seated.host && !s.benchTea?.seated.guest &&
+    (!s.keepsakeBox || ["idle", "open"].includes(s.keepsakeBox.phase)));
+  if (!memory.recipe) return null;
+  const recipe = CAFE_MENU_RECIPES[memory.recipe];
+  if (memory.ending === "take") return <button type="button" disabled={busy || memory.eaten}
+    onClick={() => void useVillageProjects.getState().save({ action: "cafe-taste-saved", id: memory.id })}>
+    {memory.eaten ? "Leftover shared" : "Taste the saved treat"}
+  </button>;
+  if (memory.ending === "pip") return <small>Left a plate for Pip in the garden</small>;
+  return <details className="project-details">
+    <summary>Read or make this recipe again</summary>
+    <div>
+      <ol>
+        {recipe.parts.map((part, index) => <li key={index}>{part.join(" → ")}</li>)}
+        <li>{recipe.hint}</li>
+      </ol>
+      <button type="button" disabled={!canReplay} onClick={() => {
+        useVisitsStore.getState().bakeCarryAction("plan-menu", memory.recipe, memory.tea);
+        useVillageProjects.getState().open(null);
+      }}>Invite my partner to make it again</button>
+      {!canReplay && <small>Meet your partner in the village to bake this menu again.</small>}
+    </div>
+  </details>;
+}
+
 export function VillageScrapbook({ view, busy }: { view: ProjectsView; busy: boolean }) {
   const [filter, setFilter] = useState<"all" | ScrapbookMemory["kind"]>("all");
   const [open, setOpen] = useState<string | null>(null);
   const memories = (view.memories ?? []).filter((memory) => filter === "all" || memory.kind === filter);
   return <>
     <div className="scrapbook-filters" role="group" aria-label="Filter scrapbook">
-      {(["all", "festival", "harvest", "route"] as const).map((kind) =>
+      {(["all", "festival", "harvest", "route", "cafe"] as const).map((kind) =>
         <button type="button" key={kind} aria-pressed={filter === kind} onClick={() => { setFilter(kind); setOpen(null); }}>
           {kind === "all" ? "All memories" : kinds[kind]}
         </button>)}
     </div>
     {!view.corner.site && <button type="button" onClick={() => useVillageProjects.getState().open("corner")}>Choose a Together Corner to pin memories</button>}
-    {!memories.length && <p>{filter === "all" ? "Finish a festival, garden picnic, or delivery to save your first memory." : "No memories in this group yet."}</p>}
+    {!memories.length && <p>{filter === "all" ? "Finish a shared picnic, festival, or delivery to save your first memory." : "No memories in this group yet."}</p>}
     <ol className="scrapbook-timeline">
       {memories.map((memory) => {
         const pinned = view.pinnedMemory?.id === memory.id;
@@ -49,6 +80,7 @@ export function VillageScrapbook({ view, busy }: { view: ProjectsView; busy: boo
               {pinned ? "Unpin from Together Corner" : "Pin to Together Corner"}
             </button>}
           </div>
+          {memory.kind === "cafe" && <CafeMemoryActions memory={memory} busy={busy} />}
           {open === memory.id && <MemoryPhoto key={memory.id} memory={memory} />}
         </li>;
       })}

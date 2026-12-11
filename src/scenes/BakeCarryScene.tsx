@@ -1,13 +1,15 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Group, MathUtils, Shape } from "three";
-import { isBakeActive, ovenBaker, ovenHeat, routeStop } from "../../shared/bake-carry.mjs";
+import { Group, MathUtils, Shape, Vector3 } from "three";
+import { CAFE_MENU_RECIPES } from "../../shared/cafe-menu.mjs";
+import { banquetAtTable, isBakeActive, ovenBaker, ovenHeat, routeStop } from "../../shared/bake-carry.mjs";
 import { atVillageBakingSpot, useVillageMotion, walkToCafeOven, walkToPicnicChair } from "../game/village-motion";
 import { useVisitsStore } from "../game/visits";
 import { ICING_COLORS, WORK_HANDOFF_MS } from "../game/village-work";
 import { visitTime } from "../game/visit-clock";
 import { SceneHtml as Html } from "./SceneHtml";
 import { CookieCrumbs, PicnicTea } from "./PicnicTea";
+import { sharedTrayGrips } from "./shared-tray-grips";
 import { useReducedMotion } from "./use-reduced-motion";
 
 const cookieColors = { Heart: "#ebad8f", Star: "#f3cf84", Flower: "#d6a9ca" };
@@ -43,13 +45,13 @@ const cookieShapes = {
 const pastryDepth = { depth: 0.032, bevelThickness: 0.006, bevelSize: 0.007, bevelSegments: 2 };
 const icingDepth = { depth: 0.004, bevelThickness: 0.003, bevelSize: 0.004, bevelSegments: 1 };
 
-function Cookie({ kind = "Heart", at = [0, 0, 0], icing }: {
-  kind?: CookieKind; at?: [number, number, number]; icing?: string;
+function Cookie({ kind = "Heart", at = [0, 0, 0], icing, cocoa }: {
+  kind?: CookieKind; at?: [number, number, number]; icing?: string; cocoa?: boolean;
 }) {
   return <group position={at}>
     <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <extrudeGeometry args={[cookieShapes[kind], pastryDepth]} />
-      <meshStandardMaterial color="#bf8152" roughness={0.83} />
+      <meshStandardMaterial color={cocoa ? "#8f563d" : "#bf8152"} roughness={0.83} />
     </mesh>
     <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.85, 0.85, 1]}>
       <extrudeGeometry args={[cookieShapes[kind], icingDepth]} />
@@ -102,17 +104,53 @@ function MixingBowl({ step }: { step: number }) {
   </group>;
 }
 
-function Tray({ lifted, cooling = false, icing }: { lifted: boolean; cooling?: boolean; icing?: string }) {
+function Sundae() {
+  return <group scale={0.78}>
+    <mesh position={[0, 0.10, 0]}>
+      <cylinderGeometry args={[0.13, 0.075, 0.18, 22]} />
+      <meshStandardMaterial color="#bda2d0" roughness={0.35} />
+    </mesh>
+    <mesh position={[0, 0.21, 0]}>
+      <sphereGeometry args={[0.115, 16, 12]} />
+      <meshStandardMaterial color="#fff0d3" />
+    </mesh>
+    <group position={[0, 0.28, 0]} scale={0.72}><CookieCrumbs /></group>
+    <mesh position={[0.027, 0.325, -0.02]}>
+      <sphereGeometry args={[0.032, 10, 8]} />
+      <meshStandardMaterial color="#ca6382" />
+    </mesh>
+  </group>;
+}
+
+function Tray({ lifted, cooling = false, icing, shape, cocoa, sundae }: {
+  lifted: boolean; cooling?: boolean; icing?: string; shape?: CookieKind; cocoa?: boolean; sundae?: boolean;
+}) {
   const tray = useRef<Group>(null);
+  const points = useMemo(() => ({ left: new Vector3(), right: new Vector3(), other: new Vector3() }), []);
   const reduced = useReducedMotion();
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, gl }, dt) => {
     const state = useVisitsStore.getState();
     const round = state.bakeCarry;
     if (!tray.current || !round) return;
     const pull = round.work?.[ovenBaker(round)];
-    tray.current.visible = reduced || round.phase !== "lift" || pull?.kind !== "pull" ||
+    tray.current.visible = reduced || !["lift", "finish-tray"].includes(round.phase) || pull?.kind !== "pull" ||
       visitTime() + state.clockOffset - pull.at >= WORK_HANDOFF_MS;
     if (!lifted) return;
+    const grips = sharedTrayGrips(gl.domElement);
+    const { left, right, other } = points;
+    if (grips?.host && grips.guest) {
+      grips.host[0].getWorldPosition(left).add(grips.host[1].getWorldPosition(other)).multiplyScalar(0.5);
+      grips.guest[0].getWorldPosition(right).add(grips.guest[1].getWorldPosition(other)).multiplyScalar(0.5);
+      const width = Math.hypot(right.x - left.x, right.z - left.z);
+      tray.current.position.copy(left).lerp(right, 0.5);
+      tray.current.position.y -= 0.024;
+      tray.current.rotation.y = Math.atan2(left.z - right.z, right.x - left.x);
+      tray.current.rotation.z = Math.atan2(right.y - left.y, width) - (reduced ? 0 : round.strain * 0.0014);
+      tray.current.scale.x = MathUtils.clamp(width / 1.36, 0.54, 2.05);
+      gl.domElement.dataset.sharedTrayGrip = "paws";
+      return;
+    }
+    gl.domElement.dataset.sharedTrayGrip = "actors";
     const host = state.players.find((player) => player.id === "host");
     const guest = state.players.find((player) => player.id === "guest");
     if (!host || !guest) return;
@@ -142,7 +180,9 @@ function Tray({ lifted, cooling = false, icing }: { lifted: boolean; cooling?: b
       <torusGeometry args={[0.092, 0.024, 9, 20]} />
       <meshStandardMaterial color="#e8bb79" metalness={0.3} roughness={0.38} />
     </mesh>)}
-    {!cooling && [-0.33, 0, 0.33].map((x, index) => <Cookie key={x} at={[x, 0.05, 0]} kind={cookieKinds[index]} icing={icing} />)}
+    {!cooling && [-0.33, 0, 0.33].map((x, index) => sundae
+      ? <group key={x} position={[x, 0.03, 0]}><Sundae /></group>
+      : <Cookie key={x} at={[x, 0.05, 0]} kind={shape ?? cookieKinds[index]} icing={icing} cocoa={cocoa} />)}
     {cooling && icing && <mesh position={[0.2, 0.115, -0.03]} rotation={[0, 0, 0.8]}>
       <coneGeometry args={[0.09, 0.25, 14]} />
       <meshStandardMaterial color={icing} />
@@ -188,23 +228,59 @@ function Oven() {
   </group>;
 }
 
+function DessertSlide({ at, side, children }: { at?: number; side: number; children: React.ReactNode }) {
+  const group = useRef<Group>(null);
+  const reduced = useReducedMotion();
+  useFrame(() => {
+    if (!group.current) return;
+    const elapsed = at ? visitTime() + useVisitsStore.getState().clockOffset - at : Infinity;
+    const progress = reduced ? 1 : MathUtils.smoothstep(elapsed, 0, 760);
+    group.current.position.set(-side * (1 - progress) * 0.52,
+      0.03 + Math.sin(progress * Math.PI) * 0.27, (1 - progress) * 0.51);
+  });
+  return <group ref={group} position={[0, 0.03, 0]}>{children}</group>;
+}
+
+export function PipPicnicPlate({ recipe, sundae }: { recipe: keyof typeof CAFE_MENU_RECIPES; sundae: boolean }) {
+  const batch = CAFE_MENU_RECIPES[recipe];
+  return <group position={[2.7, 0.40, 3.95]}>
+    <mesh position={[0, -0.16, 0]}>
+      <cylinderGeometry args={[0.23, 0.27, 0.31, 14]} />
+      <meshStandardMaterial color="#bc977e" />
+    </mesh>
+    <mesh>
+      <cylinderGeometry args={[0.22, 0.19, 0.045, 24]} />
+      <meshStandardMaterial color="#f5daa8" />
+    </mesh>
+    {sundae ? <Sundae /> : <Cookie kind={batch.shape as CookieKind} icing={ICING_COLORS[batch.icing]} cocoa={recipe === "stars"} />}
+    <Html center position={[0, 0.55, 0]} zIndexRange={[3, 1]}>
+      <span className="banquet-world-label">Pip’s picnic plate</span>
+    </Html>
+  </group>;
+}
+
 export function BakeCarryScene() {
   const round = useVisitsStore((s) => s.bakeCarry);
   const offset = useVisitsStore((s) => s.clockOffset);
   if (!round || (!isBakeActive(round) && round.phase !== "done")) return null;
   const dropped = round.dropped;
   const icing = round.icing ? ICING_COLORS[round.icing as string] : undefined;
+  const recipe = round.menu?.recipe as keyof typeof CAFE_MENU_RECIPES | undefined;
+  const shape = recipe ? CAFE_MENU_RECIPES[recipe]?.shape as CookieKind : undefined;
+  const cocoa = recipe === "stars";
+  const sundae = round.menu?.batch === "sundae";
+  const dessert = { shape, cocoa, sundae };
   const route = routeStop(round);
   return <>
     {round.phase === "recipe" && <MixingBowl step={round.step} />}
     {round.phase === "oven" && <Oven />}
     {round.phase === "oven" && round.trayReady && <Tray lifted={false} cooling icing={icing} />}
-    {round.phase === "lift" && <Tray lifted={false} icing={icing} />}
-    {round.phase === "carry" && !dropped && <Tray lifted icing={icing} />}
+    {["lift", "finish-tray"].includes(round.phase) && <Tray lifted={false} icing={icing} {...dessert} />}
+    {round.phase === "carry" && !dropped && <Tray lifted icing={icing} {...dessert} />}
     {round.phase === "carry" && dropped && <group position={[dropped.x, 0.041, dropped.z]}>
-      <Cookie icing={icing} />
+      {sundae ? <Sundae /> : <Cookie kind={shape} icing={icing} cocoa={cocoa} />}
       <Html center position={[0, 0.47, 0]} zIndexRange={[4, 1]}>
-        <span className="banquet-world-label">Fallen cookie</span>
+        <span className="banquet-world-label">{sundae ? "Dropped sundae" : "Fallen cookie"}</span>
       </Html>
     </group>}
     {round.phase === "carry" && !dropped && <group position={[route.x, 0.04, route.z]}>
@@ -216,7 +292,7 @@ export function BakeCarryScene() {
         <span className="banquet-world-label">{route.name}</span>
       </Html>
     </group>}
-    {["serve", "toast", "done"].includes(round.phase) && (
+    {banquetAtTable(round) && (
       <group position={[-5.5, 0.652, 5.8]} onClick={(event) => {
         if (event.delta >= 8 || round.phase === "done") return;
         event.stopPropagation();
@@ -226,6 +302,19 @@ export function BakeCarryScene() {
           <boxGeometry args={[2.56, 0.036, 1.38]} />
           <meshStandardMaterial color={round.order === "garden" ? "#f8f1cc" : round.order === "berry" ? "#f6dce6" : "#e7d4c7"} />
         </mesh>
+        {round.menu && <group position={[0, 0.066, 0.29]}>
+          <mesh>
+            <boxGeometry args={[1.12, 0.045, 0.42]} />
+            <meshStandardMaterial color="#cb9d7b" />
+          </mesh>
+          {!round.menu.packed ? (["host", "guest"] as const).map((role, i) => !round.served[role] &&
+            <group key={role} position={[i ? 0.21 : -0.21, 0.026, 0]}>
+              {sundae ? <Sundae /> : <Cookie kind={shape} cocoa={cocoa} icing={icing} />}
+            </group>) : <group position={[0, 0.10, 0]}>
+              <mesh><boxGeometry args={[0.45, 0.15, 0.34]} /><meshStandardMaterial color="#ebc799" /></mesh>
+              <mesh position={[0, 0.081, 0]}><boxGeometry args={[0.075, 0.015, 0.355]} /><meshStandardMaterial color="#b57497" /></mesh>
+            </group>}
+        </group>}
         {(["host", "guest"] as const).map((role, i) => <group key={role} position={[i ? 0.73 : -0.73, 0.03, -0.22]}>
           <mesh>
             <cylinderGeometry args={[0.29, 0.25, 0.04, 22]} />
@@ -233,7 +322,9 @@ export function BakeCarryScene() {
           </mesh>
           {round.servedSettings?.[role] && <>
             {round.tasted?.[role] ? <CookieCrumbs icing={icing} />
-              : <Cookie kind={round.servedSettings[role].cookie as CookieKind} at={[0, 0.03, 0]} icing={icing} />}
+              : <DessertSlide at={round.pours?.[role]} side={i ? 1 : -1}>
+                {sundae ? <Sundae /> : <Cookie kind={round.servedSettings[role].cookie as CookieKind} icing={icing} cocoa={cocoa} />}
+              </DessertSlide>}
             <PicnicTea at={round.pours?.[role]} offset={offset} liftAt={round.toastAt} position={[0.34, 0, 0.13]}
               color={teaColors[round.servedSettings[role].tea]} />
           </>}

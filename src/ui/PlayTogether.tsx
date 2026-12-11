@@ -56,13 +56,16 @@ export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolea
   const round = bakeCarry && isBakeActive(bakeCarry) ? {
     name: "café order", selector: ".bake-carry",
     hint: {
+      menu: "Agree on the cookies and tea.",
+      "finish-tray": "Finish the tray with your partner.",
+      "close-picnic": "Pack the leftovers and finish the picnic.",
       recipe: "Return to the counter and finish the recipe.",
       oven: "Your recipe is ready for the oven.",
       lift: "Return to the counter and lift the tray together.",
       carry: "Meet at the tray and finish carrying it to the picnic.",
       serve: "Match your place settings to the picture card.",
       toast: "Your place settings are ready. Raise your cups together.",
-    }[bakeCarry.phase as "recipe" | "oven" | "lift" | "carry" | "serve" | "toast"],
+    }[bakeCarry.phase as "menu" | "recipe" | "oven" | "finish-tray" | "lift" | "carry" | "serve" | "toast" | "close-picnic"],
   } : isHideDashActive(hideDash) ? {
     name: "Hide & Dash", selector: ".hide-dash",
     hint: hideDash?.phase === "chase" ? "The ribbon chase is underway." :

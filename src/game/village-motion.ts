@@ -145,7 +145,7 @@ export function walkToCafeOven() {
 export function walkToPicnicChair(preferPractice = false) {
   const visit = useVisitsStore.getState();
   const motion = useVillageMotion.getState();
-  if (visit.role && ["serve", "toast"].includes(visit.bakeCarry?.phase ?? "")) {
+  if (visit.role && ["serve", "toast", "close-picnic"].includes(visit.bakeCarry?.phase ?? "")) {
     motion.walkTo(serviceSeat(visit.role));
   } else if (!motion.picnic) {
     motion.walkTo(VILLAGE_PICNIC, preferPractice || !visit.role ? "practice-picnic" : "picnic");

@@ -154,6 +154,7 @@ const PRACTICE_TEXT = {
 
 export function VillageBaking() {
   const practice = useVillageMotion((s) => s.baking === "practice");
+  const menuAvailable = useVisitsStore((s) => !!(s.bakeCarry?.menuAvailable && s.bakeCarry.available && ["idle", "done"].includes(s.bakeCarry.phase)));
   const role = useVisitsStore((s) => s.role);
   const status = useVisitsStore((s) => s.status);
   const { moment, busy } = useTogetherMoment();
@@ -205,7 +206,9 @@ export function VillageBaking() {
       ? warming ? "Nancy slid the tray into the oven." : "Golden cookies · Ready to pull" : ""
     : !practice && moving ? `${CAFE_ACTIONS[moving].actor === "host" ? "Nancy is" : "Melody is"} ${ACTIVE_TEXT[moving]}` : "";
   const details = <>
-      <RoundOptions><button onClick={() => {
+      <RoundOptions>{!practice && menuAvailable && <button disabled={status !== "online"} onClick={() => {
+          useVisitsStore.getState().bakeCarryAction("plan-menu");
+        }}>Plan our picnic menu</button>}<button onClick={() => {
           if (route) useVillageMotion.getState().stop();
           useVillageMotion.setState({ baking: null });
           if (!practice) clearTogetherActivity(useVisitsStore.getState(), "cafe");

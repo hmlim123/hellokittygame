@@ -21,6 +21,133 @@ def close_activities(page):
     expect(picker).to_have_count(0)
 
 
+def play_cafe_menu(host, guest, results, voice):
+    nancy = host.get_by_role('region', name='Bake, Carry & Serve round', exact=True)
+    melody = guest.get_by_role('region', name='Bake, Carry & Serve round', exact=True)
+
+    def button(panel, text):
+        return panel.get_by_role('button', name=text, exact=True)
+
+    def tap(page, panel, text):
+        page.bring_to_front()
+        button(panel, text).tap(timeout=30000)
+
+    def phase(name):
+        for panel in (nancy, melody):
+            expect(panel).to_have_attribute('data-banquet-phase', name, timeout=40000)
+
+    pairs = ((host, nancy), (guest, melody))
+    if voice:
+        for page, _ in pairs:
+            page.evaluate(VOICE_STATS)
+        tap(guest, guest, 'Call Nancy')
+        tap(host, host, 'Accept call')
+        for page, _ in pairs:
+            expect(page.get_by_text('Voice connected', exact=True)).to_be_visible(timeout=40000)
+
+    host.bring_to_front()
+    picker = open_activities(host)
+    picker.get_by_text('Bake, Carry & Serve', exact=True).tap()
+    tap(host, picker, 'Plan our picnic menu')
+    tap(guest, melody, 'Accept café challenge')
+    phase('menu')
+    host.bring_to_front()
+    nancy.get_by_label('Cookie recipe').select_option('lemon')
+    expect(melody.locator('dl[aria-label="Our picnic menu"]')).to_contain_text('Lemon blossoms')
+    tap(host, nancy, 'Confirm my choice')
+    expect(nancy.get_by_text('Waiting for My Melody to confirm.', exact=True)).to_be_visible()
+    guest.bring_to_front()
+    melody.get_by_label('Picnic tea').select_option('Berry tea')
+    tap(guest, melody, 'Confirm my choice')
+    phase('recipe')
+    for page, panel in pairs:
+        if button(panel, 'Walk to my café spot').is_visible():
+            tap(page, panel, 'Walk to my café spot')
+    expect(button(melody, 'Add Flour')).to_be_enabled(timeout=50000)
+    for ingredient in ('Flour', 'Butter', 'Lemon zest'):
+        tap(guest, melody, 'Add ' + ingredient)
+    expect(button(nancy, 'Add Honey')).to_be_enabled(timeout=15000)
+    for ingredient in ('Honey', 'Vanilla', 'Oats'):
+        tap(host, nancy, 'Add ' + ingredient)
+    phase('oven')
+    tap(guest, melody, 'Get the cooling tray ready')
+    tap(host, nancy, 'Put cookies in the oven')
+    host.wait_for_function("document.querySelector('.activity-dock p')?.textContent === 'Golden edges · Pull now'", timeout=18000)
+    tap(host, nancy, 'Pull the cookies')
+    phase('finish-tray')
+    tap(host, nancy, 'Check the warmth')
+    tap(guest, melody, 'Glaze the blossoms')
+    phase('lift')
+    expect(melody.get_by_text('Lemon icing on the cookies.', exact=True)).to_be_visible()
+    for page, panel in pairs:
+        tap(page, panel, 'Grip my side')
+    phase('carry')
+    for page, _ in pairs:
+        page.wait_for_function("document.querySelector('#world canvas').dataset.sharedTrayGrip === 'paws'", timeout=25000)
+    def recover_tray():
+        for page, panel in pairs:
+            page.bring_to_front()
+            walk = button(panel, 'Walk to fallen cookie')
+            pickup = button(panel, 'Pick up cookie')
+            walk.or_(pickup).first.wait_for(timeout=20000)
+            if walk.is_visible():
+                walk.tap()
+        tap(host, nancy, 'Pick up cookie')
+
+    stops = ('Plaza lane', 'Willow bend', 'Picnic table')
+    for index, place in enumerate(stops):
+        drop = nancy.get_by_text('A cookie fell!', exact=False)
+        next_step = (button(nancy, 'Walk to ' + stops[index + 1]) if index + 1 < len(stops)
+                     else button(nancy, 'Serve my dessert and tea'))
+        for attempt in range(3):
+            host.bring_to_front()
+            button(nancy, 'Walk to ' + place).or_(drop).first.wait_for(timeout=45000)
+            if drop.is_visible():
+                recover_tray()
+            for page, panel in pairs:
+                tap(page, panel, 'Walk to ' + place)
+            host.bring_to_front()
+            next_step.or_(drop).first.wait_for(timeout=65000)
+            if not drop.is_visible():
+                break
+        else:
+            raise AssertionError('The pair could not carry the tray to ' + place)
+    phase('serve')
+    host.screenshot(path=str(results / 'cafe-menu-at-the-table.png'))
+    for page, panel in pairs:
+        page.bring_to_front()
+        expect(panel.get_by_text('Berry tea', exact=False)).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+        expect(button(panel, 'Serve my dessert and tea')).to_be_in_viewport()
+        tap(page, panel, 'Serve my dessert and tea')
+    phase('toast')
+    if voice:
+        for page, _ in pairs:
+            expect(page.get_by_text('Voice connected', exact=True)).to_be_visible()
+            page.wait_for_function("window.hasVoiceMedia()",
+                                   timeout=15000)
+    for page, panel in pairs:
+        tap(page, panel, 'Ready to toast')
+    phase('close-picnic')
+    for page, panel in pairs:
+        tap(page, panel, 'Taste your dessert')
+    tap(host, nancy, 'Pack leftovers')
+    guest.bring_to_front()
+    melody.get_by_label('After the picnic').select_option('recipe')
+    tap(guest, melody, 'Finish our picnic')
+    phase('done')
+    tap(host, nancy, 'Open the shared scrapbook')
+    scrapbook = host.get_by_role('region', name='Village projects', exact=True)
+    expect(scrapbook.get_by_role('heading', name='Lemon blossoms', exact=True)).to_be_visible(timeout=20000)
+    scrapbook.get_by_text('Read or make this recipe again', exact=True).tap()
+    expect(scrapbook.get_by_text('Honey → Vanilla → Oats', exact=True)).to_be_visible()
+    button(scrapbook, 'Invite my partner to make it again').tap()
+    phase('invite')
+    if voice:
+        print('PASS the voice call remained connected through the shared tray carry and picnic service', flush=True)
+    print('PASS both players chose their menu, glazed the lemon blossoms, carried with both paw grips, served and replayed the saved recipe', flush=True)
+
+
 def play_bake_carry(host, guest, results):
     pages = [host, guest]
     rounds = [page.get_by_role('region', name='Bake, Carry & Serve round', exact=True) for page in pages]
@@ -1615,7 +1742,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
                       '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
             host_browser=p.chromium.launch(**launch)
-            mixed_mobile = os.environ.get('KITTY_MIXED_MOBILE') and (os.environ.get('KITTY_OUTING_ONLY') or os.environ.get('KITTY_PROJECTS_ONLY') or os.environ.get('KITTY_FESTIVAL_ONLY'))
+            mixed_mobile = os.environ.get('KITTY_MIXED_MOBILE') and (os.environ.get('KITTY_OUTING_ONLY') or os.environ.get('KITTY_PROJECTS_ONLY') or os.environ.get('KITTY_FESTIVAL_ONLY') or os.environ.get('KITTY_CAFE_MENU_ONLY'))
             guest_browser=p.webkit.launch() if mixed_mobile else p.chromium.launch(**launch)
             phone = {'width':320,'height':568} if os.environ.get('KITTY_BAKE_ONLY') else {'width':390,'height':844}
             phone_options = dict(viewport=phone, is_mobile=True, has_touch=True, device_scale_factor=2)
@@ -1733,6 +1860,10 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             idle_start=time.monotonic();host.wait_for_timeout(2100)
             assert len([row for row in sent if row[0]>=idle_start])<=2,'Idle avatars must not send ten packets per second'
             print('PASS idle connection traffic stays quiet while movement and final stops remain immediate',flush=True)
+            if os.environ.get('KITTY_CAFE_MENU_ONLY'):
+                play_cafe_menu(host, guest, results, not mixed_mobile)
+                assert not errors, errors
+                raise SystemExit(0)
             if os.environ.get('KITTY_FESTIVAL_ONLY'):
                 play_village_events(host, guest, results)
                 assert not errors, errors

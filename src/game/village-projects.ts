@@ -1,4 +1,5 @@
 import { useVillageMotion } from "./village-motion";
+import type { CAFE_ENDINGS, CAFE_MENU_RECIPES } from "../../shared/cafe-menu.mjs";
 import type { VillageEvents } from "./village-event-types";
 import { routeObstacle } from "../../shared/village-events.mjs";
 import { villageWalkable } from "../../shared/village-world.mjs";
@@ -25,9 +26,15 @@ type Order = {
   stage: "ask" | "pack" | "serve"; clues: (string | null)[]; correction: "food" | "drink" | "both" | null;
   basket: { food: Pastry; drink: Drink } | null;
 };
-export type ScrapbookMemory = { id: string; kind: "festival" | "harvest" | "route"; title: string; summary: string; at: number | null; hasImage: boolean };
+type CafeRecipe = keyof typeof CAFE_MENU_RECIPES;
+export type ScrapbookMemory = {
+  id: string; kind: "festival" | "harvest" | "route" | "cafe"; title: string; summary: string;
+  at: number | null; hasImage: boolean; recipe?: CafeRecipe; tea?: string;
+  ending?: keyof typeof CAFE_ENDINGS; eaten?: boolean;
+};
 export type ProjectsView = VillageEvents & {
   memories?: ScrapbookMemory[];
+  pipPlate?: { recipe: CafeRecipe; sundae: boolean } | null;
   pinnedMemory?: (Omit<ScrapbookMemory, "hasImage"> & { image?: string }) | null;
   revision: number;
   corner: {

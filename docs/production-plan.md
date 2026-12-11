@@ -184,6 +184,21 @@ preserves the choices and remaining time. Both players signal that they’re
 ready. Delivery breaks keep the map pin and exclude break time from the
 record. Voice and chat remain available throughout a break.
 
+## A café menu chosen together
+
+The café-to-picnic challenge offers a shared menu. The oven lead chooses a
+cookie recipe while the other player chooses a tea. The lemon blossoms need
+a warm glaze, and cocoa stars need to firm up. A cracked batch makes crumble
+sundaes. The chosen tea and dessert travel through the same village activity
+and appear on both plates.
+
+Each player can taste their dessert. Packing leftovers and agreeing on how
+to use them closes the visit. The scrapbook can keep a repeatable recipe or a
+treat for later. Leaving a plate for Pip shows the dessert near the garden.
+The tray handles follow the avatars’ paw anchors and the food moves from the
+tray to the plate. Phone browser emulation and physical-device testing are
+tracked separately.
+
 ## Picnic and baking in the village
 
 The picnic’s cloth, cookies, tea and cup controls sit below the village scene.

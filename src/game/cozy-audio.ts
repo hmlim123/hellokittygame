@@ -281,8 +281,8 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
       if (sameVisit && state.bakeCarry && previous.bakeCarry?.round === state.bakeCarry.round) {
         const round = state.bakeCarry, prior = previous.bakeCarry;
         if (round.spills > prior.spills) sound.cue("spill");
-        else if (round.phase === "lift" && prior.phase === "oven") sound.cue("oven");
-        else if (round.phase === "done" && prior.phase === "toast") sound.cue("cheers");
+        else if (["lift", "finish-tray"].includes(round.phase) && prior.phase === "oven") sound.cue("oven");
+        else if (["done", "close-picnic"].includes(round.phase) && prior.phase === "toast") sound.cue("cheers");
         else if ((["host", "guest"] as const).some((role) => !prior.tasted?.[role] && round.tasted?.[role])) sound.cue("crunch");
         else if ((["host", "guest"] as const).some((role) => !prior.served[role] && round.served[role])) {
           sound.cue("plate");

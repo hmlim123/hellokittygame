@@ -106,3 +106,21 @@
   opacity: 1;
 }
 .activity-dock > .banquet-icing { flex: 1 1 100%; }
+
+.banquet-menu-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.banquet-menu-card > div {
+  padding: 6px 8px;
+  border: 1px solid #dcc2c1;
+  border-radius: 8px;
+  background: #fff8ef;
+}
+.banquet-menu-card dt { font-size: .75rem; color: #76556a; }
+.banquet-menu-card dd { margin: 0; font-weight: 700; }
+.banquet-select { display: grid; gap: 4px; }
+.banquet-select select { width: 100%; }
+.bake-carry[data-banquet-phase="close-picnic"] { background: #f7f8e8; border-color: #b8bf91; }
