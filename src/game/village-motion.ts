@@ -69,7 +69,7 @@ export function setVillageThumbHeld(held: boolean) {
 
 export function canTapVillage(delta = 0) {
   const { input } = useVillageMotion.getState();
-  return delta < 8 && !thumbHeld && performance.now() - thumbReleasedAt >= 140
+  return !guidedCarryWalking() && delta < 8 && !thumbHeld && performance.now() - thumbReleasedAt >= 140
     && input.x === 0 && input.z === 0;
 }
 
@@ -87,7 +87,7 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
   guestName: "Your friend",
   guestVisit: false,
   setInput(x, z) {
-    if (hideDashMovementHeld() || deliveryPaused()) return;
+    if (hideDashMovementHeld() || deliveryPaused() || guidedCarryWalking()) return;
     const length = Math.hypot(x, z);
     set({
       input: length > 1 ? { x: x / length, z: z / length } : { x, z },
@@ -174,6 +174,21 @@ export function nearbyVillageAction(position: VillagePoint) {
     .filter((o) => o.distance < 1.9)
     .sort((a, b) => a.distance - b.distance)[0];
 }
+function guidedCarryWalking() {
+  const round = useVisitsStore.getState().bakeCarry;
+  return round?.phase === "carry" && round.guided && !!round.walkAt;
+}
+
+export function cafePicnicPrompt(visit: ReturnType<typeof useVisitsStore.getState>) {
+  const round = visit.bakeCarry;
+  if (!visit.role || visit.status !== "online" || !round?.guideAvailable || !round.available ||
+      !visit.players.every((player) => player.area === "village") ||
+      visit.hideDash?.endAt || visit.benchTea?.seated.host || visit.benchTea?.seated.guest ||
+      (visit.keepsakeBox && !["idle", "open"].includes(visit.keepsakeBox.phase))) return null;
+  if (round.phase === "invite" && round.guided) return round.inviter === visit.role ? "waiting" : "accept";
+  return ["idle", "done"].includes(round.phase) ? "plan-menu" : null;
+}
+
 export function actInVillage(id?: string) {
   if (hideDashMovementHeld() || deliveryPaused() || isBakeActive(useVisitsStore.getState().bakeCarry)) return;
   const s = useGameStore.getState(),
@@ -247,6 +262,11 @@ export function actInVillage(id?: string) {
       s.openPanel("village");
   } else if (action === "cafe") {
     const visit = useVisitsStore.getState();
+    const picnicPrompt = cafePicnicPrompt(visit);
+    if (picnicPrompt) {
+      if (picnicPrompt !== "waiting") visit.bakeCarryAction(picnicPrompt);
+      return;
+    }
     if (visit.role && visit.togetherAvailable) {
       openVillageBaking();
       return;

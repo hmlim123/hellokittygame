@@ -282,3 +282,47 @@ test("cocoa stars can be cooled, or a soft star can be made into a crumble sunda
   assert.equal(f.round.phase, "lift");
   assert.equal(f.round.menu.batch, "sundae");
 });
+
+test("one guided carry continues between waypoints and serves both selected settings together", () => {
+  const f = fixture();
+  for (const actor of Object.values(f.room)) {
+    actor.cafeMenuReady = true;
+    actor.picnicGuideReady = true;
+  }
+  f.act("host", "cancel");
+  f.act("host", "plan-menu");
+  f.act("guest", "accept");
+  assert.equal(f.round.guided, true);
+  f.act("host", "choose-menu", "lemon");
+  assert.equal(f.round.phase, "menu");
+  f.act("guest", "choose-menu", "Berry tea");
+  assert.equal(f.round.phase, "recipe");
+  let round = restoreBakeCarry({ ...f.round, phase: "lift", step: 6 });
+  const act = (role, action, now) => {
+    round = playBakeCarry(round, f.room, role, { action, round: round.round }, now);
+  };
+  act("host", "grip", 2000);
+  act("guest", "grip", 2100);
+  assert.ok(round.walkAt);
+  act("host", "steady", 3000);
+  act("guest", "steady", 3050);
+  assert.equal(round.steadiedAt, 3050);
+  f.room.guest.socket.readyState = 3;
+  const paused = pauseBakeCarry(round, f.room, 3200);
+  assert.equal(paused.walkAt, 0);
+  f.room.guest.socket.readyState = 1;
+  round = paused;
+  act("host", "walk", 3500);
+  act("guest", "walk", 3600);
+  for (let leg = 0; leg < 3; leg++) {
+    for (const role of ["host", "guest"]) Object.assign(f.room[role], carrierStop(round, role));
+    round = trackBakeCarry(round, f.room, 4100 + leg * 400);
+    assert.equal(round.leg, leg + 1);
+    if (leg < 2) assert.ok(round.walkAt, "the shared walk continues automatically");
+  }
+  assert.equal(round.phase, "serve");
+  act("guest", "serve", 5500);
+  assert.deepEqual(round.served, { host: true, guest: true });
+  assert.equal(round.phase, "toast");
+  assert.deepEqual(bakeCarryView(round, "host", true).servedSettings.host, { cookie: "Flower", tea: "Berry tea" });
+});

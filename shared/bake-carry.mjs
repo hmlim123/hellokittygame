@@ -12,6 +12,7 @@ const ROLES = [HOST, GUEST];
 const peer = (role) => role === HOST ? GUEST : HOST;
 const both = (value) => ({ host: value, guest: value });
 const clearWalk = { walk: both(false), walkAt: 0 };
+const guideWalk = (now, delay = 380) => ({ walk: both(true), walkAt: now + delay, sampleAt: now, warmupUntil: now + 1450 });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const orders = [
   {
@@ -87,6 +88,7 @@ const worked = (round, actor, kind, at) => ({
   ...round, work: { ...round.work, [actor]: { kind, at } },
 });
 const workKinds = ["mix", "oven", "tray", "icing", "pull"];
+export const picnicGuideAvailable = (room) => room.host?.picnicGuideReady === true && room.guest?.picnicGuideReady === true;
 export const cafeMenuAvailable = (room) => room.host?.cafeMenuReady === true && room.guest?.cafeMenuReady === true;
 export const bakeJobsAvailable = (room) => room.host?.workReady === true && room.guest?.workReady === true;
 
@@ -95,7 +97,7 @@ export function newBakeCarry() {
     round: 0, phase: "idle", order: "garden", inviter: null, step: 0, shared: false, recipeMisses: 0,
     lead: HOST, icing: null, work: both(null), menu: null,
     ovenAt: 0, heat: 0, ovenResult: "", trayReady: false, grip: both(false),
-    ...clearWalk, leg: 0, strain: 0, sampleAt: 0, warmupUntil: 0, dropped: null, spills: 0,
+    ...clearWalk, guided: false, steady: both(false), steadiedAt: 0, leg: 0, strain: 0, sampleAt: 0, warmupUntil: 0, dropped: null, spills: 0,
     served: both(false), pours: both(0), tasted: both(false), tableMisses: both(0), cheers: both(false), toastAt: 0,
   };
 }
@@ -124,7 +126,10 @@ export function restoreBakeCarry(raw) {
     ovenResult: ["golden", "toasty"].includes(raw.ovenResult) ? raw.ovenResult : "",
     trayReady: raw.trayReady === true,
     grip: { host: raw.grip?.host === true, guest: raw.grip?.guest === true },
-    leg: count(raw.leg, 3),
+    guided: !!raw.menu && raw.guided === true,
+    steady: { host: raw.steady?.host === true, guest: raw.steady?.guest === true },
+    steadiedAt: clock(raw.steadiedAt), leg: count(raw.leg, 3),
+    ...(raw.phase === "carry" && raw.guided && raw.walkAt ? { walk: both(true), walkAt: clock(raw.walkAt) } : {}),
     dropped: raw.dropped && villageWalkable(raw.dropped.x, raw.dropped.z) ? { x: raw.dropped.x, z: raw.dropped.z } : null,
     spills: count(raw.spills),
     served: { host: raw.served?.host === true, guest: raw.served?.guest === true },
@@ -141,7 +146,7 @@ export function ovenHeat(round, now) {
 
 const menuSetting = (menu) => menu?.recipe && menu.tea ? { cookie: CAFE_MENU_RECIPES[menu.recipe].shape, tea: menu.tea } : null;
 
-export function bakeCarryView(round, role, available, jobsAvailable = false, menuAvailable = false) {
+export function bakeCarryView(round, role, available, jobsAvailable = false, menuAvailable = false, guideAvailable = false) {
   const order = roundOrder(round);
   const settings = menuSetting(round.menu);
   const setting = (seat) => settings ?? order.settings[seat === HOST ? 0 : 1];
@@ -149,7 +154,7 @@ export function bakeCarryView(round, role, available, jobsAvailable = false, men
   const showCard = round.phase === "recipe" && (round.shared || recipeBaker(round.step, ovenBaker(round)) !== role);
   const { sampleAt, warmupUntil, ...view } = round;
   return {
-    ...view, available, jobsAvailable, menuAvailable, name: round.menu && !round.menu.recipe ? "Our café picnic" : order.name,
+    ...view, available, jobsAvailable, menuAvailable, guideAvailable, name: round.menu && !round.menu.recipe ? "Our café picnic" : order.name,
     recipe: showCard ? order.parts[partIndex] : [],
     stop: routeStop(round),
     setting: setting(role),
@@ -191,7 +196,9 @@ export function trackBakeCarry(round, room, now) {
   if (round?.phase !== "carry" || round.dropped || !bakePair(room)) return round;
   if (withinBoth(room, (role) => carrierStop(round, role), 0.55)) {
     if (round.leg >= 2) return { ...round, ...clearWalk, phase: "serve", leg: 3, strain: 0 };
-    return { ...round, ...clearWalk, leg: round.leg + 1, strain: 0, warmupUntil: now + 1050, sampleAt: now };
+    const walk = round.guided && round.walkAt ? guideWalk(now, 120)
+      : { ...clearWalk, warmupUntil: now + 1050, sampleAt: now };
+    return { ...round, ...walk, leg: round.leg + 1, strain: 0 };
   }
   if (now - round.sampleAt < 190) return round;
   const { host, guest } = room;
@@ -203,6 +210,13 @@ export function trackBakeCarry(round, room, now) {
   const mismatched = !round.walkAt && (movingApart || bend > 1.05);
   const uneven = gap > 2.35 || (walking && (mismatched || gap < 0.48));
   const elapsed = Math.min(310, Math.max(190, now - round.sampleAt));
+  const helped = now - (round.steadiedAt ?? 0) < 4000;
+  if (round.guided && round.walkAt) {
+    // The guide waits for a slower phone. A small delay can tilt the tray,
+    // while manual movement and an unguided carry still use spill recovery.
+    const change = !helped && uneven ? elapsed / 60 : -elapsed / 20;
+    return { ...round, strain: Math.min(74, Math.max(0, round.strain + change)), sampleAt: now };
+  }
   const reachedTooFar = now >= round.warmupUntil && gap > 3.9;
   const change = now >= round.warmupUntil && uneven ? elapsed / (gap > 2.9 ? 22 : 39) : -elapsed / 20;
   const strain = reachedTooFar ? 100 : Math.min(100, Math.max(0, round.strain + change));
@@ -219,6 +233,10 @@ function chooseMenu(round, role, action, value) {
   const menu = round.menu;
   const ingredient = role === ovenBaker(round) ? "recipe" : "tea";
   const pick = ingredient === "recipe" ? recipeId(value) : menuTea(value);
+  if (round.guided && action === "choose-menu" && pick && !menu.ready[role]) {
+    const ready = { ...menu.ready, [role]: true };
+    return { ...round, menu: { ...menu, [ingredient]: pick, ready }, ...(ready.host && ready.guest ? { phase: "recipe" } : {}) };
+  }
   if (action === "choose-menu" && pick && menu[ingredient] !== pick && !menu.ready[role])
     return { ...round, menu: { ...menu, [ingredient]: pick } };
   if (action !== "lock-menu" || !menu[ingredient] || menu.ready[role]) return round;
@@ -271,7 +289,7 @@ export function playBakeCarry(round, room, role, message, now) {
     return {
       ...newBakeCarry(), round: round.round + 1, inviter: role,
       lead: bakeJobsAvailable(room) && ROLES.includes(message.lead) ? message.lead : HOST,
-      order: plan ? "garden" : value, menu: plan ? newMenu(recipeId(value), menuTea(message.tea)) : null, phase: "invite",
+      guided: plan && picnicGuideAvailable(room), order: plan ? "garden" : value, menu: plan ? newMenu(recipeId(value), menuTea(message.tea)) : null, phase: "invite",
     };
   }
   if (round.phase === "invite" && action === "accept" && role !== round.inviter &&
@@ -311,14 +329,19 @@ export function playBakeCarry(round, room, role, message, now) {
   if (round.phase === "lift" && action === "grip" && atCafe && !round.grip[role]) {
     const grip = { ...round.grip, [role]: true };
     return grip.host && grip.guest
-      ? { ...round, grip, phase: "carry", sampleAt: now, warmupUntil: now + 1300 }
+      ? { ...round, grip, phase: "carry", sampleAt: now, warmupUntil: now + 1300,
+        ...(round.guided ? guideWalk(now) : {}) }
       : { ...round, grip };
   }
   if (round.phase === "carry" && !round.dropped) {
-    if (action === "hold" && (round.walk.host || round.walk.guest)) return { ...round, ...clearWalk };
+    if (round.guided && round.walkAt && action === "steady" && !round.steady[role]) {
+      const steady = { ...round.steady, [role]: true };
+      return { ...round, steady, ...(steady.host && steady.guest ? { steadiedAt: now, strain: 0 } : {}) };
+    }
+    if (!round.guided && action === "hold" && (round.walk.host || round.walk.guest)) return { ...round, ...clearWalk };
     if (action === "walk" && !round.walk[role]) {
       const walk = { ...round.walk, [role]: true };
-      return walk.host && walk.guest ? { ...round, walk, walkAt: now + 380, warmupUntil: now + 1450 } : { ...round, walk };
+      return walk.host && walk.guest ? { ...round, ...guideWalk(now) } : { ...round, walk };
     }
   }
   if (round.phase === "carry" && round.dropped && action === "pickup" &&
@@ -331,6 +354,10 @@ export function playBakeCarry(round, room, role, message, now) {
     const target = order.settings[role === HOST ? 0 : 1];
     if (!round.menu && (value !== target.cookie || message.tea !== target.tea))
       return { ...round, tableMisses: { ...round.tableMisses, [role]: Math.min(99, round.tableMisses[role] + 1) } };
+    if (round.guided) {
+      if (!withinBoth(room, serviceSeat, 0.46)) return round;
+      return { ...round, served: both(true), pours: { host: now, guest: now + 280 }, phase: "toast" };
+    }
     const served = { ...round.served, [role]: true };
     return { ...round, served, pours: { ...round.pours, [role]: now }, phase: served.host && served.guest ? "toast" : "serve" };
   }

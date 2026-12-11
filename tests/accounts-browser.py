@@ -45,20 +45,23 @@ def play_cafe_menu(host, guest, results, voice):
         for page, _ in pairs:
             expect(page.get_by_text('Voice connected', exact=True)).to_be_visible(timeout=40000)
 
-    host.bring_to_front()
-    picker = open_activities(host)
-    picker.get_by_text('Bake, Carry & Serve', exact=True).tap()
-    tap(host, picker, 'Plan our picnic menu')
-    tap(guest, melody, 'Accept café challenge')
+    def walk_until(page, key, condition):
+        page.bring_to_front()
+        page.keyboard.down(key)
+        try:
+            page.wait_for_function(condition, timeout=22000)
+        finally:
+            page.keyboard.up(key)
+
+    walk_until(host, 'ArrowRight', "Number(document.querySelector('#world canvas').dataset.villageX) >= 6.0")
+    walk_until(host, 'ArrowUp', "Number(document.querySelector('#world canvas').dataset.villageZ) <= -2.7")
+    tap(host, host.locator('.village-actions'), 'Plan a picnic')
+    tap(guest, melody, 'Join Nancy')
     phase('menu')
-    host.bring_to_front()
-    nancy.get_by_label('Cookie recipe').select_option('lemon')
+    tap(host, nancy, 'Lemon blossoms')
     expect(melody.locator('dl[aria-label="Our picnic menu"]')).to_contain_text('Lemon blossoms')
-    tap(host, nancy, 'Confirm my choice')
-    expect(nancy.get_by_text('Waiting for My Melody to confirm.', exact=True)).to_be_visible()
-    guest.bring_to_front()
-    melody.get_by_label('Picnic tea').select_option('Berry tea')
-    tap(guest, melody, 'Confirm my choice')
+    expect(nancy.get_by_text('Waiting for My Melody to choose.', exact=True)).to_be_visible()
+    tap(guest, melody, 'Berry tea')
     phase('recipe')
     for page, panel in pairs:
         if button(panel, 'Walk to my café spot').is_visible():
@@ -80,46 +83,20 @@ def play_cafe_menu(host, guest, results, voice):
     phase('lift')
     expect(melody.get_by_text('Lemon icing on the cookies.', exact=True)).to_be_visible()
     for page, panel in pairs:
-        tap(page, panel, 'Grip my side')
+        tap(page, panel, 'Carry to the picnic')
     phase('carry')
-    for page, _ in pairs:
+    for page, panel in pairs:
         page.wait_for_function("document.querySelector('#world canvas').dataset.sharedTrayGrip === 'paws'", timeout=25000)
-    def recover_tray():
-        for page, panel in pairs:
-            page.bring_to_front()
-            walk = button(panel, 'Walk to fallen cookie')
-            pickup = button(panel, 'Pick up cookie')
-            walk.or_(pickup).first.wait_for(timeout=20000)
-            if walk.is_visible():
-                walk.tap()
-        tap(host, nancy, 'Pick up cookie')
-
-    stops = ('Plaza lane', 'Willow bend', 'Picnic table')
-    for index, place in enumerate(stops):
-        drop = nancy.get_by_text('A cookie fell!', exact=False)
-        next_step = (button(nancy, 'Walk to ' + stops[index + 1]) if index + 1 < len(stops)
-                     else button(nancy, 'Serve my dessert and tea'))
-        for attempt in range(3):
-            host.bring_to_front()
-            button(nancy, 'Walk to ' + place).or_(drop).first.wait_for(timeout=45000)
-            if drop.is_visible():
-                recover_tray()
-            for page, panel in pairs:
-                tap(page, panel, 'Walk to ' + place)
-            host.bring_to_front()
-            next_step.or_(drop).first.wait_for(timeout=65000)
-            if not drop.is_visible():
-                break
-        else:
-            raise AssertionError('The pair could not carry the tray to ' + place)
+        tap(page, panel, 'Steady my side')
+    expect(nancy.get_by_text('You steadied the tray together.', exact=True)).to_be_visible()
     phase('serve')
     host.screenshot(path=str(results / 'cafe-menu-at-the-table.png'))
     for page, panel in pairs:
         page.bring_to_front()
         expect(panel.get_by_text('Berry tea', exact=False)).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
-        expect(button(panel, 'Serve my dessert and tea')).to_be_in_viewport()
-        tap(page, panel, 'Serve my dessert and tea')
+        expect(button(panel, 'Serve our picnic')).to_be_in_viewport()
+    tap(host, nancy, 'Serve our picnic')
     phase('toast')
     if voice:
         for page, _ in pairs:
@@ -133,19 +110,16 @@ def play_cafe_menu(host, guest, results, voice):
         tap(page, panel, 'Taste your dessert')
     tap(host, nancy, 'Pack leftovers')
     guest.bring_to_front()
-    melody.get_by_label('After the picnic').select_option('recipe')
+    melody.get_by_label('After the picnic').select_option('pip')
     tap(guest, melody, 'Finish our picnic')
     phase('done')
-    tap(host, nancy, 'Open the shared scrapbook')
-    scrapbook = host.get_by_role('region', name='Village projects', exact=True)
-    expect(scrapbook.get_by_role('heading', name='Lemon blossoms', exact=True)).to_be_visible(timeout=20000)
-    scrapbook.get_by_text('Read or make this recipe again', exact=True).tap()
-    expect(scrapbook.get_by_text('Honey → Vanilla → Oats', exact=True)).to_be_visible()
-    button(scrapbook, 'Invite my partner to make it again').tap()
-    phase('invite')
+    expect(nancy.get_by_text('A little plate is waiting for Pip in the garden.', exact=True)).to_be_visible()
+    for page, _ in pairs:
+        walk_until(page, 'ArrowRight', "Number(document.querySelector('#world canvas').dataset.villageX) >= 0.7")
+        expect(page.get_by_text('Thank you for the picnic treat!', exact=True)).to_be_visible(timeout=12000)
     if voice:
         print('PASS the voice call remained connected through the shared tray carry and picnic service', flush=True)
-    print('PASS both players chose their menu, glazed the lemon blossoms, carried with both paw grips, served and replayed the saved recipe', flush=True)
+    print('PASS walk-up invitation, one menu choice per player, shared tray steadying and automatic waypoints, one serving action, and Pip’s greeting', flush=True)
 
 
 def play_bake_carry(host, guest, results):
@@ -1573,7 +1547,8 @@ def play_village_events(host, guest, results):
     guest.get_by_role('group', name='Play together', exact=True).get_by_role('button', name='Finish our festival setup', exact=True).tap(timeout=30000)
     station(host, 'Café prep table', 'Set out the first tray')
     tap(host, 'Close project')
-    host.get_by_role('button', name=re.compile(r'^Start baking')).tap()
+    picker = open_activities(host)
+    picker.get_by_role('button', name='Bake together', exact=True).tap()
     oven = host.get_by_role('region', name='Bake together at the café', exact=True)
     expect(oven).to_be_visible()
     oven.get_by_text('Round options', exact=True).tap()

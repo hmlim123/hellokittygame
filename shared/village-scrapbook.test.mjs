@@ -43,7 +43,7 @@ test("a café ending saves once, preserves a plate for Pip, and shares one lefto
   const state = newVillageProjects();
   const lemon = { phase: "done", round: 3, menu: { recipe: "lemon", tea: "Berry tea", ending: "pip", batch: "fresh" } };
   const withPip = saveCafeMemory(state, "visit-one", lemon, 1100);
-  assert.deepEqual(withPip.pipPlate, { recipe: "lemon", sundae: false });
+  assert.deepEqual(withPip.pipPlate, { id: "cafe-visit-one-3", recipe: "lemon", sundae: false });
   assert.equal(saveCafeMemory(withPip, "visit-one", lemon, 1200), withPip);
   const withTin = saveCafeMemory(withPip, "visit-two", {
     phase: "done", round: 3, menu: { recipe: "stars", tea: "Mint tea", ending: "take", batch: "sundae" },

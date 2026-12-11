@@ -45,22 +45,32 @@ const cookieShapes = {
 const pastryDepth = { depth: 0.032, bevelThickness: 0.006, bevelSize: 0.007, bevelSegments: 2 };
 const icingDepth = { depth: 0.004, bevelThickness: 0.003, bevelSize: 0.004, bevelSegments: 1 };
 
-function Cookie({ kind = "Heart", at = [0, 0, 0], icing, cocoa }: {
-  kind?: CookieKind; at?: [number, number, number]; icing?: string; cocoa?: boolean;
+function Cookie({ kind = "Heart", at = [0, 0, 0], icing, cocoa, iced = true, icingAt = 0 }: {
+  kind?: CookieKind; at?: [number, number, number]; icing?: string; cocoa?: boolean; iced?: boolean; icingAt?: number;
 }) {
+  const glaze = useRef<Group>(null);
+  const reduced = useReducedMotion();
+  useFrame(() => {
+    if (!glaze.current || !icingAt) return;
+    const elapsed = visitTime() + useVisitsStore.getState().clockOffset - icingAt;
+    const progress = reduced ? 1 : MathUtils.smoothstep(elapsed, 100, 850);
+    glaze.current.scale.setScalar(Math.max(0.01, progress));
+  });
   return <group position={at}>
     <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <extrudeGeometry args={[cookieShapes[kind], pastryDepth]} />
       <meshStandardMaterial color={cocoa ? "#8f563d" : "#bf8152"} roughness={0.83} />
     </mesh>
-    <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.85, 0.85, 1]}>
+    {iced && <group ref={glaze} position={[0, 0.050, 0]}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[0.85, 0.85, 1]}>
       <extrudeGeometry args={[cookieShapes[kind], icingDepth]} />
       <meshStandardMaterial color={icing || cookieColors[kind]} roughness={0.64} />
     </mesh>
-    <mesh position={[0.028, 0.057, -0.023]}>
+    <mesh position={[0.028, 0.007, -0.023]}>
       <sphereGeometry args={[0.014, 8, 6]} />
       <meshStandardMaterial color="#fff2d3" />
     </mesh>
+    </group>}
   </group>;
 }
 
@@ -122,8 +132,8 @@ function Sundae() {
   </group>;
 }
 
-function Tray({ lifted, cooling = false, icing, shape, cocoa, sundae }: {
-  lifted: boolean; cooling?: boolean; icing?: string; shape?: CookieKind; cocoa?: boolean; sundae?: boolean;
+function Tray({ lifted, cooling = false, icing, shape, cocoa, sundae, iced, icingAt }: {
+  lifted: boolean; cooling?: boolean; icing?: string; shape?: CookieKind; cocoa?: boolean; sundae?: boolean; iced?: boolean; icingAt?: number;
 }) {
   const tray = useRef<Group>(null);
   const points = useMemo(() => ({ left: new Vector3(), right: new Vector3(), other: new Vector3() }), []);
@@ -182,7 +192,7 @@ function Tray({ lifted, cooling = false, icing, shape, cocoa, sundae }: {
     </mesh>)}
     {!cooling && [-0.33, 0, 0.33].map((x, index) => sundae
       ? <group key={x} position={[x, 0.03, 0]}><Sundae /></group>
-      : <Cookie key={x} at={[x, 0.05, 0]} kind={shape ?? cookieKinds[index]} icing={icing} cocoa={cocoa} />)}
+      : <Cookie key={x} at={[x, 0.05, 0]} kind={shape ?? cookieKinds[index]} icing={icing} cocoa={cocoa} iced={iced} icingAt={icingAt} />)}
     {cooling && icing && <mesh position={[0.2, 0.115, -0.03]} rotation={[0, 0, 0.8]}>
       <coneGeometry args={[0.09, 0.25, 14]} />
       <meshStandardMaterial color={icing} />
@@ -269,7 +279,9 @@ export function BakeCarryScene() {
   const shape = recipe ? CAFE_MENU_RECIPES[recipe]?.shape as CookieKind : undefined;
   const cocoa = recipe === "stars";
   const sundae = round.menu?.batch === "sundae";
-  const dessert = { shape, cocoa, sundae };
+  const glaze = round.work?.[ovenBaker(round) === "host" ? "guest" : "host"];
+  const icingAt = round.guided && recipe === "lemon" && round.phase === "lift" && glaze?.kind === "icing" ? glaze.at : 0;
+  const dessert = { shape, cocoa, sundae, icingAt, iced: !round.guided || round.phase !== "finish-tray" || !!icing };
   const route = routeStop(round);
   return <>
     {round.phase === "recipe" && <MixingBowl step={round.step} />}

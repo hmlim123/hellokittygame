@@ -34,7 +34,7 @@ export type ScrapbookMemory = {
 };
 export type ProjectsView = VillageEvents & {
   memories?: ScrapbookMemory[];
-  pipPlate?: { recipe: CafeRecipe; sundae: boolean } | null;
+  pipPlate?: { id?: string; recipe: CafeRecipe; sundae: boolean } | null;
   pinnedMemory?: (Omit<ScrapbookMemory, "hasImage"> & { image?: string }) | null;
   revision: number;
   corner: {

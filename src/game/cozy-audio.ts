@@ -280,7 +280,8 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
       }
       if (sameVisit && state.bakeCarry && previous.bakeCarry?.round === state.bakeCarry.round) {
         const round = state.bakeCarry, prior = previous.bakeCarry;
-        if (round.spills > prior.spills) sound.cue("spill");
+        if (round.steadiedAt && round.steadiedAt !== prior.steadiedAt) sound.cue("plate");
+        else if (round.spills > prior.spills) sound.cue("spill");
         else if (["lift", "finish-tray"].includes(round.phase) && prior.phase === "oven") sound.cue("oven");
         else if (["done", "close-picnic"].includes(round.phase) && prior.phase === "toast") sound.cue("cheers");
         else if ((["host", "guest"] as const).some((role) => !prior.tasted?.[role] && round.tasted?.[role])) sound.cue("crunch");

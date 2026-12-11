@@ -26,23 +26,30 @@ export function cafeMenuStep({ round, baking, role, friendName, available, atCou
   const action = useVisitsStore.getState().bakeCarryAction;
   if (round.phase === "menu") {
     const selected = baking ? menu.recipe : menu.tea;
+    const options = baking ? Object.entries(CAFE_MENU_RECIPES).map(([id, recipe]) => [id, recipe.name])
+      : TEAS.map((tea) => [tea, tea]);
     return {
-      cue: menu.ready[role] ? `Waiting for ${friendName} to confirm.` : baking ? "Choose what to bake." : "Choose a tea for both cups.",
+      cue: menu.ready[role] ? `Waiting for ${friendName} to choose.`
+        : baking ? "Choose what to bake." : "Choose a tea for both cups.",
       details: <>
         <dl className="banquet-menu-card" aria-label="Our picnic menu">
           <div><dt>{baking ? "Your bake" : `${friendName}’s bake`}</dt><dd>{recipeName(menu.recipe) ?? "Choosing a recipe"}</dd></div>
           <div><dt>{baking ? `${friendName}’s tea` : "Your tea"}</dt><dd>{menu.tea ?? "Choosing a tea"}</dd></div>
         </dl>
-        <label className="banquet-select">{baking ? "Cookie recipe" : "Picnic tea"}
+        {!round.guided && <label className="banquet-select">{baking ? "Cookie recipe" : "Picnic tea"}
           <select value={selected ?? ""} disabled={!available || menu.ready[role]} onChange={(event) => action("choose-menu", event.currentTarget.value)}>
             <option value="" disabled>{baking ? "Choose a recipe" : "Choose a tea"}</option>
-            {baking ? Object.entries(CAFE_MENU_RECIPES).map(([id, recipe]) => <option key={id} value={id}>{recipe.name}</option>)
-              : TEAS.map((tea) => <option key={tea}>{tea}</option>)}
+            {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
-        </label>
+        </label>}
         {menu.recipe && <small>{CAFE_MENU_RECIPES[menu.recipe as keyof typeof CAFE_MENU_RECIPES]?.hint}</small>}
       </>,
-      primary: <button type="button" className="banquet-primary" disabled={!available || !selected || menu.ready[role]}
+      primary: round.guided ? menu.ready[role] ? null
+        : <div className="banquet-actions banquet-menu-choices" role="group" aria-label={baking ? "Cookie recipe" : "Picnic tea"}>
+          {options.map(([id, name]) => <button type="button" className="banquet-primary" key={id}
+            disabled={!available} onClick={() => action("choose-menu", id)}>{name}</button>)}
+        </div>
+        : <button type="button" className="banquet-primary" disabled={!available || !selected || menu.ready[role]}
         onClick={() => action("lock-menu")}>{menu.ready[role] ? "Choice confirmed" : "Confirm my choice"}</button>,
     };
   }
@@ -59,7 +66,9 @@ export function cafeMenuStep({ round, baking, role, friendName, available, atCou
       primary: baking && <button className="banquet-primary" disabled={disabled} onClick={() => action("rescue-batch")}>Make crumble sundaes</button>,
     };
     return {
-      cue: timer,
+      cue: round.guided && check === menu.checked
+        ? `${friendName} ${check ? isLemon ? "is glazing the blossoms" : "is packing the stars" :
+          isLemon ? "is checking the tray" : "is checking a star"} · ${timer}` : timer,
       details: <p>{check ? menu.checked ? `Waiting for ${friendName} to finish the tray.`
         : isLemon ? "Check the warmth so your partner can glaze." : "Check a star after it firms up. A soft star can crumble."
         : menu.checked ? isLemon ? "The tray is checked. Glaze the blossoms now." : "The stars are firm. Pack them for the picnic."

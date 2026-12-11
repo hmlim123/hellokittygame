@@ -58,7 +58,7 @@ export function saveCafeMemory(state, roomId, round, now) {
   return {
     ...state, revision: state.revision + 1,
     scrapbook: villageMemories({ ...state, scrapbook: [record, ...before] }),
-    ...(menu.ending === "pip" ? { pipPlate: { recipe: menu.recipe, sundae: menu.batch === "sundae" } } : {}),
+    ...(menu.ending === "pip" ? { pipPlate: { id, recipe: menu.recipe, sundae: menu.batch === "sundae" } } : {}),
   };
 }
 
