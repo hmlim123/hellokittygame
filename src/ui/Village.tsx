@@ -13,6 +13,7 @@ import {
   actInVillage,
   atVillageBakingSpot,
   canTapVillage,
+  cafePicnicPrompt,
   nearbyVillageAction,
   openVillageBaking,
   useVillageInput,
@@ -94,6 +95,8 @@ export function VillageControls() {
   const [practicePicker, setPracticePicker] = useState(false);
   const practiceTrigger = useRef<HTMLButtonElement>(null);
   const bakePlaying = useVisitsStore(playingBakeCarry);
+  const cafePrompt = useVisitsStore(cafePicnicPrompt);
+  const guidedWalk = useVisitsStore((s) => s.bakeCarry?.phase === "carry" && s.bakeCarry.guided && !!s.bakeCarry.walkAt);
   const cafeWorkshop = useVillageProjects((s) => s.inside);
   const projectsAvailable = useVillageProjects((s) => !!s.view && !s.unavailable);
   const dashPlaying = useVisitsStore((s) => isHideDashActive(s.hideDash));
@@ -122,11 +125,13 @@ export function VillageControls() {
     goal = villageGoal(v),
     next = VILLAGE_ACTIONS.find((o) => o.id === (goal.action || "cafe")),
     deliver = !partner && packed && !near;
-  const context = near?.id === "cafe" ? canBakeTogether && partner && atVillageBakingSpot(partner)
-    ? `Join ${visitPartnerName(partner)}` : "Start baking"
+  const context = near?.id === "cafe" ? cafePrompt === "plan-menu" ? "Plan a picnic"
+    : cafePrompt === "waiting" ? "Picnic invitation sent"
+    : cafePrompt === "accept" && partner ? `Join ${visitPartnerName(partner)} at the café`
+    : canBakeTogether && partner && atVillageBakingSpot(partner) ? `Join ${visitPartnerName(partner)}` : "Start baking"
     : near?.id === "picnic" ? "Take your seat" : near?.label;
   if (cafeWorkshop) return null;
-  if (dashPlaying || bakePlaying) return held ? null : (
+  if (dashPlaying || bakePlaying) return held || guidedWalk ? null : (
     <div className={`village-controls ${bakePlaying ? "bake-carry-steer" : "hide-dash-steer"}`}>
       <div className="village-steer">
         <ThumbControl mode="village" />
@@ -147,7 +152,7 @@ export function VillageControls() {
           }}>
             <button
               className="primary village-context"
-              disabled={!ready || picnic}
+              disabled={!ready || picnic || near?.id === "cafe" && cafePrompt === "waiting"}
               onClick={() => {
                 if (deliver) {
                   const friend = VILLAGE_ACTIONS.find((o) => o.id === "momo")!;

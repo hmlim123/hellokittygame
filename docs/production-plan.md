@@ -5,6 +5,38 @@ sessions. Deliver and verify one milestone at a time, with a focused release
 and a short explanation of what changed. The roadmap is not a claim that every
 stage has already shipped.
 
+## The long-term goal
+
+> A cozy village you and Nancy can enjoy together, where it’s easy to know what to do, fun to help each other, and satisfying to see what your choices change.
+
+1. **Make one visit feel great.** The café-to-picnic visit starts at Momo’s
+   counter. Each player sees their next job. The tray goes to the picnic in
+   one guided walk, both place settings arrive together, and Pip can thank
+   each player for a plate left in the garden.
+2. **Make the rest of the village just as easy to play.** Apply the same
+   joining, turn, and resume cues to the garden picnic, Hide & Dash, and
+   the festival. Give each activity its own reason to help and one result
+   the pair can see.
+3. **Build on the activities Nancy and Melody want to replay.** Use
+   complete visits on their phones to find where players hesitate, what
+   they enjoy, and what they choose again. Use the scrapbook and Together
+   Corner to preserve the results of those visits.
+
+### Café-to-picnic release
+
+The walk-up invitation skips the activity picker. Each player makes one menu
+pick, then the in-village action dock shows their current job. Both players
+start the tray carry from the counter. The guide crosses its existing
+waypoints automatically and leaves room for one shared steadying move.
+Either player can serve both settings once seated. The shorter flow applies
+to new picnic-menu rounds when both players support it. The three existing
+café challenge orders retain their route and individual place-setting cards.
+
+Pip thanks each account once per saved plate on that browser when it
+approaches the garden. Browser journeys cover the walk from the invitation to
+Pip, including the carry and two-way simulated voice audio. Physical phone
+acceptance requires a visit with Nancy and Melody on their own devices.
+
 ## Current priority · Nancy and My Melody playing together
 
 The next milestone is a reliable private visit for Nancy as Hello Kitty and you

@@ -41,6 +41,7 @@ import {
 } from "../game/village";
 import {
   actInVillage,
+  cafePicnicPrompt,
   canTapVillage,
   openVillageBaking,
   useVillageMotion,
@@ -107,6 +108,10 @@ function House({ cafe = false, night = false }: { cafe?: boolean; night?: boolea
         if (canTapLandmark(e.delta)) {
           e.stopPropagation();
           const visit = useVisitsStore.getState();
+          if (cafe && cafePicnicPrompt(visit)) {
+            useVillageMotion.getState().walkTo(villageBakingSpot(visit.role ?? "host"));
+            return;
+          }
           if (cafe && visit.role && visit.togetherAvailable) {
             openVillageBaking();
             return;
@@ -340,7 +345,28 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
     reduced = useReducedMotion();
   const o = VILLAGE_ACTIONS.find((o) => o.id === id)!,
     p = useVillageMotion((s) => s.position),
-    near = Math.hypot(p.x - o.x, p.z - o.z) < 5;
+    distance = Math.hypot(p.x - o.x, p.z - o.z),
+    near = distance < 5;
+  const plate = useVillageProjects((s) => id === "pip" ? s.view?.pipPlate : null);
+  const account = useAccounts((s) => s.session?.profile.id);
+  const canHear = useGameStore((s) => !s.panel && !s.dialogue && !s.viewOnly);
+  const [thankYou, setThankYou] = useState("");
+  const lastPlate = useRef("");
+  const gift = plate && (plate.id ?? `earlier-${plate.recipe}-${plate.sundae}`);
+  const inEarshot = distance < 2.6;
+  useEffect(() => {
+    if (!gift || !account || !canHear || !inEarshot) return;
+    const key = `kitty-pip-thanks-v1:${account}`;
+    if (lastPlate.current === gift) return;
+    try {
+      if (localStorage.getItem(key) === gift) return;
+      localStorage.setItem(key, gift);
+    } catch {}
+    lastPlate.current = gift;
+    setThankYou("Thank you for the picnic treat!");
+    const timeout = window.setTimeout(() => setThankYou(""), 5400);
+    return () => { window.clearTimeout(timeout); setThankYou(""); };
+  }, [gift, account, canHear, inEarshot]);
   useFrame(({ clock, gl }, dt) => {
     const player = useVillageMotion.getState().position,
       distance = Math.hypot(player.x - o.x, player.z - o.z),
@@ -412,6 +438,7 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
           >
             {id === "momo" ? "Momo" : "Pip"} ♡
           </button>
+          {thankYou && <p className="pip-picnic-thanks" role="status">{thankYou}</p>}
         </Html>
       )}
     </group>
@@ -542,7 +569,9 @@ function BakingCounter() {
       if (!canTapLandmark(event.delta)) return;
       event.stopPropagation();
       if (useVillageMotion.getState().baking) return;
-      openVillageBaking(together ? "shared" : "practice");
+      const visit = useVisitsStore.getState();
+      if (cafePicnicPrompt(visit)) useVillageMotion.getState().walkTo(villageBakingSpot(visit.role ?? "host"));
+      else openVillageBaking(together ? "shared" : "practice");
     }}>
       <RoundedBox args={[2.96, 0.13, 0.77]} radius={0.06} position={[0, 0.56, 0]}>
         <meshStandardMaterial color="#deb08a" />
@@ -836,7 +865,8 @@ function Player() {
         const friendTarget = carrierStop(visit.bakeCarry, friend.id);
         const ahead = Math.hypot(friend.x - friendTarget.x, friend.z - friendTarget.z) -
           Math.hypot(p.x - target.x, p.z - target.z);
-        if (ahead > 0.37 && gap > 1.95) speed *= THREE.MathUtils.clamp((2.65 - gap) / 0.7, 0.16, 1);
+        if (ahead > 0.37 && gap > 1.95)
+          speed *= THREE.MathUtils.clamp((2.65 - gap) / 0.7, visit.bakeCarry.guided ? 0 : 0.16, 1);
       }
     }
     const next = moveVillage(p, (dx * speed) / 60, (dz * speed) / 60, deliveryWalkable);

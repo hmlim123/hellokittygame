@@ -124,3 +124,6 @@
 .banquet-select { display: grid; gap: 4px; }
 .banquet-select select { width: 100%; }
 .bake-carry[data-banquet-phase="close-picnic"] { background: #f7f8e8; border-color: #b8bf91; }
+
+.activity-dock > .banquet-menu-choices { flex: 1 1 100%; }
+.banquet-menu-choices > button { flex: 1 1 84px; }
