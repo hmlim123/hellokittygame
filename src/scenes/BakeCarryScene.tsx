@@ -1,5 +1,6 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
+import { useShallow } from "zustand/react/shallow";
 import { Group, MathUtils, Shape, Vector3 } from "three";
 import { CAFE_MENU_RECIPES } from "../../shared/cafe-menu.mjs";
 import { banquetAtTable, CAFE_AWNING, isBakeActive, ovenBaker, ovenHeat, routeStop, trayDecorator } from "../../shared/bake-carry.mjs";
@@ -366,19 +367,21 @@ export function BakeCarryScene() {
 }
 
 export function ShelteredPicnicCarry({ role }: { role: "host" | "guest" }) {
-  const round = useVisitsStore((s) => s.bakeCarry);
-  if (!round?.shelter?.packed[role] || round.shelter.underCover) return null;
-  const cups = role === trayDecorator(round);
-  const icing = round.icing ? ICING_COLORS[round.icing as string] : undefined;
-  const shape = round.setting.cookie as CookieKind;
+  const load = useVisitsStore(useShallow(({ bakeCarry: round }) =>
+    round?.shelter?.packed[role] && !round.shelter.underCover ? {
+      cups: role === trayDecorator(round), icing: round.icing as string | null,
+      shape: round.setting.cookie as CookieKind, tea: round.setting.tea as string,
+      filled: round.served[role], cocoa: round.menu?.recipe === "stars", sundae: round.menu?.batch === "sundae",
+    } : null));
+  if (!load) return null;
   return <group position={[0, 0.73, 0.49]} scale={0.82}>
     <mesh><boxGeometry args={[0.59, 0.06, 0.33]} /><meshStandardMaterial color="#b98976" /></mesh>
     {[-0.14, 0.14].map((x) => <group key={x} position={[x, 0.036, 0]}>
-      {cups ? <group position={[0, 0.068, 0]}>
+      {load.cups ? <group position={[0, 0.068, 0]}>
         <mesh><cylinderGeometry args={[0.081, 0.063, 0.129, 18]} /><meshStandardMaterial color="#e9bfce" /></mesh>
-        <mesh position={[0, 0.067, 0]}><cylinderGeometry args={[0.066, 0.066, 0.008, 16]} />
-          <meshStandardMaterial color={teaColors[round.setting.tea]} /></mesh>
-      </group> : round.menu?.batch === "sundae" ? <Sundae /> : <Cookie kind={shape} icing={icing} cocoa={round.menu?.recipe === "stars"} />}
+        {load.filled && <mesh position={[0, 0.067, 0]}><cylinderGeometry args={[0.066, 0.066, 0.008, 16]} />
+          <meshStandardMaterial color={teaColors[load.tea]} /></mesh>}
+      </group> : load.sundae ? <Sundae /> : <Cookie kind={load.shape} icing={load.icing ? ICING_COLORS[load.icing] : undefined} cocoa={load.cocoa} />}
     </group>)}
   </group>;
 }

@@ -1,5 +1,6 @@
 import { EVENT_PLACES, festivalPhotoPlace } from "../../shared/village-events.mjs";
 import { FestivalPicnicTray, HarvestPicnicFood, VillageEventLandmarks, VillageEventProp } from "./VillageEventSets";
+import { useShallow } from "zustand/react/shallow";
 import { CafeWindowWorkshop, DoorstepParcels, GlowingCafeWindow, MarketVisitorDisplay, TogetherCornerSet, WindowVisitor } from "./VillageProjectSets";
 import { deliveryWalkable, useVillageProjects } from "../game/village-projects";
 import { CAFE_WINDOW_DOOR, CORNER_SITES, nearProject } from "../../shared/village-projects.mjs";
@@ -1138,19 +1139,20 @@ function Destination() {
   const path = useVillageMotion((s) => s.path);
   const pending = useVillageMotion((s) => s.pending);
   const baking = useVillageMotion((s) => s.baking);
-  const round = useVisitsStore((s) => s.bakeCarry);
-  const phase = round?.phase;
+  const phase = useVisitsStore((s) => s.bakeCarry?.phase);
   const role = useVisitsStore((s) => s.role);
+  const underAwning = useVisitsStore((s) => !!(s.bakeCarry?.shelter?.packed.host && s.bakeCarry.shelter?.packed.guest));
+  const placeSetting = useVisitsStore(useShallow((s) => s.role && ["serve", "toast", "close-picnic"].includes(s.bakeCarry?.phase ?? "")
+    ? settingSeat(s.bakeCarry, s.role) : null));
   const projectRoute = useVillageProjects((s) => s.route);
   const cafe = !!baking || phase === "recipe" || phase === "oven" || phase === "lift";
   const cafeSpot = cafe ? villageBakingSpot(role ?? "host") : null;
-  const placeSetting = role && (phase === "serve" || phase === "toast" || phase === "close-picnic") ? settingSeat(round, role) : null;
   const end = path.at(-1) ?? cafeSpot ?? placeSetting;
   if (!end) return null;
   const matches = (spot: typeof end | null) => spot && Math.hypot(end.x - spot.x, end.z - spot.z) < 0.08;
   const label = matches(cafeSpot) ? "Your café spot"
     : pending === "picnic" || pending === "practice-picnic" ? "Your picnic seat"
-    : matches(placeSetting) ? round?.shelter?.packed.host && round.shelter?.packed.guest ? "Your spot under the awning" : "Your place setting"
+    : matches(placeSetting) ? underAwning ? "Your spot under the awning" : "Your place setting"
     : matches(projectRoute) ? projectRoute?.label : null;
   return <>
     {label && path.map((point, i) => <GuideSegment key={`${point.x},${point.z}`} from={path[i - 1]} to={point} />)}
