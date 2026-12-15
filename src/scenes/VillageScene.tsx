@@ -1142,8 +1142,11 @@ function Destination() {
   const phase = useVisitsStore((s) => s.bakeCarry?.phase);
   const role = useVisitsStore((s) => s.role);
   const underAwning = useVisitsStore((s) => !!(s.bakeCarry?.shelter?.packed.host && s.bakeCarry.shelter?.packed.guest));
-  const placeSetting = useVisitsStore(useShallow((s) => s.role && ["serve", "toast", "close-picnic"].includes(s.bakeCarry?.phase ?? "")
-    ? settingSeat(s.bakeCarry, s.role) : null));
+  const placeSetting = useVisitsStore(useShallow((s) => {
+    if (!s.role || !["serve", "toast", "close-picnic"].includes(s.bakeCarry?.phase ?? "")) return null;
+    if (s.bakeCarry?.shelter?.underCover && serviceSeated(s.bakeCarry, s.players.find((player) => player.id === s.role))) return null;
+    return settingSeat(s.bakeCarry, s.role);
+  }));
   const projectRoute = useVillageProjects((s) => s.route);
   const cafe = !!baking || phase === "recipe" || phase === "oven" || phase === "lift";
   const cafeSpot = cafe ? villageBakingSpot(role ?? "host") : null;

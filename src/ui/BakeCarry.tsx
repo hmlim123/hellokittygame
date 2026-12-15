@@ -334,7 +334,9 @@ export function BakeCarryHUD() {
         {round.tableMisses[role] > 0 && !round.served[role] && <small role="status">Try again with the picture setting card. Corrections {round.tableMisses[role]}</small>}
       </>}
       {round.phase === "toast" && !shelter && <>
-        <p role="status">{round.cheers[role] ? `Cup ready. Waiting for ${friendName}.` : "Both place settings are ready. Raise your cups together."}</p>
+        <p role="status">{round.cheers[role] ? `Cup ready. Waiting for ${friendName}.`
+          : round.shelter?.underCover ? `${round.name} and ${round.setting.tea} are ready under the awning. Raise your cups together.`
+            : "Both place settings are ready. Raise your cups together."}</p>
       </>}
       {round.phase === "done" && <>
         <button disabled={!available || !ready} onClick={() => {
