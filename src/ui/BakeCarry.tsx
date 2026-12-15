@@ -88,7 +88,8 @@ export function BakeCarryHUD() {
     if (!round || !previous || previous.round !== round.round || !online || !role) return;
     const other = role === "host" ? "guest" : "host";
     const caption = round.grip[other] && !previous.grip[other] ? `${friendName} took their side of the tray.`
-      : round.served[other] && !previous.served[other] ? `${friendName} set their place.` : "";
+      : !round.guided && round.work?.[other]?.kind !== "serve" && round.served[other] && !previous.served[other]
+        ? `${friendName} set their place.` : "";
     if (caption) setCaption(caption);
   }, [round, role, online, friend?.name]);
   useEffect(() => {

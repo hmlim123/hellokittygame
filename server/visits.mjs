@@ -279,6 +279,7 @@ export function createVisitService({
         {
           ok: true,
           protocol: 1,
+          visitGuidanceAvailable: true,
           ...(accounts ? { privateAccounts: true, voiceAvailable: true, hideDashAvailable: true, afterDarkAvailable: true, keepsakeBoxAvailable: true, bakeCarryAvailable: true, cafeMenuAvailable: true, picnicGuideAvailable: true, villageProjectsAvailable: true, villageEventsAvailable: true, villageScrapbookAvailable: true, activityBreakAvailable: true } : {}),
         },
         allowed.has(origin) ? origin : null,

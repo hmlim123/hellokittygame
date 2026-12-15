@@ -192,7 +192,9 @@ test("login tokens cannot swap avatars, reuse the other role’s ticket or add a
 test("private voice signals reach only the invited peer and never appear in gameplay state", async (t) => {
   const { request, guest, host, guestTicket } = await pair(t);
   assert.equal(guestTicket.voiceAvailable, true);
-  assert.equal((await request("/health")).body.voiceAvailable, true);
+  const health = (await request("/health")).body;
+  assert.equal(health.voiceAvailable, true);
+  assert.equal(health.visitGuidanceAvailable, true);
   const callId = randomUUID();
   const invitation = { type: "voice", kind: "invite", callId };
   host.send({ ...invitation, ignored: "this does not get relayed" });

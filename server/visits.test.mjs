@@ -104,6 +104,7 @@ test("health, origin checks and malformed invitation requests work without expos
   assert.deepEqual(await (await fetch(s.base + "/health")).json(), {
     ok: true,
     protocol: 1,
+    visitGuidanceAvailable: true,
   });
   assert.equal(
     (
