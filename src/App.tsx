@@ -8,6 +8,8 @@ import { HideDashHUD } from "./ui/HideDash";
 import { activeNightDash, isHideDashActive } from "../shared/hide-dash.mjs";
 import { VisitVoice } from "./ui/VisitVoice";
 import { HomeVisitControls } from "./ui/HomeVisitControls";
+import { PartnerUpdate } from "./ui/PartnerUpdate";
+import { ResumeTogether } from "./ui/PlayTogether";
 import { useHomeVisit } from "./game/home-visit";
 import { walkToKittyHouse } from "./game/village-motion";
 import { HomeControls, HomeCameraSwitch } from "./ui/HomeControls";
@@ -597,6 +599,7 @@ export default function App() {
       </section>
       {panel !== "visits" && <>
         <VisitVoice />
+        <ResumeTogether afterReconnect />
         <div className="visit-rounds" ref={roundControls}>
           <HideDashHUD />
           <KeepsakeBoxHUD />
@@ -661,6 +664,7 @@ export default function App() {
             <>
               <VisitPresence />
               <VillageSocial />
+              <PartnerUpdate />
               <VillageControls />
             </>
           )}

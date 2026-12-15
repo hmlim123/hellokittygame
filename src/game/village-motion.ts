@@ -1,5 +1,6 @@
-import { deliveryPaused, deliveryWalkable } from "./village-projects";
+import { deliveryPaused, deliveryWalkable, useVillageProjects, type ProjectAction } from "./village-projects";
 import { isBakeActive, serviceCounter, serviceSeat } from "../../shared/bake-carry.mjs";
+import { EVENT_PLACES } from "../../shared/village-events.mjs";
 import { create } from "zustand";
 import { useEffect } from "react";
 import { useGameStore } from "./store";
@@ -125,12 +126,12 @@ export const useVillageMotion = create<VillageMotion>((set, get) => ({
   },
 }));
 
-export function openVillageBaking(mode: "shared" | "practice" = "shared") {
+export function openVillageBaking(mode: "shared" | "practice" = "shared", withMomo = false) {
   const visit = useVisitsStore.getState();
   if (visit.benchTea?.seated.host || visit.benchTea?.seated.guest) return;
   if (mode === "shared" && (visit.status !== "online" || !visit.role || !visit.togetherAvailable)) return;
   if (useVillageMotion.getState().walkTo(villageBakingSpot(visit.role ?? "host"))) {
-    useCafeWorkshop.getState().begin(mode === "practice" ? mode : `visit:${visit.roomId}`);
+    useCafeWorkshop.getState().begin(mode === "practice" ? withMomo ? "practice:momo" : mode : `visit:${visit.roomId}`);
     useVillageMotion.setState({ baking: mode });
     if (mode === "shared") rememberTogetherActivity(visit, "cafe");
   }
@@ -174,6 +175,28 @@ export function nearbyVillageAction(position: VillagePoint) {
     .filter((o) => o.distance < 1.9)
     .sort((a, b) => a.distance - b.distance)[0];
 }
+
+export function nearbyProjectAction(
+  position: VillagePoint,
+  visit: Pick<ReturnType<typeof useVisitsStore.getState>, "role" | "status" | "players">,
+  view: ReturnType<typeof useVillageProjects.getState>["view"],
+): { label: string; input: ProjectAction } | null {
+  const { role, status, players } = visit;
+  if (!role || status !== "online" || !view) return null;
+  const own = players.find((player) => player.id === role && player.area === "village" && player.connected);
+  const near = (place: VillagePoint) => own &&
+    Math.hypot(position.x - place.x, position.z - place.z) <= 1.43 &&
+    Math.hypot(own.x - place.x, own.z - place.z) <= 1.55;
+  const { harvest, festival } = view;
+  if (harvest?.stage === "grow" && harvest.crops[harvest.berriesBy === role ? "berries" : "herbs"] &&
+      !harvest.watered[role] && near(EVENT_PLACES.garden)) {
+    return { label: "Water together", input: { action: "harvest-water", number: harvest.number } };
+  }
+  if (festival?.stage === "order" && festival.cook !== role && festival.packed && near(EVENT_PLACES.stall)) {
+    return { label: "Serve the guest", input: { action: "festival-serve", number: festival.number, order: festival.served } };
+  }
+  return null;
+}
 function guidedCarryWalking() {
   const round = useVisitsStore.getState().bakeCarry;
   return round?.phase === "carry" && round.guided && !!round.walkAt;
@@ -201,6 +224,17 @@ export function actInVillage(id?: string) {
     s.viewOnly
   )
     return;
+  if (!id) {
+    const projects = useVillageProjects.getState();
+    const project = nearbyProjectAction(motion.position, useVisitsStore.getState(), projects.view);
+    if (project) {
+      if (!projects.sending) {
+        motion.stop();
+        void projects.save(project.input);
+      }
+      return;
+    }
+  }
   const near = nearbyVillageAction(motion.position);
   const practicePicnic = id === "practice-picnic" || !useVisitsStore.getState().role;
   if (id === "practice-picnic") id = "picnic";
@@ -284,7 +318,7 @@ export function actInVillage(id?: string) {
       motion.walkTo(VILLAGE_PICNIC, practicePicnic ? "practice-picnic" : "picnic");
       return;
     }
-    if (practicePicnic) useCafeWorkshop.getState().begin("practice");
+    if (practicePicnic && useCafeWorkshop.getState().key !== "practice:momo") useCafeWorkshop.getState().begin("practice");
     else rememberTogetherActivity(useVisitsStore.getState(), "picnic");
     useVillageMotion.setState({ picnic: practicePicnic ? "practice" : "visit" });
     s.react("softHappy");

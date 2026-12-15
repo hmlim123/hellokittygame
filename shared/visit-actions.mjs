@@ -7,6 +7,7 @@ import {
   advanceHideDash, hideDashAllowsMove, hideDashHeld, isHideDashActive, newHideDash, playHideDash,
 } from "./hide-dash.mjs";
 import { visitVoiceSignal } from "./visit-voice.mjs";
+import { validVisitDestination } from "./visit-destinations.mjs";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   VILLAGE_ACTIONS,
@@ -300,6 +301,7 @@ export function applyVisitAction({
     if (m.action === "present") {
       room.picnic[1] = true;
       room.picnicTasted = {};
+      room.picnicWork = { ...room.picnicWork, [player.id]: { slot: 1, at: now() } };
     }
     broadcast(room);
     dirty();
@@ -552,6 +554,7 @@ export function applyVisitAction({
       ? m.area
       : "village";
     if (player.area !== "village") player.outingId = null;
+    player.destination = player.area === "village" && !playingDash && validVisitDestination(m.destination) ? m.destination : null;
     player.dashSceneReady = m.dashSceneReady !== false;
     player.holding = ["parcel", "cup"].includes(m.holding) ? m.holding : null;
     player.tool = m.tool === "watering" ? "watering" : null;
@@ -657,6 +660,7 @@ export function applyVisitAction({
     }
     if (room.picnic[m.slot]) return;
     room.picnic[m.slot] = true;
+    room.picnicWork = { ...room.picnicWork, [player.id]: { slot: m.slot, at: now() } };
     if (m.slot === 2) room.picnicPourAt = now();
     if (room.picnic.every(Boolean))
       for (const a of [room.host, room.guest])

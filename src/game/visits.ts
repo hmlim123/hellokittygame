@@ -1,7 +1,8 @@
 import type { RoomBreak, RoomRound } from "../../shared/activity-break.mjs";
 import { validOutingPhoto } from "../../shared/picnic-outing.mjs";
 import { useOutingUI, type Meetup, type OutingView, type OutingPose, type OutingFrame } from "./picnic-outing";
-import { savedOutingId } from "./together-checkpoint";
+import { savedOutingId, currentTogetherCheckpoint } from "./together-checkpoint";
+import { useVillageProjects } from "./village-projects";
 import { visitPhotoId } from "../../shared/visit-photo.mjs";
 import { isBakeActive, type bakeCarryView } from "../../shared/bake-carry.mjs";
 import type { keepsakeBoxView } from "../../shared/keepsake-box.mjs";
@@ -13,6 +14,7 @@ import { useHomeVisit, packHousePose, unpackHousePose, VILLAGE_HOME_DOOR } from 
 import { useCafeWorkshop } from "./cafe-workshop";
 import { VisitMovementCadence } from "./visit-movement-cadence";
 import { VisitClock, visitTime } from "./visit-clock";
+import { visitDestination } from "../../shared/visit-destinations.mjs";
 import { beginGuestSession, endGuestSession } from "./guest-session";
 import { accountSession, useAccounts } from "./accounts";
 import { create } from "zustand";
@@ -49,6 +51,7 @@ export interface VisitPlayer {
   speed: number;
   connected: boolean;
   area?: string;
+  destination?: string | null;
   outingId?: string | null;
   holding?: "parcel" | "cup" | null;
   tool?: "watering" | null;
@@ -114,6 +117,7 @@ interface Visits {
   meet(): Promise<void>;
   togetherAction(action: string, pose?: string): void;
   status: "idle" | "connecting" | "online" | "reconnecting" | "ended" | "error";
+  showResume: boolean;
   server: string;
   role: "host" | "guest" | null;
   roomId: string | null;
@@ -123,6 +127,7 @@ interface Visits {
   chat: ChatLine[];
   picnic: boolean[];
   picnicPourAt: number;
+  picnicWork: Partial<Record<VisitPlayer["id"], { slot: number; at: number }>>;
   picnicTasted: Partial<Record<VisitPlayer["id"], boolean>>;
   tastePicnicCookie(): void;
   garden: boolean[];
@@ -154,6 +159,12 @@ export function villagePartner({ players, role }: Pick<Visits, "players" | "role
   return players.find(
     (p) => p.id !== role && p.connected && (!p.area || p.area === "village"),
   );
+}
+function hasResumeStep(visit: Visits) {
+  const project = useVillageProjects.getState().active;
+  return !!(isBakeActive(visit.bakeCarry) || visit.hideDash?.endAt ||
+    ["locks", "cords", "opening"].includes(visit.keepsakeBox?.phase ?? "") ||
+    currentTogetherCheckpoint(visit) || project === "festival" || project === "harvest" || project === "route");
 }
 export function visitServerUrl(
   input: string,
@@ -351,6 +362,7 @@ function connect(server: string, hello: object) {
       if (!rejoining) useVoiceCall.setState({ notice: "" });
       useVisitsStore.setState({
         status: "online",
+        showResume: rejoining && hasResumeStep(previous),
         photoReady: null,
         cafeOven: null,
         ...(!rejoining ? { outing: null, meetup: null, outingImages: {}, outingsAvailable: false } : {}),
@@ -411,6 +423,7 @@ function connect(server: string, hello: object) {
           g = useGameStore.getState();
         const atHome = g.mode === "room" && useHomeVisit.getState().arrival;
         const home = useHomeMotion.getState();
+        const target = g.mode === "village" && g.sceneReady ? motion.path.at(-1) : undefined;
         const pose = atHome ? packHousePose(g.sceneReady ? { ...home.position, yaw: home.yaw } : atHome)
           : { ...motion.position, yaw: motion.yaw };
         const packet = {
@@ -418,6 +431,7 @@ function connect(server: string, hello: object) {
           ...pose,
           dashSceneReady: g.sceneReady,
           area: g.mode === "village" ? "village" : g.mode === "room" ? "home" : "story",
+          destination: target && !useVisitsStore.getState().hideDash?.endAt ? visitDestination(target) : null,
           holding: g.mode === "village" && motion.picnic === "visit"
             ? "cup"
             : g.mode === "village" && !motion.baking && (g.cozy.cookie.packed || performance.now() < motion.givingUntil)
@@ -568,6 +582,7 @@ function connect(server: string, hello: object) {
           : [],
         picnic,
         picnicPourAt: Number.isFinite(m.picnicPourAt) ? m.picnicPourAt : 0,
+        picnicWork: m.picnicWork ?? {},
         picnicTasted: { host: m.picnicTasted?.host === true, guest: m.picnicTasted?.guest === true },
         garden,
         postcardWalk,
@@ -810,6 +825,8 @@ export const useVisitsStore = create<Visits>((set, get) => ({
   chat: [],
   picnic: [false, false, false],
   picnicPourAt: 0,
+  picnicWork: {},
+  showResume: false,
   picnicTasted: {},
   garden: [false, false, false],
   postcardWalk: null,
@@ -1174,6 +1191,18 @@ export function useVisitLifecycle() {
         transmit({ type: "gesture", kind: s.gesture.kind });
     });
     addEventListener("pagehide", stopVoiceCall);
+    let hiddenAt: number | null = null;
+    function showReturnStep() {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = visitTime();
+        return;
+      }
+      const visit = useVisitsStore.getState();
+      if (hiddenAt !== null && visitTime() - hiddenAt >= 5000 && visit.status === "online" && hasResumeStep(visit))
+        useVisitsStore.setState({ showResume: true });
+      hiddenAt = null;
+    }
+    document.addEventListener("visibilitychange", showReturnStep);
     const offPresence = useVisitsStore.subscribe((state, previous) => {
       if (state.role && previous.players.some((p) => p.id !== state.role && p.connected) &&
         !state.players.some((p) => p.id !== state.role && p.connected)) pauseVoiceCall();
@@ -1182,6 +1211,7 @@ export function useVisitLifecycle() {
       off();
       offPresence();
       removeEventListener("pagehide", stopVoiceCall);
+      document.removeEventListener("visibilitychange", showReturnStep);
     };
   }, []);
 }

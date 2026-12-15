@@ -113,6 +113,7 @@ export function hideDashActor(snapshot, round, viewer) {
   return {
     ...snapshot, ...VILLAGE_SPAWN, area: "hidden", speed: 0, yaw: 0,
     holding: null, tool: null, gesture: { id: 0, kind: "wave" },
+    ...("destination" in snapshot && { destination: null }),
   };
 }
 

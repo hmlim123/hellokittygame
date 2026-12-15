@@ -98,6 +98,7 @@ def play_cafe_menu(host, guest, results, voice):
         expect(button(panel, 'Serve our picnic')).to_be_in_viewport()
     tap(host, nancy, 'Serve our picnic')
     phase('toast')
+    expect(guest.get_by_text('Nancy poured the tea.', exact=True)).to_be_visible()
     if voice:
         for page, _ in pairs:
             expect(page.get_by_text('Voice connected', exact=True)).to_be_visible()
@@ -1244,7 +1245,7 @@ def play_detail_activities(host, guest, ready, results):
     for page, character in [(host,'kitty'),(guest,'melody')]:
         page.wait_for_function("character => document.querySelector('#stage canvas')?.dataset.homeCharacter === character && !document.querySelector('#openWardrobe').disabled",
             arg=character,timeout=60000)
-    tap(host,host.get_by_role('button',name='Escape Room · Keepsake box',exact=True))
+    tap(host,host.get_by_role('button',name='Open the keepsake box',exact=True))
     tap(guest,button(box(guest),'Accept box puzzle'))
     for page, label in [(host,'sofa note'),(guest,'kitchen note')]:
         tap(page,button(box(page),'Walk to '+label))
@@ -1579,7 +1580,12 @@ def play_village_events(host, guest, results):
         select(host, 'Guest pastry', food)
         select(host, 'Guest drink', drink)
         tap(host, 'Pack the festival tray')
-        tap(guest, 'Serve ' + guest_name)
+        if guest_name == 'Hazel':
+            guest.bring_to_front()
+            guest.locator('button.village-context', has_text='Serve the guest').tap(timeout=30000)
+            expect(host.locator('.visit-partner-update')).to_have_text('Melody served the festival guest.')
+        else:
+            tap(guest, 'Serve ' + guest_name)
     guest.bring_to_front()
     wide = guest.get_by_role('button', name='Wide view', exact=True)
     wide.tap()
@@ -1603,11 +1609,22 @@ def play_village_events(host, guest, results):
     open_project(host, 'Garden-to-table picnic')
     tap(host, 'Start a garden picnic')
     open_project(guest, 'Garden-to-table picnic')
-    for page, crop in [(guest, 'mint'), (host, 'blueberry')]:
+    host.bring_to_front()
+    dock(host).get_by_role('button', name='Walk to Pip’s garden', exact=True).tap()
+    guest.bring_to_front()
+    expect(guest.get_by_text('Nancy is heading to Pip’s garden.', exact=True)).to_be_visible()
+    guest.get_by_role('button', name='Walk there too', exact=True).tap()
+    for page, crop in [(host, 'blueberry'), (guest, 'mint')]:
         station(page, 'Pip’s garden', 'Plant the seeds')
         select(page, 'Choose seeds', crop)
         tap(page, 'Plant the seeds')
-        tap(page, 'Water my bed')
+        if page == guest:
+            guest.reload()
+            visit = guest.get_by_role('dialog', name='Private village visits', exact=True)
+            expect(visit.get_by_text('Your seeds are planted. Water your bed in Pip’s garden.', exact=True)).to_be_visible(timeout=45000)
+            visit.get_by_role('button', name='Resume garden picnic', exact=True).tap()
+        page.locator('button.village-context', has_text='Water together').tap(timeout=30000)
+    expect(host.locator('.visit-partner-update')).to_have_text('Melody watered their garden bed.')
     for page in [guest, host]:
         tap(page, 'Pick my crop')
     for page, recipe, action in [(guest, 'iced', 'Brew our herbs'), (host, 'shortcake', 'Bake our berries')]:

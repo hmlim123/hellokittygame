@@ -170,6 +170,7 @@ export function VillageBaking() {
     return Math.hypot(s.position.x - spot.x, s.position.z - spot.z) <= 0.3;
   });
   const workshop = useCafeWorkshop();
+  const withMomo = practice && workshop.key === "practice:momo";
   const rehearsal = workshop.rehearsal;
   const rehearsing = useDeadline(rehearsal ? rehearsal.at + CAFE_ACTIONS[rehearsal.action].seconds * 1000 : 0);
   const action = practice ? rehearsing ? rehearsal?.action : undefined : busy ? moment?.action : undefined;
@@ -181,6 +182,19 @@ export function VillageBaking() {
   const here = practice ? practiceHere : sharedHere;
   const ownTurn = practice || role === actor;
   const available = here && !route && (practice || (status === "online" && !!partner));
+  const momoTurn = withMomo && stage === "decorate";
+  useEffect(() => {
+    if (!momoTurn || !available || rehearsing) return;
+    const timer = setTimeout(() => {
+      const cafe = useCafeWorkshop.getState();
+      if (cafe.draft.cuts < CAFE_COOKIES.length) cafe.prepare({ cuts: CAFE_COOKIES.length }, "decorate");
+      else {
+        cafe.prepare({ iced: CAFE_COOKIES.length });
+        cafe.rehearse("decorate");
+      }
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [momoTurn, available, rehearsing, workshop.draft.cuts]);
   const [pendingUntil, pending] = useState(0);
   const sending = useDeadline(pendingUntil);
   const busyTurn = practice ? rehearsing : busy || sending;
@@ -224,7 +238,8 @@ export function VillageBaking() {
         {!practice && status !== "online" ? "Waiting for your visit to reconnect."
           : route ? "Walking to your café spot."
           : !here ? "Walk to your marked spot to begin."
-          : moving ? `${practice ? "Your character is" : CAFE_ACTIONS[moving].actor === "host" ? "Nancy is" : "Melody is"} ${ACTIVE_TEXT[moving]}`
+          : moving ? `${withMomo && moving === "decorate" ? "Momo is" : practice ? "Your character is" : CAFE_ACTIONS[moving].actor === "host" ? "Nancy is" : "Melody is"} ${ACTIVE_TEXT[moving]}`
+          : momoTurn ? "Momo is cutting and decorating the cookies. You’ll take over at the oven."
           : stage === "served" ? SERVED
           : !practice && !partner ? "Waiting for your partner at the counter."
           : practice ? PRACTICE_TEXT[stage] : ownTurn ? `Your turn · ${YOUR_TURN[stage]}` : WAIT_FOR[stage]}
@@ -236,22 +251,22 @@ export function VillageBaking() {
   return (
     <section className="village-food cafe-workshop" aria-label="Bake together at the café" data-phase={shown}>
       <div className="village-food-heading">
-        <h2>{practice ? "Baking practice" : "Bake together"}</h2>
+        <h2>{withMomo ? "Baking with Momo" : practice ? "Baking practice" : "Bake together"}</h2>
         <CafeCameraButton />
       </div>
       {caption && <StageCaption signal={caption.startsWith("Golden cookies")}>{caption}</StageCaption>}
-      {ownTurn && (available || (stage === "mix" && !practice)) && stage !== "served" && !moving
-        ? <CafeRecipeStep key={stage} stage={stage} practice={practice} details={details}
+      {ownTurn && !momoTurn && (available || (stage === "mix" && !practice)) && stage !== "served" && !moving
+        ? <CafeRecipeStep key={stage} stage={stage} practice={practice} withMomo={withMomo} details={details}
           disabled={!available || busyTurn} commit={commit} />
         : <>
           <ActivitySheet>
             {details}
             {!practice && !partner && here && stage !== "served" && <button
-              onClick={() => openVillageBaking("practice")}>Practice this recipe</button>}
+              onClick={() => openVillageBaking("practice", true)}>Practice with Momo</button>}
           </ActivitySheet>
           <ActivityDock>
             {!here && !route && <button className="primary" disabled={!practice && status !== "online"}
-              onClick={() => openVillageBaking(practice ? "practice" : "shared")}>Walk to the café counter</button>}
+              onClick={() => openVillageBaking(practice ? "practice" : "shared", withMomo)}>Walk to the café counter</button>}
             {stage === "served" && !moving && <>
               {ownTurn && <button onClick={() => workshop.newBatch(practice ? undefined : moment?.at)}>Bake another batch</button>}
               <button className="primary" onClick={toPicnic}>Walk to the picnic</button>
@@ -262,16 +277,17 @@ export function VillageBaking() {
   );
 }
 
-function CafeRecipeStep({ stage, practice, disabled, commit, details }: {
+function CafeRecipeStep({ stage, practice, withMomo, disabled, commit, details }: {
   details: ReactNode;
   stage: Exclude<CafePhase, "served">;
   practice: boolean;
+  withMomo: boolean;
   disabled: boolean;
   commit(): void;
 }) {
   const { draft, prepare } = useCafeWorkshop();
   const [wrongIcing, setWrongIcing] = useState(false);
-  const warming = useDeadline(draft.ovenAt === null ? 0 : draft.ovenAt + CAFE_OVEN_MS);
+  const warming = useDeadline(draft.ovenAt === null ? 0 : draft.ovenAt + CAFE_OVEN_MS - draft.ovenHeat);
   useEffect(() => {
     if (stage === "ready" && draft.ovenAt !== null && !warming && !draft.trayOut)
       playActivitySound("oven");
@@ -286,7 +302,7 @@ function CafeRecipeStep({ stage, practice, disabled, commit, details }: {
             playActivitySound("stir");
             prepare({ stirs: draft.stirs + 1 }, "stir");
           }]
-          : ["The dough is smooth.", practice ? "Pass the dough" : "Pass the dough to Melody", commit];
+          : ["The dough is smooth.", withMomo ? "Pass the dough to Momo" : practice ? "Pass the dough" : "Pass the dough to Melody", commit];
     return <RecipeAction details={details} instruction={instruction} label={label} action={action} disabled={disabled} />;
   }
   if (stage === "decorate") {
@@ -316,16 +332,22 @@ function CafeRecipeStep({ stage, practice, disabled, commit, details }: {
     return <RecipeAction details={details} instruction="The cookie tray is ready."
       label={practice ? "Pass the tray" : "Pass the tray to Nancy"} action={commit} disabled={disabled} />;
   }
-  if (draft.ovenAt === null) return <RecipeAction details={details} instruction="Put the decorated tray in the oven."
-    label="Slide the tray into the oven" action={() => {
+  if (draft.ovenAt === null && !draft.trayOut) return <RecipeAction details={details}
+    instruction={draft.ovenHeat ? "Momo says the edges are still pale. A little longer will turn them golden." : "Put the decorated tray in the oven."}
+    label={draft.ovenHeat ? "Put the tray back" : "Slide the tray into the oven"} action={() => {
       prepare({ ovenAt: visitTime() }, "present");
       if (!practice) useVisitsStore.getState().showCafeOven("warming");
     }} disabled={disabled} />;
-  if (!draft.trayOut) return <RecipeAction details={details} instruction={warming ? "The oven is warming the cookies." : "The cookies are golden."}
+  if (!draft.trayOut) return <RecipeAction details={details}
+    instruction={warming ? withMomo ? "Momo says to watch for golden edges. You can pull the tray to check." : "The oven is warming the cookies." : "The cookies are golden."}
     label="Take the tray out" action={() => {
-      prepare({ trayOut: true }, "present");
-      if (!practice) useVisitsStore.getState().showCafeOven("out");
-    }} disabled={disabled || warming} />;
+      const heat = draft.ovenHeat + Math.max(0, visitTime() - (draft.ovenAt ?? visitTime()));
+      if (withMomo && heat < CAFE_OVEN_MS) prepare({ ovenAt: null, ovenHeat: Math.max(1, heat) }, "present");
+      else {
+        prepare({ trayOut: true }, "present");
+        if (!practice) useVisitsStore.getState().showCafeOven("out");
+      }
+    }} disabled={disabled || (warming && !withMomo)} />;
   return <RecipeAction details={details} instruction="The cookies are ready to serve."
     label="Bring cookies to the picnic" action={commit} disabled={disabled} />;
 }

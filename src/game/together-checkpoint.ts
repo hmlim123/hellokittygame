@@ -34,6 +34,11 @@ export function useTogetherCheckpoint(visit: Visit) {
   return saved && saved.scope === scope(visit) ? saved.kind : null;
 }
 
+export function currentTogetherCheckpoint(visit: Visit) {
+  const saved = useCheckpoint.getState().saved;
+  return saved && saved.scope === scope(visit) ? saved.kind : null;
+}
+
 export function rememberTogetherActivity(visit: Visit, kind: Activity, outingId?: string) {
   const id = scope(visit);
   if (!id) return;

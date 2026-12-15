@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { isBakeActive } from "../../shared/bake-carry.mjs";
+import { isBakeActive, ovenBaker, serviceCounter, serviceSeat, trayDecorator } from "../../shared/bake-carry.mjs";
 import { isHideDashActive } from "../../shared/hide-dash.mjs";
 import { useGameStore } from "../game/store";
 import { openPicnicOuting, useOutingUI } from "../game/picnic-outing";
@@ -9,7 +9,8 @@ import { openVillageAlbum } from "../game/village-album-entry";
 import { useVillageAlbum } from "../game/village-album";
 import { openVillageBaking, useVillageMotion } from "../game/village-motion";
 import { VILLAGE_PICNIC } from "../game/village";
-import { useVisitsStore, villagePartner } from "../game/visits";
+import { useVisitsStore, villagePartner, visitPartnerName } from "../game/visits";
+import { useVillageProjects } from "../game/village-projects";
 
 export function PlayTogetherCard({ children }: { children: ReactNode }) {
   return <div className="play-together-card" role="group" aria-label="Play together">
@@ -36,15 +37,17 @@ const resumeNames = {
   outing: "picnic outing",
 };
 
-export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolean }) {
+export function ResumeTogether({ inVisitPanel = false, afterReconnect = false }: { inVisitPanel?: boolean; afterReconnect?: boolean }) {
   const visit = useVisitsStore(useShallow((s) => ({
     server: s.server, roomId: s.roomId, role: s.role, status: s.status,
     bakeCarry: s.bakeCarry, hideDash: s.hideDash, keepsakeBox: s.keepsakeBox,
+    showResume: s.showResume,
+    pause: s.activityBreak,
     picnic: s.picnic, together: s.together,
     available: s.togetherAvailable, outing: s.outing, outingsAvailable: s.outingsAvailable,
     benchOccupied: !!(s.benchTea?.seated.host || s.benchTea?.seated.guest),
     partnerInVillage: !!villagePartner(s),
-    partnerName: s.players.find((p) => p.id !== s.role)?.name || "your partner",
+    partnerName: s.players.filter((p) => p.id !== s.role).map(visitPartnerName)[0] || "your partner",
   })));
   const checkpoint = useTogetherCheckpoint(visit);
   const { status, bakeCarry, hideDash, keepsakeBox, picnic, together, partnerName } = visit;
@@ -53,40 +56,92 @@ export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolea
   const current = useVillageMotion((s) => s.picnic || s.pending === "picnic" ? "picnic" : s.baking ? "cafe" : null);
   const outingOpen = useOutingUI((s) => s.open);
   const albumOpen = useVillageAlbum((s) => !!s.active);
+  const project = useVillageProjects((s) => s.active);
+  const projects = useVillageProjects((s) => s.view);
+  const inVillage = useGameStore((s) => s.mode === "village");
+  if ((afterReconnect && (!visit.showResume || panel)) || (!afterReconnect && !inVisitPanel && visit.showResume)) return null;
+  const role = visit.role ?? "host";
+  const harvest = projects?.harvest;
+  const festival = projects?.festival;
+  const route = projects?.route;
+  const crop = harvest?.berriesBy === role ? "berries" : "herbs";
+  const gardenHint = harvest?.stage === "grow"
+    ? harvest.harvested[role] ? `Your crop is picked. Wait for ${partnerName}.`
+      : harvest.watered[role] ? "Your bed is watered. Check your crop in Pip’s garden."
+        : harvest.crops[crop] ? "Your seeds are planted. Water your bed in Pip’s garden."
+          : "Choose seeds for your bed in Pip’s garden."
+    : harvest?.stage === "cook" ? harvest.recipes[crop] ? `Your recipe is ready. Wait for ${partnerName}.` : "Make your recipe at the café."
+      : "Serve your garden menu at the picnic table.";
+  const projectResume = festival && festival.stage !== "done" && (project === "festival" || (!project && inVisitPanel && !checkpoint))
+    ? { project: "festival" as const, name: "festival", hint: festival.stage === "setup"
+      ? festival.menu && festival.decor ? "Your menu and lanterns are ready. Welcome the guests at the stall."
+        : festival.cook === role ? "Continue preparing the menu at the café." : "Continue setting up the plaza."
+      : festival.stage === "order" ? festival.packed ? "The tray is packed. Meet at the stall to serve the guest." : "Continue the current guest’s order at the stall."
+        : festival.stage === "toast" ? "Meet at the picnic table for the festival toast." : "Meet at the photo spot for your closing photo." }
+    : harvest && harvest.stage !== "done" && (project === "harvest" || (!project && inVisitPanel && !checkpoint))
+      ? { project: "harvest" as const, name: "garden picnic", hint: gardenHint }
+      : route && route.stage !== "done" && (project === "route" || (!project && inVisitPanel && !checkpoint))
+        ? { project: "route" as const, name: "delivery", hint: route.break ? "Your delivery is on a break. Get ready together to continue."
+          : route.stage === "pickup" ? "The basket is waiting at the start of your route."
+            : route.stage === "unpack" ? "The basket is at the picnic table. Unpack it together."
+              : route.waypoint ? `Continue to ${route.waypoint.label}.` : "Check the map for the next delivery stop." }
+        : null;
+  const dismiss = () => useVisitsStore.setState({ showResume: false });
   const round = bakeCarry && isBakeActive(bakeCarry) ? {
-    name: "café order", selector: ".bake-carry",
+    name: bakeCarry.guided ? "picnic" : "café order", selector: ".bake-carry",
+    point: ["recipe", "oven", "finish-tray", "lift"].includes(bakeCarry.phase) ? serviceCounter(role) :
+      ["serve", "toast", "close-picnic"].includes(bakeCarry.phase) ? serviceSeat(role) : null,
     hint: {
-      menu: "Agree on the cookies and tea.",
-      "finish-tray": "Finish the tray with your partner.",
-      "close-picnic": "Pack the leftovers and finish the picnic.",
-      recipe: "Return to the counter and finish the recipe.",
-      oven: "Your recipe is ready for the oven.",
-      lift: "Return to the counter and lift the tray together.",
-      carry: "Meet at the tray and finish carrying it to the picnic.",
-      serve: "Match your place settings to the picture card.",
-      toast: "Your place settings are ready. Raise your cups together.",
+      menu: bakeCarry.menu?.ready?.[role] ? `Your menu choice is saved. Wait for ${partnerName} to choose.` : "Choose the cookies and tea together.",
+      "finish-tray": role === trayDecorator(bakeCarry) ? "Finish the cookies on the cooling tray." : `The tray is cooling. Wait for ${partnerName} to finish the cookies.`,
+      "close-picnic": bakeCarry.menu?.packed ? "The leftovers are packed. Finish the picnic together." : "Pack the leftovers at the picnic table.",
+      recipe: "Your recipe progress is saved at the café counter.",
+      oven: bakeCarry.ovenAt ? "Your cookies are in the oven at the café."
+        : role === ovenBaker(bakeCarry) ? "Your dough is ready. Put the tray in the café oven." : "Get the cooling tray ready at the café.",
+      lift: "Your tray is ready at the café. Take your side of it.",
+      carry: bakeCarry.dropped ? "Pick up the tray where it tipped." : "Continue carrying the tray from where you stopped.",
+      serve: bakeCarry.guided ? "Take your seats and serve the cookies and tea." : "Match your place settings to the picture card.",
+      toast: bakeCarry.cheers[role] ? `Your cup is raised. Wait for ${partnerName}.` : "Your tea is ready. Raise your cup at the picnic table.",
     }[bakeCarry.phase as "menu" | "recipe" | "oven" | "finish-tray" | "lift" | "carry" | "serve" | "toast" | "close-picnic"],
   } : isHideDashActive(hideDash) ? {
-    name: "Hide & Dash", selector: ".hide-dash",
+    name: "Hide & Dash", selector: ".hide-dash", point: null,
     hint: hideDash?.phase === "chase" ? "The ribbon chase is underway." :
       hideDash?.hider === visit.role ? "You’re the hider." : "You’re the seeker.",
   } : keepsakeBox && ["locks", "cords", "opening"].includes(keepsakeBox.phase) ? {
-    name: "keepsake box", selector: ".keepsake-box",
-    hint: keepsakeBox.phase === "locks" ? "Return to your clue and lock." : "Return to the cords together.",
+    name: "keepsake box", selector: ".keepsake-box", point: null,
+    hint: keepsakeBox.phase === "locks" ? keepsakeBox.solved[role] ? `Your lock is open. Wait for ${partnerName}.`
+      : keepsakeBox.read[role] ? "Your clue is saved. Return to your lock." : "Find the note with your partner’s clue." : "Return to the cords together.",
   } : null;
   if (round) {
-    if (!inVisitPanel || status !== "online") return null;
-    return <PlayTogetherCard>
-      <p>{round.hint}</p>
+    if (!(inVisitPanel || afterReconnect) || status !== "online") return null;
+    const summary = <>
+      <p>{visit.pause ? "Your activity is on a break. Get ready together to continue." : round.hint}</p>
       <button className="primary" disabled={!ready} onClick={() => {
+        dismiss();
         useGameStore.getState().closePanel();
+        if (round.point && !visit.pause) useVillageMotion.getState().walkTo(round.point);
         requestAnimationFrame(() => document.querySelector<HTMLElement>(`.visit-rounds > ${round.selector}, main > ${round.selector}`)?.focus());
       }}>Resume {round.name}</button>
-    </PlayTogetherCard>;
+      {afterReconnect && <button className="resume-dismiss" onClick={dismiss}>Dismiss</button>}
+    </>;
+    return inVisitPanel ? <PlayTogetherCard>{summary}</PlayTogetherCard> : <div className="visit-resume-notice">{summary}</div>;
+  }
+  if (projectResume && (inVisitPanel || afterReconnect) && status === "online" && inVillage) {
+    const summary = <>
+      <p>{projectResume.hint}</p>
+      <button className="primary" disabled={!ready} onClick={() => {
+        dismiss();
+        useGameStore.getState().closePanel();
+        if (project !== projectResume.project) useVillageProjects.getState().open(projectResume.project);
+        requestAnimationFrame(() => document.querySelector<HTMLElement>(".village-projects h2")?.focus());
+      }}>Resume {projectResume.name}</button>
+      {afterReconnect && <button className="resume-dismiss" onClick={dismiss}>Dismiss</button>}
+    </>;
+    return inVisitPanel ? <PlayTogetherCard>{summary}</PlayTogetherCard> : <div className="visit-resume-notice">{summary}</div>;
   }
   if ([bakeCarry?.phase, hideDash?.phase, keepsakeBox?.phase].includes("invite")) return null;
   if (checkpoint === "outing" && (!visit.outing || visit.outing.id !== savedOutingId(visit) || (!inVisitPanel && outingOpen))) return null;
-  if (!checkpoint || (!inVisitPanel && (panel || checkpoint === current || (checkpoint === "album" && albumOpen)))) return null;
+  if (!checkpoint || (!inVisitPanel && (panel || (!afterReconnect && (checkpoint === current || (checkpoint === "album" && albumOpen)))))) return null;
   const hint = status !== "online" ? "Reconnecting to your village…" : checkpoint === "picnic"
     ? picnic.every(Boolean) ? `Tea is ready. Sit with ${partnerName}, then tap Cheers.`
       : !picnic[0] ? "The table is ready for a cloth."
@@ -109,7 +164,9 @@ export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolea
       : status === "online" && needsPartner ? `Wait for ${partnerName} to return to the village.` : hint}</p>
     <button className="activity-resume primary" disabled={status !== "online" || !available || !ready || pendingBench || needsPartner}
       onClick={() => {
+        dismiss();
         useGameStore.getState().closePanel();
+        if (afterReconnect && checkpoint === current) return;
         const resume = () => {
           if (checkpoint === "cafe") openVillageBaking();
           if (checkpoint === "picnic") useVillageMotion.getState().walkTo(VILLAGE_PICNIC, "picnic");
@@ -132,6 +189,7 @@ export function ResumeTogether({ inVisitPanel = false }: { inVisitPanel?: boolea
         });
         game.setMode("village");
       }}>Resume {resumeNames[checkpoint]}</button>
+    {afterReconnect && <button className="resume-dismiss" onClick={dismiss}>Dismiss</button>}
   </>;
-  return inVisitPanel ? <PlayTogetherCard>{body}</PlayTogetherCard> : <div className="play-together-resume">{body}</div>;
+  return inVisitPanel ? <PlayTogetherCard>{body}</PlayTogetherCard> : <div className={afterReconnect ? "visit-resume-notice" : "play-together-resume"}>{body}</div>;
 }

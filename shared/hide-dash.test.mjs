@@ -42,11 +42,12 @@ test("hiding masks the real pose across both areas and unlocks only the correct 
   const inside = { ...packHousePoint(HOUSE_EXIT), area: "home" };
   assert.equal(hideDashAllowsMove(round, room.host, inside), true);
   assert.equal(hideDashAllowsMove(round, room.guest, inside), false);
-  room.host = { ...room.host, ...inside, holding: "parcel", gesture: { id: 81, kind: "dance" } };
+  room.host = { ...room.host, ...inside, destination: "home", holding: "parcel", gesture: { id: 81, kind: "dance" } };
   const masked = hideDashActor(room.host, round, "guest");
   assert.equal(masked.area, "hidden");
   assert.notEqual(masked.x, room.host.x);
   assert.equal(masked.holding, null);
+  assert.equal(masked.destination, null);
   assert.deepEqual(masked.gesture, { id: 0, kind: "wave" });
   assert.equal(hideDashActor(room.host, round, "host"), room.host);
   const search = advanceHideDash(round, room, 31000);

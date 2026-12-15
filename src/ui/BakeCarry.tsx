@@ -14,7 +14,7 @@ import { useGameStore } from "../game/store";
 import { useVillageMotion } from "../game/village-motion";
 import { VILLAGE_PICNIC } from "../game/village";
 import { visitTime } from "../game/visit-clock";
-import { useWorkCaption, type VillageWork } from "../game/village-work";
+import { useWorkCaption, WORK_CAPTION_MS, type VillageWork } from "../game/village-work";
 import { useVisitsStore, visitPartnerName } from "../game/visits";
 import "./bake-carry.css";
 
@@ -80,7 +80,7 @@ export function BakeCarryHUD() {
   const partner = role === "host" ? "guest" : "host";
   const friendName = friend?.name ?? (role === "host" ? "My Melody" : "Nancy");
   const work = round?.work?.[partner] as VillageWork | undefined;
-  const workCaption = useWorkCaption(online ? work : null, friendName);
+  const workCaption = useWorkCaption(online ? work : null, friendName, undefined, WORK_CAPTION_MS);
   const previousRound = useRef<typeof round>(null);
   useEffect(() => {
     const previous = previousRound.current;
@@ -352,7 +352,7 @@ export function BakeCarryHUD() {
       {(primary || pause || menuStep.cue || guidedCue) && <ActivityDock
         progress={{ value: Math.max(0, phases.indexOf(round.phase)), total: phases.length - 1, label: "Café challenge progress" }}
         cue={pause ? undefined : guidedCue || menuStep.cue || ovenCue || (round.phase === "recipe" ? `${round.step} of 6 added` : undefined)}>{pause ? <RoomBreakButton kind="bake-carry" round={round.round} /> : primary}</ActivityDock>}
-      {village && !pause && isBakeActive(round) && <StageCaption signal={pullNow} work={!!workCaption}>{workCaption || caption || ovenCue}</StageCaption>}
+      {village && !pause && isBakeActive(round) && <StageCaption signal={pullNow} work={!!workCaption && !pullNow}>{pullNow ? ovenCue : caption || workCaption || ovenCue}</StageCaption>}
     </section>
   );
 }

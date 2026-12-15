@@ -87,7 +87,7 @@ const hasIcing = (value) => typeof value === "string" && Object.hasOwn(BAKING_IC
 const worked = (round, actor, kind, at) => ({
   ...round, work: { ...round.work, [actor]: { kind, at } },
 });
-const workKinds = ["mix", "oven", "tray", "icing", "pull"];
+const workKinds = ["mix", "oven", "tray", "icing", "pull", "serve"];
 export const picnicGuideAvailable = (room) => room.host?.picnicGuideReady === true && room.guest?.picnicGuideReady === true;
 export const cafeMenuAvailable = (room) => room.host?.cafeMenuReady === true && room.guest?.cafeMenuReady === true;
 export const bakeJobsAvailable = (room) => room.host?.workReady === true && room.guest?.workReady === true;
@@ -356,10 +356,10 @@ export function playBakeCarry(round, room, role, message, now) {
       return { ...round, tableMisses: { ...round.tableMisses, [role]: Math.min(99, round.tableMisses[role] + 1) } };
     if (round.guided) {
       if (!withinBoth(room, serviceSeat, 0.46)) return round;
-      return { ...round, served: both(true), pours: { host: now, guest: now + 280 }, phase: "toast" };
+      return worked({ ...round, served: both(true), pours: { host: now, guest: now + 280 }, phase: "toast" }, role, "serve", now);
     }
     const served = { ...round.served, [role]: true };
-    return { ...round, served, pours: { ...round.pours, [role]: now }, phase: served.host && served.guest ? "toast" : "serve" };
+    return worked({ ...round, served, pours: { ...round.pours, [role]: now }, phase: served.host && served.guest ? "toast" : "serve" }, role, "serve", now);
   }
   if (["done", "close-picnic"].includes(round.phase) && action === "taste" && !round.tasted?.[role] &&
       atServiceSpot(room[role], serviceSeat(role), 0.46)) {

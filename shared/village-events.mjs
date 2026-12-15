@@ -309,7 +309,7 @@ export function updateVillageEvent(state, role, input, { room, now }) {
   const work = input.action === "festival-pack" && !next.packed ? null : visibleWork[input.action];
   return {
     ...state, [kind]: next, revision: state.revision + 1,
-    ...(work ? { eventWork: { ...state.eventWork, [role]: { kind: work, at: now } } } : {}),
+    ...(work ? { eventWork: { ...state.eventWork, [role]: { kind: work, at: now, action: input.action } } } : {}),
     ...(input.action === "festival-upload" ? {
       lastFestival: { theme: next.theme, number: next.number, at: now, image: input.image },
     } : {}),

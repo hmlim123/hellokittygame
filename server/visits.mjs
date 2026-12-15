@@ -63,6 +63,7 @@ export function createVisitService({
           yaw: a.yaw,
           speed: a.speed,
           area: a.area,
+          destination: a.destination ?? null,
           holding: a.holding || null,
           outingId: a.outingId ?? null,
           tool: a.tool || null,
@@ -80,6 +81,7 @@ export function createVisitService({
     activityBreak: activeRoomBreak(room),
     activityBreakAvailable: true,
     picnicPourAt: room.picnicPourAt ?? 0,
+    picnicWork: room.picnicWork ?? {},
     picnicTasted: room.picnicTasted ?? {},
     outing: outingView(room.outing),
     outingsAvailable: [room.host, room.guest].every((p) => p?.outingsReady === true && p.socket?.readyState === 1),
@@ -227,6 +229,7 @@ export function createVisitService({
           bakeCarry: restoreBakeCarry(r.bakeCarry),
           activityBreak: r.activityBreak ?? null,
           picnicPourAt: r.picnicPourAt ?? 0,
+          picnicWork: r.picnicWork ?? {},
           picnicTasted: r.picnicTasted ?? {},
           villageMarket: restoreVillageMarket(r.villageMarket),
         });
