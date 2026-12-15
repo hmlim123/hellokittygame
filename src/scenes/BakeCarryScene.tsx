@@ -1,8 +1,9 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
+import { useShallow } from "zustand/react/shallow";
 import { Group, MathUtils, Shape, Vector3 } from "three";
 import { CAFE_MENU_RECIPES } from "../../shared/cafe-menu.mjs";
-import { banquetAtTable, isBakeActive, ovenBaker, ovenHeat, routeStop } from "../../shared/bake-carry.mjs";
+import { banquetAtTable, CAFE_AWNING, isBakeActive, ovenBaker, ovenHeat, routeStop, trayDecorator } from "../../shared/bake-carry.mjs";
 import { atVillageBakingSpot, useVillageMotion, walkToCafeOven, walkToPicnicChair } from "../game/village-motion";
 import { useVisitsStore } from "../game/visits";
 import { ICING_COLORS, WORK_HANDOFF_MS } from "../game/village-work";
@@ -283,7 +284,26 @@ export function BakeCarryScene() {
   const icingAt = round.guided && recipe === "lemon" && round.phase === "lift" && glaze?.kind === "icing" ? glaze.at : 0;
   const dessert = { shape, cocoa, sundae, icingAt, iced: !round.guided || round.phase !== "finish-tray" || !!icing };
   const route = routeStop(round);
+  const shade = !!(round.shelter?.packed.host && round.shelter?.packed.guest);
+  const covered = round.shelter?.underCover;
+  const cupsAway = !!round.shelter?.packed[trayDecorator(round)] && !covered;
+  const trayAway = !!round.shelter?.packed[ovenBaker(round)] && !covered;
   return <>
+    {round.shelter && <group position={[CAFE_AWNING.x, 0, CAFE_AWNING.z]}>
+      {Array.from({ length: 7 }, (_, i) => <mesh key={i} position={[-1.5 + i * 0.5, 2.02, -0.64]} rotation={[-0.1, 0, 0]}>
+        <boxGeometry args={[0.51, 0.1, 2.55]} /><meshStandardMaterial color={i % 2 ? "#faf0e4" : "#ce8ea5"} />
+      </mesh>)}
+      {[-1.57, 1.57].map((x) => <mesh key={x} position={[x, 0.95, 0.56]}>
+        <cylinderGeometry args={[0.057, 0.072, 1.9, 10]} /><meshStandardMaterial color="#a37a65" />
+      </mesh>)}
+      {shade && <>
+        {[-0.89, 0.89].map((x, i) => <group key={x}>
+          <mesh position={[x, 0.26, 0]}><boxGeometry args={[0.14, 0.53, 0.8]} /><meshStandardMaterial color="#c5a58c" /></mesh>
+          <mesh position={[x, 0.075, -1.16]}><boxGeometry args={[0.72, 0.15, 0.64]} /><meshStandardMaterial color={i ? "#c8add6" : "#eab5c1"} /></mesh>
+        </group>)}
+        <Html center position={[0, 1.55, 0]} zIndexRange={[4, 1]}><span className="banquet-world-label">Café awning</span></Html>
+      </>}
+    </group>}
     {round.phase === "recipe" && <MixingBowl step={round.step} />}
     {round.phase === "oven" && <Oven />}
     {round.phase === "oven" && round.trayReady && <Tray lifted={false} cooling icing={icing} />}
@@ -305,7 +325,7 @@ export function BakeCarryScene() {
       </Html>
     </group>}
     {banquetAtTable(round) && (
-      <group position={[-5.5, 0.652, 5.8]} onClick={(event) => {
+      <group position={shade ? [CAFE_AWNING.x, 0.652, CAFE_AWNING.z] : [-5.5, 0.652, 5.8]} onClick={(event) => {
         if (event.delta >= 8 || round.phase === "done") return;
         event.stopPropagation();
         walkToPicnicChair();
@@ -314,7 +334,7 @@ export function BakeCarryScene() {
           <boxGeometry args={[2.56, 0.036, 1.38]} />
           <meshStandardMaterial color={round.order === "garden" ? "#f8f1cc" : round.order === "berry" ? "#f6dce6" : "#e7d4c7"} />
         </mesh>
-        {round.menu && <group position={[0, 0.066, 0.29]}>
+        {round.menu && !trayAway && <group position={[0, 0.066, 0.29]}>
           <mesh>
             <boxGeometry args={[1.12, 0.045, 0.42]} />
             <meshStandardMaterial color="#cb9d7b" />
@@ -333,15 +353,35 @@ export function BakeCarryScene() {
             <meshStandardMaterial color={i ? "#e9d6ec" : "#f9dac8"} />
           </mesh>
           {round.servedSettings?.[role] && <>
-            {round.tasted?.[role] ? <CookieCrumbs icing={icing} />
+            {!trayAway && (round.tasted?.[role] ? <CookieCrumbs icing={icing} />
               : <DessertSlide at={round.pours?.[role]} side={i ? 1 : -1}>
                 {sundae ? <Sundae /> : <Cookie kind={round.servedSettings[role].cookie as CookieKind} icing={icing} cocoa={cocoa} />}
-              </DessertSlide>}
-            <PicnicTea at={round.pours?.[role]} offset={offset} liftAt={round.toastAt} position={[0.34, 0, 0.13]}
-              color={teaColors[round.servedSettings[role].tea]} />
+              </DessertSlide>)}
+            {!cupsAway && <PicnicTea at={round.pours?.[role]} offset={offset} liftAt={round.toastAt} position={[0.34, 0, 0.13]}
+              color={teaColors[round.servedSettings[role].tea]} />}
           </>}
         </group>)}
       </group>
     )}
   </>;
+}
+
+export function ShelteredPicnicCarry({ role }: { role: "host" | "guest" }) {
+  const load = useVisitsStore(useShallow(({ bakeCarry: round }) =>
+    round?.shelter?.packed[role] && !round.shelter.underCover ? {
+      cups: role === trayDecorator(round), icing: round.icing as string | null,
+      shape: round.setting.cookie as CookieKind, tea: round.setting.tea as string,
+      filled: round.served[role], cocoa: round.menu?.recipe === "stars", sundae: round.menu?.batch === "sundae",
+    } : null));
+  if (!load) return null;
+  return <group position={[0, 0.73, 0.49]} scale={0.82}>
+    <mesh><boxGeometry args={[0.59, 0.06, 0.33]} /><meshStandardMaterial color="#b98976" /></mesh>
+    {[-0.14, 0.14].map((x) => <group key={x} position={[x, 0.036, 0]}>
+      {load.cups ? <group position={[0, 0.068, 0]}>
+        <mesh><cylinderGeometry args={[0.081, 0.063, 0.129, 18]} /><meshStandardMaterial color="#e9bfce" /></mesh>
+        {load.filled && <mesh position={[0, 0.067, 0]}><cylinderGeometry args={[0.066, 0.066, 0.008, 16]} />
+          <meshStandardMaterial color={teaColors[load.tea]} /></mesh>}
+      </group> : load.sundae ? <Sundae /> : <Cookie kind={load.shape} icing={load.icing ? ICING_COLORS[load.icing] : undefined} cocoa={load.cocoa} />}
+    </group>)}
+  </group>;
 }

@@ -18,7 +18,7 @@ type Channel = typeof AUDIO_CHANNELS[number]["id"];
 export type AudioOptions = Record<Channel, boolean>;
 type Area = "room" | "village" | "adventure";
 type Surface = "wood" | "rug" | "stone" | "grass";
-type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell" | "tumbler" | "keepsake" | "spill" | "plate" | "pour" | "crunch" | "sip" | "icing";
+type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell" | "tumbler" | "keepsake" | "spill" | "plate" | "pour" | "crunch" | "sip" | "icing" | "hide-start" | "seek-start" | "chase-start";
 
 const soundEvent = "kitty-activity-sound";
 const storageKey = "kitty-audio-options-v1";
@@ -173,6 +173,15 @@ export class CozyAudio extends RoomSound {
       this.note(784, 0.025, 0.72);
       this.note(1175, 0.013, 0.63, 0.02);
       this.note(988, 0.02, 0.76, 0.16);
+    } else if (cue === "hide-start") {
+      this.note(587, 0.025, 0.27);
+      this.note(392, 0.021, 0.35, 0.14);
+    } else if (cue === "seek-start") {
+      this.note(523, 0.025, 0.23);
+      this.note(784, 0.022, 0.33, 0.12);
+    } else if (cue === "chase-start") {
+      this.note(784, 0.031, 0.23);
+      this.note(1047, 0.026, 0.35, 0.10);
     } else if (cue === "plate") {
       this.note(415, 0.014, 0.12);
       this.note(1245, 0.009, 0.19, 0.023);
@@ -272,6 +281,13 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
       if (previous.hideDash?.phase === "chase" && state.hideDash?.result === "bell")
         sound.cue("bell");
       const sameVisit = state.roomId && state.roomId === previous.roomId && previous.status === "online";
+      const phase = state.hideDash?.phase;
+      if (sameVisit && state.role && phase !== previous.hideDash?.phase) {
+        const hider = state.role === state.hideDash?.hider;
+        if (phase === "hiding" && hider) sound.cue("hide-start");
+        else if (phase === "seeking" && !hider) sound.cue("seek-start");
+        else if (phase === "chase") sound.cue("chase-start");
+      }
       if (sameVisit) {
         if (state.picnicPourAt > previous.picnicPourAt) sound.cue("pour");
         else if (state.picnic.some((laid, index) => laid && !previous.picnic[index])) sound.cue("plate");

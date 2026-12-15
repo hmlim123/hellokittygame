@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { isBakeActive, ovenBaker, serviceCounter, serviceSeat, trayDecorator } from "../../shared/bake-carry.mjs";
+import { banquetSeat, isBakeActive, ovenBaker, serviceCounter, trayDecorator } from "../../shared/bake-carry.mjs";
 import { isHideDashActive } from "../../shared/hide-dash.mjs";
 import { useGameStore } from "../game/store";
 import { openPicnicOuting, useOutingUI } from "../game/picnic-outing";
@@ -67,7 +67,16 @@ export function ResumeTogether({ inVisitPanel = false, afterReconnect = false }:
   const festival = projects?.festival;
   const route = projects?.route;
   const crop = harvest?.berriesBy === role ? "berries" : "herbs";
-  const gardenHint = harvest?.stage === "grow"
+  const gardenPlan = harvest?.plan;
+  const readsCard = gardenPlan?.reader === role;
+  const watered = gardenPlan && harvest.watered[gardenPlan.reader === "host" ? "guest" : "host"];
+  const gardenHint = harvest?.stage === "done" ? "Taste the food and tea you made at the picnic table."
+    : harvest?.stage === "grow" && gardenPlan ? !gardenPlan.intent
+      ? readsCard ? "Read Pip’s card and choose what to grow." : `Wait for ${partnerName} to read Pip’s card.`
+      : !gardenPlan.bed ? readsCard ? "Share Pip’s clue about which bed to use." : "Choose a planting bed in Pip’s garden."
+        : watered ? "Your crop is growing. Check it with your partner in Pip’s garden." :
+          readsCard ? `Your seeds are planted. ${partnerName} can water the bed in Pip’s garden.` : "Your seeds are planted. Water your bed in Pip’s garden."
+    : harvest?.stage === "grow"
     ? harvest.harvested[role] ? `Your crop is picked. Wait for ${partnerName}.`
       : harvest.watered[role] ? "Your bed is watered. Check your crop in Pip’s garden."
         : harvest.crops[crop] ? "Your seeds are planted. Water your bed in Pip’s garden."
@@ -80,7 +89,7 @@ export function ResumeTogether({ inVisitPanel = false, afterReconnect = false }:
         : festival.cook === role ? "Continue preparing the menu at the café." : "Continue setting up the plaza."
       : festival.stage === "order" ? festival.packed ? "The tray is packed. Meet at the stall to serve the guest." : "Continue the current guest’s order at the stall."
         : festival.stage === "toast" ? "Meet at the picnic table for the festival toast." : "Meet at the photo spot for your closing photo." }
-    : harvest && harvest.stage !== "done" && (project === "harvest" || (!project && inVisitPanel && !checkpoint))
+    : harvest && (harvest.stage !== "done" || (harvest.plan && !harvest.tasted?.[role])) && (project === "harvest" || (!project && inVisitPanel && !checkpoint))
       ? { project: "harvest" as const, name: "garden picnic", hint: gardenHint }
       : route && route.stage !== "done" && (project === "route" || (!project && inVisitPanel && !checkpoint))
         ? { project: "route" as const, name: "delivery", hint: route.break ? "Your delivery is on a break. Get ready together to continue."
@@ -92,8 +101,12 @@ export function ResumeTogether({ inVisitPanel = false, afterReconnect = false }:
   const round = bakeCarry && isBakeActive(bakeCarry) ? {
     name: bakeCarry.guided ? "picnic" : "café order", selector: ".bake-carry",
     point: ["recipe", "oven", "finish-tray", "lift"].includes(bakeCarry.phase) ? serviceCounter(role) :
-      ["serve", "toast", "close-picnic"].includes(bakeCarry.phase) ? serviceSeat(role) : null,
-    hint: {
+      ["serve", "toast", "close-picnic"].includes(bakeCarry.phase) ? banquetSeat(bakeCarry, role) : null,
+    hint: bakeCarry.shelter && !bakeCarry.shelter.underCover
+      ? bakeCarry.shelter.packed.host && bakeCarry.shelter.packed.guest ? "Bring your part of the picnic under the café awning."
+        : bakeCarry.shelter.packed[role] ? `Your part is packed. Wait for ${partnerName}.`
+          : trayDecorator(bakeCarry) === role ? "Gather the cups from the picnic table." : "Pick up the tray from the picnic table."
+      : {
       menu: bakeCarry.menu?.ready?.[role] ? `Your menu choice is saved. Wait for ${partnerName} to choose.` : "Choose the cookies and tea together.",
       "finish-tray": role === trayDecorator(bakeCarry) ? "Finish the cookies on the cooling tray." : `The tray is cooling. Wait for ${partnerName} to finish the cookies.`,
       "close-picnic": bakeCarry.menu?.packed ? "The leftovers are packed. Finish the picnic together." : "Pack the leftovers at the picnic table.",

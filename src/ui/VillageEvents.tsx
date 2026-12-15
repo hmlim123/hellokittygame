@@ -3,6 +3,7 @@ import { ProjectDetails, ProjectPrimary } from "./VillageProjectControls";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CROPS, DELIVERY_ROUTES, EVENT_PLACES, FESTIVAL_LIGHTS, FESTIVAL_SIGNS, FESTIVALS, festivalPhotoPlace,
+  gardenCropName, gardenFlavor, gardenRecipeName, PLANTING_BEDS, PLANTING_CARD,
   GARDEN_RECIPES, ROUTE_LIMIT, deliveryElapsed,
 } from "../../shared/village-events.mjs";
 import { nearProject, projectStand } from "../../shared/village-projects.mjs";
@@ -14,6 +15,8 @@ import { useVillageProjects, type ProjectAction, type Seat } from "../game/villa
 import { outingThumbnail, villagePhoto } from "../game/village-together";
 import { StageCaption } from "./ActivityDock";
 import { Walk } from "./VillageProjectWalk";
+import { playActivitySound } from "../game/cozy-audio";
+import { useGameStore } from "../game/store";
 
 type Props = { view: VillageEvents; role: Seat; busy: boolean };
 const name = (role: Seat) => role === "host" ? "Nancy" : "Melody";
@@ -84,6 +87,7 @@ function FestivalRound({ festival: f, role, busy }: { festival: Festival; role: 
   if (f.stage === "photo") return <FestivalPhoto festival={f} busy={busy} role={role} />;
   if (f.stage === "toast") return <>
     <h3>Festival picnic toast</h3>
+    {f.reaction && <p role="status">{f.reaction}</p>}
     <p>Bring the festival special to the picnic table. Both players raise a cup before the photo.</p>
     <Station place={EVENT_PLACES.picnic} role={role}>
       {f.toast[role] ? <p role="status">Your cup is raised. Waiting for {name(other(role))}.</p> :
@@ -122,7 +126,9 @@ function FestivalRound({ festival: f, role, busy }: { festival: Festival; role: 
         </fieldset></ProjectDetails>
       </Station>}
     </> : <>
+      {f.reaction && <p role="status">{f.reaction}</p>}
       <p role="status">Guests served {f.served} of {config.guests.length}. {config.guests[f.served].name} is at the stall.</p>
+      {f.returning && <p>{config.guests[f.served].name} came back for a favorite.</p>}
       <Station place={EVENT_PLACES.stall} role={role}>
         {f.clue && <p className="project-clues">“{f.clue}”</p>}
         {f.packed ? chef ? <p>Tray ready. {name(other(role))} can serve it.</p> :
@@ -136,6 +142,7 @@ function FestivalRound({ festival: f, role, busy }: { festival: Festival; role: 
             </div>
             {f.correction && <p role="status">{f.correction === "both" ? "Check both choices again." : `The ${f.correction} needs a different choice.`}</p>}
             <ProjectPrimary disabled={busy} onClick={() => void act("festival-pack", { food, drink, order: f.served })}>Pack the festival tray</ProjectPrimary>
+            {f.returning && <button type="button" disabled={busy} onClick={() => void act("festival-sample", { food, drink, order: f.served })}>Offer a different pairing</button>}
           </fieldset></ProjectDetails> :
           f.clueShared ? null : <ProjectPrimary disabled={busy}
             onClick={() => void act("festival-share", { order: f.served })}>Share this order</ProjectPrimary>}
@@ -176,11 +183,66 @@ function FestivalPhoto({ festival: f, role, busy }: { festival: Festival; role: 
 function HarvestPanel({ view, role, busy }: Props) {
   const h = view.harvest;
   const partner = useVisitsStore((s) => !!villagePartner(s));
+  if (h && h.plan && (h.stage !== "done" || !h.tasted?.[role]))
+    return <PairedHarvest key={h.number} h={h} plan={h.plan} role={role} busy={busy} />;
   if (h && h.stage !== "done") return <HarvestRound key={h.number} h={h} role={role} busy={busy} />;
   return <>
-    <p>{h ? "Your picnic is served. The food will stay on the table until you start a new one." : "Choose a berry crop and an herb, water both beds, then turn your harvest into a picnic."}</p>
-    <ProjectPrimary disabled={busy || !partner}
-      onClick={() => void save({ action: "harvest-start" })}>{h ? "Plant another picnic" : "Start a garden picnic"}</ProjectPrimary>
+    <p>{h ? "Your picnic is served. The food will stay on the table until you start a new one." : "One of you reads Pip’s planting card and the other picks a bed. What grows becomes part of your picnic."}</p>
+    {h?.plan && h.tasted?.[role] && <p role="status">{gardenFlavor(h)}</p>}
+    {h?.plan && !h.tasted?.[other(role)] && <p>Waiting for {name(other(role))} to taste the picnic.</p>}
+    <ProjectPrimary disabled={busy || !partner || (!!h?.plan && !h.tasted?.[other(role)])}
+      onClick={() => void save({ action: "harvest-start", format: "paired" })}>{h ? "Plant another picnic" : "Start a garden picnic"}</ProjectPrimary>
+  </>;
+}
+
+function PairedHarvest({ h, plan, role, busy }: { h: Harvest; plan: NonNullable<Harvest["plan"]>; role: Seat; busy: boolean }) {
+  const reads = role === plan.reader;
+  const planter = other(plan.reader);
+  const ripeAt = h.ripeAt[planter];
+  const now = useEventTime(h.stage === "grow" && !!ripeAt);
+  const act = (action: string, fields: Record<string, string> = {}) => save({ action, number: h.number, ...fields });
+  const card = plan.intent && PLANTING_CARD[plan.intent];
+  const kind = role === h.berriesBy ? "berries" : "herbs";
+  const recipe = kind === "berries" ? h.crops.berries ? "topping" : "shortbread" : h.crops.herbs ? "hot" : "house";
+  const recipeAction = { topping: "Top the shortcake with berries", shortbread: "Plate the butter shortbread", hot: "Brew our garden tea", house: "Pour the house tea" }[recipe];
+  if (h.stage === "done") return <Station place={EVENT_PLACES.picnic} role={role}>
+    <p>{gardenRecipeName(h, "berries")} and {gardenRecipeName(h, "herbs")}</p>
+    <ProjectPrimary disabled={busy} onClick={async () => {
+      if (await act("harvest-taste")) {
+        playActivitySound(h.crops.berries ? "crunch" : "sip");
+        useGameStore.getState().react(h.crops.berries ? "softHappy" : "sip");
+      }
+    }}>Taste the garden picnic</ProjectPrimary>
+  </Station>;
+  if (h.stage === "serve") return <Station place={EVENT_PLACES.picnic} role={role}>
+    {h.served[role] ? <p role="status">Your part is on the table.</p> :
+      <ProjectPrimary disabled={busy} onClick={() => void act("harvest-serve")}>{kind === "berries" ? "Set out the pastry" : "Set out the cups"}</ProjectPrimary>}
+  </Station>;
+  if (h.stage === "cook") return <Station place={EVENT_PLACES.kitchen} role={role}>
+    {card && <p role="status">{gardenCropName(h)} is ready for the picnic.</p>}
+    {h.recipes[kind] ? <p role="status">Your recipe is ready. Waiting for {name(other(role))}.</p> :
+      <ProjectPrimary disabled={busy} onClick={() => void act("harvest-cook", { recipe })}>{recipeAction}</ProjectPrimary>}
+  </Station>;
+  const seconds = ripeAt ? Math.max(0, Math.ceil((ripeAt - now) / 1000)) : null;
+  return <>
+    <p>{name(plan.reader)} reads Pip’s card. {name(planter)} plants and waters.</p>
+    <Station place={EVENT_PLACES.garden} role={role}>
+      {!card ? reads ? <>
+        <p>Pip’s card says mint makes garden tea, and strawberries make a fresh topping. You have room for one crop.</p>
+        <button disabled={busy} onClick={() => void act("harvest-plan", { crop: "mint" })}>Mint for tea</button>
+        <button disabled={busy} onClick={() => void act("harvest-plan", { crop: "strawberry" })}>Strawberries for topping</button>
+      </> : <p role="status">Waiting for {name(plan.reader)} to read Pip’s card.</p> : !plan.bed ? reads
+        ? <p role="status">Pip’s card says {card.label.toLowerCase()} grows best in the {PLANTING_BEDS[card.bed as keyof typeof PLANTING_BEDS].toLowerCase()}. Tell {name(planter)} which bed to choose.</p>
+        : <><p role="status">{card.label} is picked. Ask {name(plan.reader)} which bed Pip recommends.</p>
+          {Object.entries(PLANTING_BEDS).map(([bed, label]) => <button key={bed} disabled={busy}
+            onClick={() => void act("harvest-bed", { bed })}>{label}</button>)}</>
+      : seconds === null ? reads ? <p role="status">The seeds are planted. {name(planter)} can water the bed.</p> :
+        <ProjectPrimary disabled={busy} onClick={() => void act("harvest-water")}>Water my bed</ProjectPrimary>
+      : seconds > 0 ? <p role="status">Sprouts are growing · {seconds}s</p> : <>
+        <p role="status">{plan.bed !== card.bed ? "A surprise crop grew. You can still use it!" : "Your crop is ripe."} {gardenCropName(h)}</p>
+        {reads && <ProjectPrimary disabled={busy} onClick={() => void act("harvest-pick")}>Pick our crop</ProjectPrimary>}
+      </>}
+    </Station>
   </>;
 }
 
@@ -210,7 +272,8 @@ function HarvestRound({ h, role, busy }: { h: Harvest; role: Seat; busy: boolean
     </Station> : h.stage === "cook" ? <Station place={EVENT_PLACES.kitchen} role={role}>
       {h.recipes[kind] ? <p role="status">Your recipe is ready. Waiting for {name(other(role))}.</p> :
         <ProjectDetails label="Pick a recipe"><fieldset disabled={busy}><legend>Make your recipe at the café</legend>
-          <Select label="Picnic recipe" options={GARDEN_RECIPES[kind]} value={recipe} onChange={setRecipe} />
+          <Select label="Picnic recipe" options={kind === "berries" ? { tart: GARDEN_RECIPES.berries.tart, shortcake: GARDEN_RECIPES.berries.shortcake }
+            : { hot: GARDEN_RECIPES.herbs.hot, iced: GARDEN_RECIPES.herbs.iced }} value={recipe} onChange={setRecipe} />
           <ProjectPrimary disabled={busy} onClick={() => void act("harvest-cook", { recipe })}>{kind === "berries" ? "Bake our berries" : "Brew our herbs"}</ProjectPrimary>
         </fieldset></ProjectDetails>}
     </Station> : <Station place={EVENT_PLACES.picnic} role={role}>

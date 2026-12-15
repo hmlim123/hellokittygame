@@ -3,7 +3,7 @@ import { saveCafeMemory, villageMemoryPhoto } from "../shared/village-scrapbook.
 import { newVillageProjects, updateVillageProjects, villageProjectsView } from "../shared/village-projects.mjs";
 import { journalCards, MEETUP_DURATION, outingView, restoreOuting, writeJournalNote } from "../shared/picnic-outing.mjs";
 import { clearPhotoReady, visitPhotoView } from "../shared/visit-photo.mjs";
-import { bakeCarryView, bakeJobsAvailable, bakePair, cafeMenuAvailable, picnicGuideAvailable, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
+import { bakeCarryView, bakeJobsAvailable, bakePair, cafeMenuAvailable, picnicGuideAvailable, picnicShelterAvailable, newBakeCarry, pauseBakeCarry, restoreBakeCarry } from "../shared/bake-carry.mjs";
 import { advanceKeepsakeBox, keepsakeBoxView, keepsakePair, newKeepsakeBox, restoreKeepsakeBox } from "../shared/keepsake-box.mjs";
 import { advanceHideDash, hideDashActor, hideDashAvailable, hideDashView, nightAvailable, newHideDash, restoreHideDash } from "../shared/hide-dash.mjs";
 import { MAX_VISIT_MESSAGE_BYTES, MAX_VOICE_MESSAGE_BYTES } from "../shared/visit-voice.mjs";
@@ -326,7 +326,7 @@ export class PrivateVillage extends DurableObject {
         villageMarket: villageMarketView(market, p.id),
         players: snapshot.players.map((actor) => hideDashActor(actor, room.hideDash, p.id)),
         ...(p.hideDashReady ? { hideDash: hideDashView(room.hideDash ?? newHideDash(), p.id, dashAvailable, nightAvailable(room)) } : {}),
-        ...(p.bakeCarryReady ? { bakeCarry: bakeCarryView(room.bakeCarry ?? newBakeCarry(), p.id, bakePair(room), bakeJobsAvailable(room), cafeMenuAvailable(room), picnicGuideAvailable(room)) } : {}),
+        ...(p.bakeCarryReady ? { bakeCarry: bakeCarryView(room.bakeCarry ?? newBakeCarry(), p.id, bakePair(room), bakeJobsAvailable(room), cafeMenuAvailable(room), picnicGuideAvailable(room), picnicShelterAvailable(room)) } : {}),
         ...(p.detailReady ? { keepsakeBox: keepsakeBoxView(room.keepsakeBox ?? newKeepsakeBox(), p.id, keepsakePair(room)) } : {}),
       });
     }
@@ -408,6 +408,7 @@ export class PrivateVillage extends DurableObject {
           cafeMenuAvailable: true,
           picnicGuideAvailable: true,
           visitGuidanceAvailable: true,
+          villageReplayAvailable: true,
           photoCheckAvailable: true,
           outingsAvailable: true,
           villageProjectsAvailable: true,
@@ -674,6 +675,7 @@ export class PrivateVillage extends DurableObject {
       player.workReady = player.bakeCarryReady && m.sharedWork === true;
       player.cafeMenuReady = player.bakeCarryReady && m.cafeMenu === true;
       player.picnicGuideReady = player.cafeMenuReady && m.picnicGuide === true;
+      player.picnicShelterReady = player.picnicGuideReady && m.picnicShelter === true;
       player.disconnectedAt = 0;
       player.lastMove = now;
       player.budget = 1.5;

@@ -3,7 +3,7 @@ import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import {
-  CROPS, EVENT_PLACES, FESTIVALS, GARDEN_RECIPES, festivalPhotoPlace, routeObstacle,
+  CROPS, EVENT_PLACES, FESTIVALS, festivalPhotoPlace, gardenRecipeName, PLANTING_BEDS, routeObstacle,
 } from "../../shared/village-events.mjs";
 import { useVillageProjects, type Seat } from "../game/village-projects";
 import { useVisitsStore } from "../game/visits";
@@ -45,13 +45,19 @@ export function VillageEventLandmarks() {
         <meshStandardMaterial color={theme.color} />
       </RoundedBox>
       {f.menu && <group position={[-0.49, 0.79, -0.03]}>
-        <DisplayPastry pastry={f.menu.food as "tart" | "cookie" | "bun"} scale={0.74} />
+        <FestivalPastry pastry={f.menu.food} scale={0.74} />
         <mesh position={[0.55, 0.09, 0]}><cylinderGeometry args={[0.083, 0.067, 0.18, 16]} />
           <meshStandardMaterial color={f.menu.drink === "tea" ? "#aac883" : f.menu.drink === "cocoa" ? "#bb9076" : "#f5d981"} /></mesh>
       </group>}
       {guest && <MarketGuest guest={guest.name} position={[0.89, 0, 0.19]} />}
       <Label at={[0, 1.35, 0]}>{guest ? `${guest.name} is at the festival stall` : "Festival stall"}</Label>
     </group>}
+    {garden?.plan && (["shade", "sun"] as const).map((bed, i) => <group key={bed} position={[i ? 7.08 : 4.94, 0, 4.68]}>
+      {!i && <mesh position={[0, 0.74, -0.1]} rotation={[0.23, 0, 0]}>
+        <boxGeometry args={[0.99, 0.035, 0.61]} /><meshStandardMaterial color="#b3c4a6" />
+      </mesh>}
+      <Label at={[0, i ? 0.62 : 0.92, 0.15]}>{PLANTING_BEDS[bed]}</Label>
+    </group>)}
     {garden?.crops.berries && <CropBed kind="berries" choice={garden.crops.berries} />}
     {garden?.crops.herbs && <CropBed kind="herbs" choice={garden.crops.herbs} />}
     {puddle && <group position={[puddle.x, 0.008, puddle.z]}>
@@ -67,18 +73,32 @@ export function VillageEventLandmarks() {
   </>;
 }
 
+function FestivalPastry({ pastry, scale }: { pastry: string; scale: number }) {
+  if (pastry !== "blossom") return <DisplayPastry pastry={pastry as "tart" | "cookie" | "bun"} scale={scale} />;
+  return <group scale={scale}>
+    {Array.from({ length: 6 }, (_, i) => <mesh key={i}
+      position={[Math.cos(i * Math.PI / 3) * 0.105, 0.052, Math.sin(i * Math.PI / 3) * 0.105]} scale={[1, 0.4, 1]}>
+      <sphereGeometry args={[0.085, 12, 8]} /><meshStandardMaterial color="#e6b97e" />
+    </mesh>)}
+    <mesh position={[0, 0.077, 0]}><cylinderGeometry args={[0.081, 0.081, 0.025, 18]} />
+      <meshStandardMaterial color="#f5d86e" /></mesh>
+  </group>;
+}
+
 function CropBed({ kind, choice }: { kind: "berries" | "herbs"; choice: string }) {
   const harvest = useVillageProjects((s) => s.view?.harvest);
   const fruit = useRef<Group>(null);
   const clockOffset = useVisitsStore((s) => s.clockOffset);
-  const ripeAt = harvest?.ripeAt[kind === "berries" ? harvest.berriesBy : harvest.berriesBy === "host" ? "guest" : "host"];
+  const reader = harvest?.plan?.reader;
+  const role = reader ? reader === "host" ? "guest" : "host"
+    : kind === "berries" ? harvest?.berriesBy : harvest?.berriesBy === "host" ? "guest" : "host";
+  const ripeAt = role && harvest?.ripeAt[role];
   useFrame(() => {
     if (fruit.current) fruit.current.visible = !!ripeAt && visitTime() + clockOffset >= ripeAt;
   });
-  if (!harvest) return null;
-  const role = kind === "berries" ? harvest.berriesBy : harvest.berriesBy === "host" ? "guest" : "host";
+  if (!harvest || !role) return null;
   const produce = choice === "blueberry" ? "#847ab4" : choice === "strawberry" ? "#e48095" : choice === "chamomile" ? "#f4de89" : "#91b967";
-  const x = kind === "berries" ? 4.94 : 7.08;
+  const x = harvest.plan ? harvest.plan.bed === "shade" ? 4.94 : 7.08 : kind === "berries" ? 4.94 : 7.08;
   const label = (CROPS[kind] as Record<string, string>)[choice];
   return <group position={[x, 0, 4.68]}>
     <RoundedBox args={[0.93, 0.22, 0.52]} radius={0.09} position={[0, 0.12, 0]}>
@@ -94,7 +114,7 @@ function CropBed({ kind, choice }: { kind: "berries" | "herbs"; choice: string }
         <sphereGeometry args={[0.066, 9, 7]} /><meshStandardMaterial color={produce} />
       </mesh>)}
     </group>}
-    <Label at={[0, 0.54, 0.15]}>{harvest.harvested[role] ? `${label} picked` : label}</Label>
+    {(!harvest.plan || harvest.watered[role]) && <Label at={[0, 0.46, 0.28]}>{harvest.harvested[role] ? `${label} picked` : label}</Label>}
   </group>;
 }
 
@@ -103,16 +123,16 @@ export function HarvestPicnicFood() {
   if (!h || (!h.served.host && !h.served.guest)) return null;
   const herbsBy = h.berriesBy === "host" ? "guest" : "host";
   const berries = h.crops.berries === "blueberry" ? "#7973b1" : "#df758f";
-  const herb = h.crops.herbs === "chamomile" ? "#edc87a" : "#9fb875";
-  const cake = h.recipes.berries === "shortcake";
+  const herb = h.crops.herbs === "chamomile" ? "#edc87a" : h.crops.herbs === "mint" ? "#9fb875" : "#c99161";
+  const cake = h.recipes.berries === "shortcake" || h.recipes.berries === "topping";
   const cold = h.recipes.herbs === "iced";
   return <group position={[0, 0.635, -0.34]}>
     {h.served[h.berriesBy] && <group position={[-0.63, 0, 0]}>
       <mesh position={[0, 0.027, 0]}><cylinderGeometry args={[0.28, 0.28, 0.05, 24]} /><meshStandardMaterial color="#fff4e1" /></mesh>
-      {[0.082, 0.135, 0.188].slice(0, cake ? 3 : 2).map((y, i) =>
+      {[0.082, 0.135, 0.188].slice(0, cake ? 3 : h.crops.berries ? 2 : 1).map((y, i) =>
         <mesh key={y} position={[0, y, 0]}><cylinderGeometry args={[0.21, 0.21, 0.053, 24]} /><meshStandardMaterial color={i === 1 ? berries : i === 2 ? "#fff4dc" : "#dfac75"} /></mesh>)}
-      {[-0.098, 0.098].map(x => <mesh key={x} position={[x, cake ? 0.23 : 0.177, 0.03]}><sphereGeometry args={[0.042, 12, 8]} /><meshStandardMaterial color={berries} /></mesh>)}
-      <Label at={[0, 0.42, 0]}>{`${CROPS.berries[h.crops.berries!]} · ${GARDEN_RECIPES.berries[h.recipes.berries!]}`}</Label>
+      {h.crops.berries && [-0.098, 0.098].map(x => <mesh key={x} position={[x, cake ? 0.23 : 0.177, 0.03]}><sphereGeometry args={[0.042, 12, 8]} /><meshStandardMaterial color={berries} /></mesh>)}
+      <Label at={[0, 0.42, 0]}>{gardenRecipeName(h, "berries")}</Label>
     </group>}
     {h.served[herbsBy] && <group position={[0.56, 0, 0]}>
       {[-0.17, 0.17].map(x => <group key={x} position={[x, 0, 0]}>
@@ -120,7 +140,7 @@ export function HarvestPicnicFood() {
         <mesh position={[0, cold ? 0.241 : 0.163, 0]}><cylinderGeometry args={[0.075, 0.075, 0.007, 18]} /><meshStandardMaterial color={herb} /></mesh>
         {cold && <RoundedBox args={[0.066, 0.05, 0.058]} radius={0.012} position={[0.024, 0.246, -0.015]}><meshStandardMaterial color="#dcecf1" /></RoundedBox>}
       </group>)}
-      <Label at={[0, 0.42, 0]}>{`${CROPS.herbs[h.crops.herbs!]} · ${GARDEN_RECIPES.herbs[h.recipes.herbs!]}`}</Label>
+      <Label at={[0, 0.42, 0]}>{gardenRecipeName(h, "herbs")}</Label>
     </group>}
   </group>;
 }
@@ -130,7 +150,7 @@ export function FestivalPicnicTray() {
   if (!festival?.menu || (festival.stage !== "toast" && festival.stage !== "photo")) return null;
   const color = festival.menu.drink === "tea" ? "#a7bb71" : festival.menu.drink === "cocoa" ? "#af7a61" : "#efd57d";
   return <group position={[0, 0.635, 0.2]}>
-    <group position={[0, 0, -0.23]}><DisplayPastry pastry={festival.menu.food as "tart" | "cookie" | "bun"} scale={0.8} /></group>
+    <group position={[0, 0, -0.23]}><FestivalPastry pastry={festival.menu.food} scale={0.8} /></group>
     {[-0.55, 0.55].map(x => <group key={x} position={[x, 0.105, 0]}>
       <mesh><cylinderGeometry args={[0.093, 0.068, 0.19, 18]} /><meshStandardMaterial color="#eed5df" /></mesh>
       <mesh position={[0, 0.095, 0]}><cylinderGeometry args={[0.08, 0.08, 0.008, 16]} /><meshStandardMaterial color={color} /></mesh>

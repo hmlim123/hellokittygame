@@ -1,4 +1,4 @@
-import type { CROPS, FESTIVALS, FESTIVAL_LIGHTS, FESTIVAL_SIGNS } from "../../shared/village-events.mjs";
+import type { CROPS, FESTIVALS, FESTIVAL_LIGHTS, FESTIVAL_SIGNS, GARDEN_RECIPES, PLANTING_BEDS, PLANTING_CARD } from "../../shared/village-events.mjs";
 
 import type { ActivityBreak } from "../../shared/activity-break.mjs";
 
@@ -18,6 +18,8 @@ export type Festival = {
   clueShared: boolean;
   packed: boolean;
   correction: "food" | "drink" | "both" | null;
+  returning?: boolean;
+  reaction?: string;
   toast: Pair;
   ready: Pair;
   photoAt: number | null;
@@ -31,8 +33,10 @@ export type Harvest = {
   watered: Pair;
   harvested: Pair;
   ripeAt: Record<EventSeat, number | null>;
-  recipes: { berries: "tart" | "shortcake" | null; herbs: "hot" | "iced" | null };
+  recipes: { berries: keyof typeof GARDEN_RECIPES.berries | null; herbs: keyof typeof GARDEN_RECIPES.herbs | null };
   served: Pair;
+  plan?: { reader: EventSeat; intent: keyof typeof PLANTING_CARD | null; bed: keyof typeof PLANTING_BEDS | null };
+  tasted?: Pair;
 };
 export type DeliveryRoute = {
   number: number;

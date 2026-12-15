@@ -12,7 +12,7 @@ export const EVENT_PLACES = {
 export const FESTIVALS = {
   lantern: {
     title: "Lantern tea party", color: "#ffcc88", sign: "Lantern tea tonight",
-    foods: { tart: "Lemon tarts", bun: "Honey buns" }, drinks: { tea: "Mint tea", cocoa: "Warm cocoa" },
+    foods: { tart: "Lemon tarts", bun: "Honey buns", blossom: "Lemon blossoms" }, drinks: { tea: "Mint tea", cocoa: "Warm cocoa" },
     guests: [
       { name: "Hazel", clue: "Something lemony and a warm mint drink, please.", food: "tart", drink: "tea" },
       { name: "Rue", clue: "A soft honey bun with something chocolatey, please.", food: "bun", drink: "cocoa" },
@@ -34,10 +34,33 @@ export const CROPS = {
   herbs: { mint: "Mint", chamomile: "Chamomile" },
 };
 export const GARDEN_RECIPES = {
-  berries: { tart: "Berry tart", shortcake: "Berry shortcake" },
-  herbs: { hot: "Warm tea", iced: "Iced tea" },
+  berries: { tart: "Berry tart", shortcake: "Berry shortcake", topping: "Berry-topped shortcake", shortbread: "Butter shortbread" },
+  herbs: { hot: "Warm tea", iced: "Iced tea", house: "House tea" },
 };
 export const CROP_GROWTH = { strawberry: 16000, blueberry: 22000, mint: 13000, chamomile: 24000 };
+export const PLANTING_CARD = {
+  mint: { bed: "shade", surprise: "chamomile", kind: "herbs", label: "Mint for tea" },
+  strawberry: { bed: "sun", surprise: "blueberry", kind: "berries", label: "Strawberries for topping" },
+};
+export const PLANTING_BEDS = { shade: "Shaded bed", sun: "Sunny bed" };
+export function gardenRecipeName(harvest, kind) {
+  const crop = CROPS[kind][harvest.crops[kind]];
+  const recipe = GARDEN_RECIPES[kind][harvest.recipes[kind]];
+  return crop && recipe ? `${crop} · ${recipe}` : recipe ?? "";
+}
+export function gardenFlavor(harvest) {
+  const crop = harvest.crops.herbs ?? harvest.crops.berries;
+  return { mint: "The tea tastes cool and minty.", chamomile: "The tea has a soft floral taste.",
+    strawberry: "The strawberry topping tastes sweet and bright.", blueberry: "The blueberry topping tastes gently tart." }[crop] ?? "";
+}
+export function gardenCropName(harvest) {
+  return CROPS.berries[harvest.crops.berries] ?? CROPS.herbs[harvest.crops.herbs] ?? "";
+}
+export function gardenWaterTurn(harvest, role) {
+  return harvest?.stage === "grow" && !harvest.watered[role] &&
+    (harvest.plan ? harvest.plan.reader !== role && !!harvest.plan.bed
+      : !!harvest.crops[harvest.berriesBy === role ? "berries" : "herbs"]);
+}
 export const ROUTE_LIMIT = 85000;
 export const DELIVERY_ROUTES = [
   {
@@ -77,12 +100,15 @@ function needPair(room) {
 }
 const cleanSign = (value) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 36) : "";
 
-function guestOrder(festival) {
+function guestOrder(festival, guests) {
   const config = FESTIVALS[festival.theme];
   const guest = config.guests[festival.served];
+  const favorite = guests?.[guest.name];
+  if (favorite && has(config.foods, favorite.food) && has(config.drinks, favorite.drink))
+    return { ...guest, ...favorite, returning: true, clue: `I remember your ${config.foods[favorite.food].toLowerCase()} with ${config.drinks[favorite.drink].toLowerCase()}. Could I have them again?` };
   const choices = festival.served === 0 ? festival.menu : {
-    food: Object.keys(config.foods).find((key) => key !== festival.menu.food),
-    drink: Object.keys(config.drinks).find((key) => key !== festival.menu.drink),
+    food: guest.food !== festival.menu.food ? guest.food : Object.keys(config.foods).find((key) => key !== festival.menu.food),
+    drink: guest.drink !== festival.menu.drink ? guest.drink : Object.keys(config.drinks).find((key) => key !== festival.menu.drink),
   };
   if (choices.food === guest.food && choices.drink === guest.drink) return guest;
   const food = config.foods[choices.food].toLowerCase();
@@ -101,11 +127,7 @@ export function villageEventView(state, role) {
   const harvest = state.harvest ?? null;
   const r = route && DELIVERY_ROUTES[route.variant];
   return {
-    festival: festival && {
-      ...festival,
-      clue: festival.stage === "order" && (role !== festival.cook || festival.clueShared)
-        ? guestOrder(festival).clue : null,
-    },
+    festival: festival && festivalView(festival, role, state.festivalGuests),
     harvest,
     route: route && { ...route, map: role === route.guide && route.stage !== "done"
       ? { ...r, next: r.stops[route.stop] ?? null } : null },
@@ -114,7 +136,14 @@ export function villageEventView(state, role) {
   };
 }
 
-function festivalAction(current, input, role, room, now, corner) {
+function festivalView(festival, role, guests) {
+  const { pairing, ...view } = festival;
+  const order = festival.stage === "order" ? guestOrder(festival, guests) : null;
+  return { ...view, returning: order?.returning === true,
+    clue: order && (role !== festival.cook || festival.clueShared) ? order.clue : null };
+}
+
+function festivalAction(current, input, role, room, now, corner, guests) {
   const action = input.action;
   if (action === "festival-start") {
     if (current && current.stage !== "done") fail("Finish the festival you already started.");
@@ -150,18 +179,28 @@ function festivalAction(current, input, role, room, now, corner) {
   }
   if (stage === "order" && input.order === current.served) {
     needPlace(room, role, EVENT_PLACES.stall);
-    const guest = guestOrder(current);
+    const guest = guestOrder(current, guests);
     if (action === "festival-share" && !chef && !current.packed) return { ...current, clueShared: true };
     if (action === "festival-pack" && chef && !current.packed &&
         has(config.foods, input.food) && has(config.drinks, input.drink)) {
       const food = input.food === guest.food, drink = input.drink === guest.drink;
-      return { ...current, packed: food && drink, correction: food && drink ? null : food ? "drink" : drink ? "food" : "both" };
+      return { ...current, packed: food && drink, pairing: food && drink ? { food: input.food, drink: input.drink } : null,
+        correction: food && drink ? null : food ? "drink" : drink ? "food" : "both" };
+    }
+    if (action === "festival-sample" && chef && guest.returning && !current.packed &&
+        has(config.foods, input.food) && has(config.drinks, input.drink)) {
+      return { ...current, packed: true, pairing: { food: input.food, drink: input.drink }, correction: null };
     }
     if (action === "festival-serve" && !chef && current.packed) {
       const served = current.served + 1;
+      const food = current.pairing?.food ?? guest.food, drink = current.pairing?.drink ?? guest.drink;
+      const matches = Number(food === guest.food) + Number(drink === guest.drink);
+      const response = !guest.returning ? "I’ll remember this pairing!" : matches === 2 ? "Just as lovely as last time!"
+        : matches === 1 ? "A new favorite. I’d order this again!" : "That was fun to try. I still have a soft spot for my usual.";
       return {
         ...current, served, stage: served === config.guests.length ? "toast" : "order",
-        packed: false, clueShared: false, correction: null,
+        packed: false, pairing: null, clueShared: false, correction: null,
+        reaction: `${guest.name}: “${response}”`,
       };
     }
   }
@@ -192,10 +231,13 @@ function harvestAction(current, input, role, room, now) {
   if (action === "harvest-start") {
     needPair(room);
     if (current && current.stage !== "done") fail("Finish your garden picnic first.");
+    if (current?.plan && !both(current.tasted ?? flags())) fail("Taste the picnic together before starting a new one.");
     return {
       number: (current?.number ?? 0) + 1, berriesBy: current ? other(current.berriesBy) : role,
       stage: "grow", crops: { berries: null, herbs: null }, watered: flags(), ripeAt: { host: null, guest: null },
       harvested: flags(), recipes: { berries: null, herbs: null }, served: flags(),
+      ...(input.format === "paired" && { plan: { reader: current ? other(current.plan?.reader ?? current.berriesBy) : role,
+        intent: null, bed: null }, tasted: flags() }),
     };
   }
   if (!current || input.number !== current.number) fail("Open the current garden picnic to continue.");
@@ -203,6 +245,7 @@ function harvestAction(current, input, role, room, now) {
   const { stage } = current;
   if (stage === "grow") {
     needPlace(room, role, EVENT_PLACES.garden);
+    if (current.plan) return plantTogether(current, input, role, now);
     if (action === "harvest-plant" && !current.watered[role] && has(CROPS[kind], input.crop))
       return { ...current, crops: { ...current.crops, [kind]: input.crop } };
     if (action === "harvest-water" && current.crops[kind] && !current.watered[role]) {
@@ -214,8 +257,17 @@ function harvestAction(current, input, role, room, now) {
       return { ...current, harvested, stage: both(harvested) ? "cook" : "grow" };
     }
   }
+  if (stage === "done" && current.plan && action === "harvest-taste" && !current.tasted?.[role]) {
+    needPlace(room, role, EVENT_PLACES.picnic);
+    return { ...current, tasted: { ...current.tasted, [role]: true } };
+  }
   if (stage === "cook" && action === "harvest-cook" && has(GARDEN_RECIPES[kind], input.recipe)) {
     needPlace(room, role, EVENT_PLACES.kitchen);
+    if (current.plan) {
+      const expected = kind === "berries" ? current.crops.berries ? "topping" : "shortbread"
+        : current.crops.herbs ? "hot" : "house";
+      if (input.recipe !== expected || current.recipes[kind]) fail("Make your part of this garden menu.");
+    } else if (["topping", "shortbread", "house"].includes(input.recipe)) fail("Choose a recipe for your crop.");
     const recipes = { ...current.recipes, [kind]: input.recipe };
     return { ...current, recipes, stage: recipes.berries && recipes.herbs ? "serve" : "cook" };
   }
@@ -225,6 +277,25 @@ function harvestAction(current, input, role, room, now) {
     return { ...current, served, stage: both(served) ? "done" : "serve" };
   }
   fail("Check which ingredient or picnic job is ready.");
+}
+
+function plantTogether(current, input, role, now) {
+  const { plan } = current;
+  const reader = role === plan.reader;
+  const planter = other(plan.reader);
+  if (input.action === "harvest-plan" && reader && !plan.intent && has(PLANTING_CARD, input.crop))
+    return { ...current, plan: { ...plan, intent: input.crop } };
+  const card = PLANTING_CARD[plan.intent];
+  if (input.action === "harvest-bed" && !reader && card && !plan.bed && has(PLANTING_BEDS, input.bed)) {
+    const crop = input.bed === card.bed ? plan.intent : card.surprise;
+    return { ...current, plan: { ...plan, bed: input.bed }, crops: { ...current.crops, [card.kind]: crop } };
+  }
+  if (input.action === "harvest-water" && gardenWaterTurn(current, role))
+    return { ...current, watered: { ...current.watered, [role]: true },
+      ripeAt: { ...current.ripeAt, [role]: now + CROP_GROWTH[current.crops[card.kind]] } };
+  if (input.action === "harvest-pick" && reader && current.ripeAt[planter] && now >= current.ripeAt[planter])
+    return { ...current, harvested: { host: true, guest: true }, stage: "cook" };
+  fail("Check Pip’s planting card and whose turn it is.");
 }
 
 export function routeObstacle(route) {
@@ -296,7 +367,7 @@ function routeAction(current, input, role, room, now) {
 }
 
 const visibleWork = {
-  "festival-menu": "tray", "festival-decor": "lantern", "festival-pack": "tray", "festival-serve": "tray", "festival-toast": "cup", "harvest-water": "water",
+  "festival-menu": "tray", "festival-decor": "lantern", "festival-pack": "tray", "festival-sample": "tray", "festival-serve": "tray", "festival-toast": "cup", "harvest-water": "water",
   "harvest-pick": "basket", "harvest-cook": "tray", "harvest-serve": "tray", "route-pickup": "basket", "route-unpack": "basket",
 };
 export function updateVillageEvent(state, role, input, { room, now }) {
@@ -304,12 +375,16 @@ export function updateVillageEvent(state, role, input, { room, now }) {
   if (!online(room?.[role])) fail("Join your private village together to continue.");
   const edit = { festival: festivalAction, harvest: harvestAction, route: routeAction }[kind];
   const current = state[kind];
-  const next = edit(current, input, role, room, now, state.corner);
+  const next = edit(current, input, role, room, now, state.corner, state.festivalGuests);
   if (next === current) return state;
   const work = input.action === "festival-pack" && !next.packed ? null : visibleWork[input.action];
+  const served = input.action === "festival-serve" ? guestOrder(current, state.festivalGuests) : null;
+  const pairing = served && (current.pairing ?? { food: served.food, drink: served.drink });
+  const remember = served && (!served.returning || pairing.food === served.food || pairing.drink === served.drink);
   return {
     ...state, [kind]: next, revision: state.revision + 1,
     ...(work ? { eventWork: { ...state.eventWork, [role]: { kind: work, at: now, action: input.action } } } : {}),
+    ...(remember ? { festivalGuests: { ...state.festivalGuests, [served.name]: pairing } } : {}),
     ...(input.action === "festival-upload" ? {
       lastFestival: { theme: next.theme, number: next.number, at: now, image: input.image },
     } : {}),
@@ -321,6 +396,8 @@ export function villageEventSuggestion(view) {
   if (!view) return null;
   if (view.festival && view.festival.stage !== "done")
     return { project: "festival", label: view.festival.stage === "setup" ? "Finish our festival setup" : "Resume our festival" };
+  if (view.harvest?.stage === "done" && view.harvest.plan && !both(view.harvest.tasted ?? flags()))
+    return { project: "harvest", label: "Taste our garden picnic" };
   if (view.harvest && view.harvest.stage !== "done")
     return { project: "harvest", label: Object.values(view.harvest.ripeAt).some(Boolean) && view.harvest.stage === "grow" ? "Check our garden crops" : "Continue our garden picnic" };
   if (view.route && view.route.stage !== "done") return { project: "route", label: "Resume our delivery" };
