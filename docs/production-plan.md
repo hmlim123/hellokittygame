@@ -52,6 +52,22 @@ step when a shared activity is underway. **Practice with Momo** uses the
 village café, lets Momo decorate, and lets the player return a pale batch to
 the oven before bringing the cookies to the picnic.
 
+### More ways to replay a village visit
+
+- Pip’s garden makes the pair choose one crop for the picnic. The reader gets
+  the planting clue and the planter picks and waters the bed. A surprise crop
+  changes the tea or topping and can still be picked, prepared and tasted.
+  The reader and planter switch on the next round.
+- Hide & Dash uses a falling cue to hide, a rising cue to seek and a shared
+  signal when the chase starts. The seeker sees the ribbon unlock countdown.
+  The result screen offers a rematch with the roles swapped.
+- Festival guests remember the pairing they liked. Returning guests ask for
+  it by name, and the cook can offer a different pairing to see their reaction.
+- Rain can reach the guided café picnic if the village is already rainy or if
+  the pair chooses **Invite a rain shower**. One player gathers the cups and the
+  other takes the tray. They set the same meal down under the café awning and
+  continue from the saved step.
+
 ## Current priority · Nancy and My Melody playing together
 
 The next milestone is a reliable private visit for Nancy as Hello Kitty and you

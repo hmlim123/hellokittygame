@@ -45,6 +45,18 @@ function projectProgress(project: Project, view: ProjectsView, role: Seat): Prog
     const h = view.harvest;
     const berry = h?.berriesBy === role;
     const job = berry ? "Berries" : "Herbs", other = berry ? "Herbs" : "Berries";
+    if (h?.plan && h.stage === "grow") {
+      const { reader, intent, bed } = h.plan;
+      const planter = reader === "host" ? "guest" : "host";
+      const planted = h.watered[planter];
+      const task = (seat: Seat) => seat === reader
+        ? !intent ? "Read Pip’s card" : !bed ? "Share Pip’s clue" : planted ? "Check the sprouts" : "Wait for water"
+        : !intent ? "Wait for the crop choice" : !bed ? "Choose the bed" : planted ? "Bed watered" : "Water the bed";
+      return { label: "Grow and pick", step: planted ? 1 : 0, total: 4, you: task(role), partner: task(partner), wait: task(role) };
+    }
+    if (h?.plan && h.stage === "done") return { label: "Picnic served", step: 4, total: 4,
+      you: ready(h.tasted?.[role], "Taste your picnic"), partner: ready(h.tasted?.[partner], "Taste the picnic"),
+      wait: h.tasted?.[role] ? `Waiting for ${partnerName}` : "Taste the picnic together" };
     if (!h || h.stage === "done") return { label: h ? "Picnic served" : "Plan the garden picnic", step: h ? 4 : 0, total: 4, you: "Get seeds", partner: "Pick a crop" };
     if (h.stage === "grow") {
       const action = (seat: Seat, owns: string) => h.harvested[seat] ? "Crop picked" : h.watered[seat] ? `${owns} growing` : `Plant and water ${owns.toLowerCase()}`;
@@ -52,8 +64,8 @@ function projectProgress(project: Project, view: ProjectsView, role: Seat): Prog
         you: action(role, job), partner: action(partner, other), wait: h.harvested[role] ? `Waiting for ${partnerName}’s crop` : "Waiting for your crop" };
     }
     if (h.stage === "cook") return { label: "Make your recipes", step: 2, total: 4,
-      you: berry ? ready(h.recipes.berries, "Bake the berries") : ready(h.recipes.herbs, "Brew the herbs"),
-      partner: berry ? ready(h.recipes.herbs, "Brew the herbs") : ready(h.recipes.berries, "Bake the berries"), wait: `Waiting for ${partnerName}’s recipe` };
+      you: berry ? ready(h.recipes.berries, "Make the pastry") : ready(h.recipes.herbs, "Make the tea"),
+      partner: berry ? ready(h.recipes.herbs, "Make the tea") : ready(h.recipes.berries, "Make the pastry"), wait: `Waiting for ${partnerName}’s recipe` };
     return { label: "Serve the picnic", step: 3, total: 4, you: ready(h.served[role], "Set out your recipe"),
       partner: ready(h.served[partner], "Set out a recipe"), wait: `Waiting for ${partnerName} to serve` };
   }

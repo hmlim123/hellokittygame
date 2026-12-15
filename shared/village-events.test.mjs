@@ -63,9 +63,23 @@ test("the festival uses the selected menu, keeps unshared clues private, and sav
   game.tick(3600);
   game.call("guest", "festival-upload", { number, at, image });
   assert.equal(game.see("host").lastFestival.image, image);
-  game.call("guest", "festival-start", { theme: "berry" });
+  game.call("guest", "festival-start", { theme: "lantern" });
   assert.equal(game.data.festival.cook, "guest");
   assert.equal(game.data.lastFestival.number, 1);
+  game.go("guest", EVENT_PLACES.kitchen);
+  game.go("host", EVENT_PLACES.lights);
+  game.call("guest", "festival-menu", { number: 2, food: "blossom", drink: "cocoa" });
+  game.call("host", "festival-decor", { number: 2, style: "chalk", light: "rose", sign: "Evening tea again" });
+  for (const role of ["host", "guest"]) game.go(role, EVENT_PLACES.stall);
+  game.call("host", "festival-open", { number: 2 });
+  assert.match(game.see("host").festival.clue, /remember your honey buns with warm cocoa/i);
+  assert.equal(game.see("guest").festival.clue, null);
+  assert.equal(game.see("guest").festivalGuests, undefined);
+  game.call("guest", "festival-sample", { number: 2, order: 0, food: "blossom", drink: "cocoa" });
+  assert.equal(game.see("host").festival.pairing, undefined);
+  game.call("host", "festival-serve", { number: 2, order: 0 });
+  assert.match(game.see("guest").festival.reaction, /new favorite/);
+  assert.deepEqual(game.data.festivalGuests.Hazel, { food: "blossom", drink: "cocoa" });
 });
 
 test("garden crops ripen independently and both keep their individual harvest and picnic job", () => {
@@ -94,6 +108,44 @@ test("garden crops ripen independently and both keep their individual harvest an
   }
   assert.equal(game.see("host").harvest.stage, "done");
   assert.deepEqual(game.see("guest").harvest.recipes, { berries: "shortcake", herbs: "iced" });
+});
+
+test("Pip’s card and the chosen bed produce a shared crop, a matching meal and a taste for each role", () => {
+  for (const [crop, bed, produce, pastry, drink] of [
+    ["mint", "shade", "mint", "shortbread", "hot"],
+    ["strawberry", "sun", "strawberry", "topping", "house"],
+    ["strawberry", "shade", "blueberry", "topping", "house"],
+  ]) {
+    const game = village();
+    const number = 1;
+    game.call("host", "harvest-start", { format: "paired" });
+    for (const role of ["host", "guest"]) game.go(role, EVENT_PLACES.garden);
+    assert.throws(() => game.call("guest", "harvest-plan", { number, crop }), /whose turn/);
+    game.call("host", "harvest-plan", { number, crop });
+    assert.throws(() => game.call("host", "harvest-bed", { number, bed }), /whose turn/);
+    game.call("guest", "harvest-bed", { number, bed });
+    assert.ok(Object.values(game.see("host").harvest.crops).includes(produce));
+    assert.throws(() => game.call("host", "harvest-water", { number }), /whose turn/);
+    game.call("guest", "harvest-water", { number });
+    assert.throws(() => game.call("host", "harvest-pick", { number }), /whose turn/);
+    game.tick(CROP_GROWTH[produce]);
+    game.call("host", "harvest-pick", { number });
+    for (const role of ["host", "guest"]) game.go(role, EVENT_PLACES.kitchen);
+    assert.throws(() => game.call("host", "harvest-cook", { number, recipe: "tart" }), /your part/);
+    game.call("host", "harvest-cook", { number, recipe: pastry });
+    game.call("guest", "harvest-cook", { number, recipe: drink });
+    for (const role of ["host", "guest"]) {
+      game.go(role, EVENT_PLACES.picnic);
+      game.call(role, "harvest-serve", { number });
+    }
+    assert.equal(villageEventSuggestion(game.see("guest")).label, "Taste our garden picnic");
+    assert.throws(() => game.call("host", "harvest-start", { format: "paired" }), /Taste the picnic/);
+    for (const role of ["host", "guest"]) game.call(role, "harvest-taste", { number });
+    assert.deepEqual(game.see("guest").harvest.tasted, { host: true, guest: true });
+    assert.equal(game.see("guest").memories.filter((entry) => entry.kind === "harvest").length, 1);
+    game.call("host", "harvest-start", { format: "paired" });
+    assert.equal(game.see("host").harvest.plan.reader, "guest");
+  }
 });
 
 test("the guide has a private map, the carrier must check in at each pin, and both unpack before the timed finish", () => {

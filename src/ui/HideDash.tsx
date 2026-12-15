@@ -91,11 +91,13 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
   const night = round.mode === "night";
   const invited = round.inviter !== role;
   const active = isHideDashActive(round);
-  const remaining = Math.ceil(Math.max(0, round.endAt - (pause?.at ?? now + offset)) / 1000);
+  const time = pause?.at ?? now + offset;
+  const remaining = Math.ceil(Math.max(0, round.endAt - time) / 1000);
+  const catchIn = round.phase === "chase"
+    ? Math.min(2, Math.ceil(Math.max(0, round.endAt - HIDE_DASH_CHASE_MS + HIDE_DASH_GRACE_MS - time) / 1000)) : 0;
   const bell = hideDashBell(round.bell);
   const canRing = hideDashCanRing(own, bell);
-  const canCatch = hideDashCanCatch(own, peer) &&
-    now + offset >= round.endAt - HIDE_DASH_CHASE_MS + HIDE_DASH_GRACE_MS;
+  const canCatch = hideDashCanCatch(own, peer) && catchIn === 0 && time < round.endAt;
   const friend = peer?.name ?? (role === "host" ? "My Melody" : "Nancy");
   const resultText: Record<string, string> = {
     ribbon: hiding ? `${friend} caught your ribbon!` : "You caught the ribbon!",
@@ -122,9 +124,9 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
   };
   const title: Record<string, string> = {
     invite: "Invitation",
-    hiding: hiding ? "Hide" : "Count",
+    hiding: hiding ? "Hide now" : "Wait to seek",
     seeking: hiding ? "Stay hidden" : "Seek",
-    chase: hiding ? "Dash" : "Chase",
+    chase: "Chase is on",
     result: "Round over",
   };
   function closeVisitPanel() {
@@ -155,6 +157,8 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
             <button disabled={!online} onClick={() => action("decline")}>Decline round</button>
           </>}
         </PlayTogetherCard> : <p role="status">{online ? message[round.phase] : "Reconnecting your visit…"}</p>}
+        {online && !pause && round.phase === "chase" && !!catchIn &&
+          <p className="hide-dash-hint" role="status">{hiding ? "Your head start" : "Ribbon catch unlocks"} · {catchIn}s</p>}
         {night && hiding && round.decoy && ["hiding", "seeking"].includes(round.phase) && (
           <p className="hide-dash-hint" role="status">False trail planted at the {nightDecoy(round.round)?.label.toLowerCase()}.</p>
         )}
@@ -189,7 +193,7 @@ export function HideDashHUD({ insideVisit = false }: { insideVisit?: boolean }) 
         {round.phase === "invite" && !invited && <button disabled={!online} onClick={() => action("cancel")}>Cancel invitation</button>}
         {round.phase === "result" && (
           <>
-            <button disabled={!startable} onClick={() => action("rematch")}>Play again · Swap roles</button>
+            <button className="hide-dash-primary" disabled={!startable} onClick={() => action("rematch")}>Swap roles and play again</button>
             <button disabled={!online} onClick={() => action("dismiss")}>Done</button>
           </>
         )}

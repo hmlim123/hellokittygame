@@ -99,6 +99,15 @@ def play_cafe_menu(host, guest, results, voice):
     tap(host, nancy, 'Serve our picnic')
     phase('toast')
     expect(guest.get_by_text('Nancy poured the tea.', exact=True)).to_be_visible()
+    nancy.get_by_text('Round options', exact=True).tap()
+    tap(host, nancy, 'Invite a rain shower')
+    tap(host, nancy, 'Pick up the tray')
+    tap(guest, melody, 'Gather the cups')
+    for page, panel in pairs:
+        tap(page, panel, 'Walk under the café awning')
+    tap(host, nancy, 'Set the picnic back down')
+    phase('toast')
+    expect(melody.get_by_text('Berry tea', exact=False)).to_be_visible()
     if voice:
         for page, _ in pairs:
             expect(page.get_by_text('Voice connected', exact=True)).to_be_visible()
@@ -116,11 +125,15 @@ def play_cafe_menu(host, guest, results, voice):
     phase('done')
     expect(nancy.get_by_text('A little plate is waiting for Pip in the garden.', exact=True)).to_be_visible()
     for page, _ in pairs:
+        page.bring_to_front()
+        page.get_by_role('button', name='Places & memories', exact=True).tap()
+        page.get_by_role('dialog', name='Your village').get_by_role('button', name=re.compile("Little plaza")).tap()
+        page.wait_for_function("Math.abs(Number(document.querySelector('#world canvas').dataset.villageX) + 1.8) < .2", timeout=30000)
         walk_until(page, 'ArrowRight', "Number(document.querySelector('#world canvas').dataset.villageX) >= 0.7")
         expect(page.get_by_text('Thank you for the picnic treat!', exact=True)).to_be_visible(timeout=12000)
     if voice:
         print('PASS the voice call remained connected through the shared tray carry and picnic service', flush=True)
-    print('PASS walk-up invitation, one menu choice per player, shared tray steadying and automatic waypoints, one serving action, and Pip’s greeting', flush=True)
+    print('PASS café jobs, one shared serving action, separate rain jobs, the same meal under the awning, and Pip’s greeting', flush=True)
 
 
 def play_bake_carry(host, guest, results):
@@ -1181,6 +1194,8 @@ def play_hide_dash(host, guest, ready):
     tap(guest,guest.get_by_role('button',name='Visit Kitty’s house',exact=True))
     expect(hud(host)).to_have_attribute('data-dash-phase','chase',timeout=45000)
     expect(hud(guest)).to_have_attribute('data-dash-phase','chase')
+    for page in [host, guest]:
+        expect(hud(page).get_by_text('Chase is on', exact=True)).to_be_visible()
     expect(hud(host).get_by_text('Reach the doorway and ring the porch bell!',exact=True)).to_be_visible()
     expect(host.get_by_text('Porch bell', exact=True)).to_be_visible()
     print('PASS the seeker finds Nancy inside and the porch bell appears', flush=True)
@@ -1191,7 +1206,7 @@ def play_hide_dash(host, guest, ready):
     for page in [guest, host]:
         tap(page, page.get_by_role('button',name='Visit the village',exact=True))
         ready(page)
-    tap(host, button(host, 'Play again · Swap roles'))
+    tap(host, button(host, 'Swap roles and play again'))
     expect(hud(guest).get_by_text('Nancy invited you. You’ll hide.',exact=True)).to_be_visible()
     tap(guest, button(guest, 'Accept Hide & Dash'))
     expect(hud(host)).to_have_attribute('data-dash-phase','hiding')
@@ -1538,7 +1553,7 @@ def play_village_events(host, guest, results):
             summary.tap()
 
     field_details = {'Choose seeds': 'Choose seeds', 'Picnic recipe': 'Pick a recipe',
-                     'Festival lights': 'Lights and sign', 'Guest pastry': 'Pastry and drink choices',
+                     'Festival lights': 'Lights and sign', 'Festival special': 'Menu choices', 'Guest pastry': 'Pastry and drink choices',
                      'Guest drink': 'Pastry and drink choices'}
 
     def select(page, field, value):
@@ -1575,6 +1590,7 @@ def play_village_events(host, guest, results):
     guest.bring_to_front()
     guest.get_by_role('button', name='On my way', exact=True).tap()
     expect(host.get_by_text('My Melody · On my way', exact=True)).to_be_visible()
+    select(host, 'Festival special', 'blossom')
     tap(host, 'Set out the first tray')
     station(guest, 'Festival plaza', 'Light the lanterns')
     show_details(guest, 'Lights and sign')
@@ -1589,7 +1605,7 @@ def play_village_events(host, guest, results):
     assert button(host, 'Pack the festival tray').evaluate("(button) => !!button.closest('.project-command-bar')")
     expect(dock(guest).get_by_text('Pack the tray', exact=False)).to_have_count(1)
     expect(dock(host).get_by_text('Something lemony', exact=False)).to_have_count(0)
-    for guest_name, food, drink in [('Hazel', 'tart', 'tea'), ('Rue', 'bun', 'cocoa')]:
+    for guest_name, food, drink in [('Hazel', 'blossom', 'tea'), ('Rue', 'bun', 'cocoa')]:
         tap(guest, 'Share this order')
         select(host, 'Guest pastry', food)
         select(host, 'Guest drink', drink)
@@ -1628,30 +1644,30 @@ def play_village_events(host, guest, results):
     guest.bring_to_front()
     expect(guest.get_by_text('Nancy is heading to Pip’s garden.', exact=True)).to_be_visible()
     guest.get_by_role('button', name='Walk there too', exact=True).tap()
-    for page, crop in [(host, 'blueberry'), (guest, 'mint')]:
-        station(page, 'Pip’s garden', 'Plant the seeds')
-        select(page, 'Choose seeds', crop)
-        tap(page, 'Plant the seeds')
-        if page == guest:
-            guest.reload()
-            visit = guest.get_by_role('dialog', name='Private village visits', exact=True)
-            expect(visit.get_by_text('Your seeds are planted. Water your bed in Pip’s garden.', exact=True)).to_be_visible(timeout=45000)
-            visit.get_by_role('button', name='Resume garden picnic', exact=True).tap()
-        page.locator('button.village-context', has_text='Water together').tap(timeout=30000)
+    station(host, 'Pip’s garden', 'Strawberries for topping')
+    tap(host, 'Strawberries for topping')
+    expect(dock(host).get_by_text('grows best in the sunny bed', exact=False)).to_be_visible()
+    station(guest, 'Pip’s garden', 'Shaded bed')
+    tap(guest, 'Shaded bed')
+    guest.reload()
+    visit = guest.get_by_role('dialog', name='Private village visits', exact=True)
+    expect(visit.get_by_text('Your seeds are planted. Water your bed in Pip’s garden.', exact=True)).to_be_visible(timeout=45000)
+    visit.get_by_role('button', name='Resume garden picnic', exact=True).tap()
+    guest.locator('button.village-context', has_text='Water together').tap(timeout=30000)
     expect(host.locator('.visit-partner-update')).to_have_text('Melody watered their garden bed.')
-    for page in [guest, host]:
-        tap(page, 'Pick my crop')
-    for page, recipe, action in [(guest, 'iced', 'Brew our herbs'), (host, 'shortcake', 'Bake our berries')]:
+    expect(dock(host).get_by_text('A surprise crop grew. You can still use it! Blueberries', exact=True)).to_be_visible(timeout=35000)
+    tap(host, 'Pick our crop')
+    for page, action in [(guest, 'Pour the house tea'), (host, 'Top the shortcake with berries')]:
         station(page, 'Café prep table', action)
-        select(page, 'Picnic recipe', recipe)
         tap(page, action)
-    for page, action in [(host, 'Set our pastry on the table'), (guest, 'Pour our garden tea')]:
+    for page, action in [(host, 'Set out the pastry'), (guest, 'Set out the cups')]:
         station(page, 'Picnic table', action)
         tap(page, action)
-    expect(dock(guest).get_by_text('Your picnic is served.', exact=False)).to_be_visible()
-    expect(guest.get_by_text('Blueberries · Berry shortcake', exact=True)).to_be_attached()
-    expect(host.get_by_text('Mint · Iced tea', exact=True)).to_be_attached()
-    print('PASS both crop timers, recipes, and the garden food and drink in the picnic scene', flush=True)
+    expect(guest.get_by_text('Blueberries · Berry-topped shortcake', exact=True)).to_be_attached()
+    for page in [host, guest]:
+        tap(page, 'Taste the garden picnic')
+        expect(dock(page).get_by_text('The blueberry topping tastes gently tart.', exact=True)).to_be_visible()
+    print('PASS garden roles, the sunny-bed clue, saved seeds after reload, surprise blueberries, and tasting the topping', flush=True)
 
     open_project(host, 'Two-player delivery route')
     tap(host, 'Start timed delivery')
@@ -1686,7 +1702,7 @@ def play_village_events(host, guest, results):
     for page in [host, guest]:
         open_project(page, 'Shared scrapbook')
         expect(dock(page).get_by_role('heading', name='Lantern tea party', exact=True)).to_be_visible()
-        expect(dock(page).get_by_text('Blueberries · Berry shortcake / Mint · Iced tea', exact=True)).to_be_visible()
+        expect(dock(page).get_by_text('Blueberries · Berry-topped shortcake / House tea', exact=True)).to_be_visible()
         expect(dock(page).get_by_text('Timed delivery', exact=False)).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     guest.bring_to_front()

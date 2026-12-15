@@ -53,6 +53,11 @@ export function serviceCounter(role) {
 export function serviceSeat(role) {
   return { x: VILLAGE_PICNIC.x + (role === HOST ? -0.95 : 0.95), z: VILLAGE_PICNIC.z };
 }
+export const CAFE_AWNING = { x: 7, z: -2.18 };
+export function banquetSeat(round, role) {
+  return round?.shelter && (round.shelter.packed.host && round.shelter.packed.guest || round.shelter.underCover)
+    ? { x: CAFE_AWNING.x + (role === HOST ? -0.95 : 0.95), z: CAFE_AWNING.z - 1.16 } : serviceSeat(role);
+}
 export function routeStop(round) {
   return roundOrder(round)?.route[round.leg] ?? { ...VILLAGE_PICNIC, name: "Picnic table" };
 }
@@ -78,7 +83,8 @@ export function isBakeActive(round) {
 }
 export function serviceSeated(round, actor) {
   return !!actor && banquetAtTable(round) &&
-    atServiceSpot(actor, serviceSeat(actor.id), 0.38);
+    (!round.shelter || round.shelter.underCover) &&
+    atServiceSpot(actor, banquetSeat(round, actor.id), 0.38);
 }
 export const ovenBaker = (round) => round.lead === GUEST ? GUEST : HOST;
 export const trayDecorator = (round) => peer(ovenBaker(round));
@@ -89,6 +95,7 @@ const worked = (round, actor, kind, at) => ({
 });
 const workKinds = ["mix", "oven", "tray", "icing", "pull", "serve"];
 export const picnicGuideAvailable = (room) => room.host?.picnicGuideReady === true && room.guest?.picnicGuideReady === true;
+export const picnicShelterAvailable = (room) => picnicGuideAvailable(room) && ROLES.every((role) => room[role]?.picnicShelterReady === true);
 export const cafeMenuAvailable = (room) => room.host?.cafeMenuReady === true && room.guest?.cafeMenuReady === true;
 export const bakeJobsAvailable = (room) => room.host?.workReady === true && room.guest?.workReady === true;
 
@@ -98,7 +105,7 @@ export function newBakeCarry() {
     lead: HOST, icing: null, work: both(null), menu: null,
     ovenAt: 0, heat: 0, ovenResult: "", trayReady: false, grip: both(false),
     ...clearWalk, guided: false, steady: both(false), steadiedAt: 0, leg: 0, strain: 0, sampleAt: 0, warmupUntil: 0, dropped: null, spills: 0,
-    served: both(false), pours: both(0), tasted: both(false), tableMisses: both(0), cheers: both(false), toastAt: 0,
+    served: both(false), pours: both(0), tasted: both(false), tableMisses: both(0), cheers: both(false), toastAt: 0, shelter: null,
   };
 }
 const count = (input, limit = 99) => Number.isSafeInteger(input) ? Math.min(limit, Math.max(0, input)) : 0;
@@ -137,6 +144,10 @@ export function restoreBakeCarry(raw) {
     tasted: { host: raw.tasted?.host === true, guest: raw.tasted?.guest === true },
     tableMisses: { host: count(raw.tableMisses?.host), guest: count(raw.tableMisses?.guest) },
     cheers: { host: raw.cheers?.host === true, guest: raw.cheers?.guest === true }, toastAt: clock(raw.toastAt),
+    shelter: raw.guided && raw.menu && raw.shelter && banquetAtTable(raw) ? {
+      packed: { host: raw.shelter.packed?.host === true, guest: raw.shelter.packed?.guest === true },
+      underCover: raw.shelter.underCover === true,
+    } : null,
   };
 }
 
@@ -146,7 +157,7 @@ export function ovenHeat(round, now) {
 
 const menuSetting = (menu) => menu?.recipe && menu.tea ? { cookie: CAFE_MENU_RECIPES[menu.recipe].shape, tea: menu.tea } : null;
 
-export function bakeCarryView(round, role, available, jobsAvailable = false, menuAvailable = false, guideAvailable = false) {
+export function bakeCarryView(round, role, available, jobsAvailable = false, menuAvailable = false, guideAvailable = false, shelterAvailable = false) {
   const order = roundOrder(round);
   const settings = menuSetting(round.menu);
   const setting = (seat) => settings ?? order.settings[seat === HOST ? 0 : 1];
@@ -154,7 +165,7 @@ export function bakeCarryView(round, role, available, jobsAvailable = false, men
   const showCard = round.phase === "recipe" && (round.shared || recipeBaker(round.step, ovenBaker(round)) !== role);
   const { sampleAt, warmupUntil, ...view } = round;
   return {
-    ...view, available, jobsAvailable, menuAvailable, guideAvailable, name: round.menu && !round.menu.recipe ? "Our café picnic" : order.name,
+    ...view, available, jobsAvailable, menuAvailable, guideAvailable, shelterAvailable, name: round.menu && !round.menu.recipe ? "Our café picnic" : order.name,
     recipe: showCard ? order.parts[partIndex] : [],
     stop: routeStop(round),
     setting: setting(role),
@@ -195,7 +206,8 @@ export function pauseBakeCarry(round, room, now) {
 export function trackBakeCarry(round, room, now) {
   if (round?.phase !== "carry" || round.dropped || !bakePair(room)) return round;
   if (withinBoth(room, (role) => carrierStop(round, role), 0.55)) {
-    if (round.leg >= 2) return { ...round, ...clearWalk, phase: "serve", leg: 3, strain: 0 };
+    if (round.leg >= 2) return { ...round, ...clearWalk, phase: "serve", leg: 3, strain: 0,
+      shelter: round.guided && picnicShelterAvailable(room) && room.together?.weather === "rain" ? newShelter() : null };
     const walk = round.guided && round.walkAt ? guideWalk(now, 120)
       : { ...clearWalk, warmupUntil: now + 1050, sampleAt: now };
     return { ...round, ...walk, leg: round.leg + 1, strain: 0 };
@@ -277,12 +289,32 @@ function closePicnic(round, role, action, value) {
   return round;
 }
 
+const newShelter = () => ({ packed: both(false), underCover: false });
+
+function shelterPicnic(round, room, role, action) {
+  const shelter = round.shelter;
+  if (action === "rain") {
+    return round.guided && picnicShelterAvailable(room) && !shelter && !round.cheers.host && !round.cheers.guest &&
+      ["serve", "toast"].includes(round.phase) && withinBoth(room, serviceSeat, 0.58)
+      ? { ...round, shelter: newShelter() } : round;
+  }
+  if (!shelter || shelter.underCover) return round;
+  if (action === "collect-picnic" && !shelter.packed[role] && atServiceSpot(room[role], serviceSeat(role), 0.7))
+    return { ...round, shelter: { ...shelter, packed: { ...shelter.packed, [role]: true } } };
+  if (action === "unpack-picnic" && shelter.packed.host && shelter.packed.guest &&
+      withinBoth(room, (id) => banquetSeat(round, id), 0.52))
+    return { ...round, shelter: { ...shelter, underCover: true } };
+  return round;
+}
+
 export function playBakeCarry(round, room, role, message, now) {
   if (message.round !== round.round || !ROLES.includes(role)) return round;
   const { action, value } = message;
   if (action === "cancel" && round.phase !== "idle")
     return { ...newBakeCarry(), round: round.round };
   if (!bakePair(room) || !ROLES.every((id) => room[id].area === "village")) return round;
+  if (action === "rain" || round.shelter && !round.shelter.underCover)
+    return shelterPicnic(round, room, role, action);
   const plan = action === "plan-menu" && cafeMenuAvailable(room);
   if ((plan || (action === "invite" && orderById(value))) && ["idle", "done"].includes(round.phase) &&
       !ROLES.some((id) => room.benchTea?.seated[id])) {
@@ -349,29 +381,29 @@ export function playBakeCarry(round, room, role, message, now) {
     return { ...round, dropped: null, strain: 0, sampleAt: now, warmupUntil: now + 1500 };
   }
   if (round.phase === "serve" && action === "serve" && !round.served[role] &&
-      atServiceSpot(room[role], serviceSeat(role), 0.46) &&
+      atServiceSpot(room[role], banquetSeat(round, role), 0.46) &&
       (round.menu || COOKIES.includes(value) && TEAS.includes(message.tea))) {
     const target = order.settings[role === HOST ? 0 : 1];
     if (!round.menu && (value !== target.cookie || message.tea !== target.tea))
       return { ...round, tableMisses: { ...round.tableMisses, [role]: Math.min(99, round.tableMisses[role] + 1) } };
     if (round.guided) {
-      if (!withinBoth(room, serviceSeat, 0.46)) return round;
+      if (!withinBoth(room, (id) => banquetSeat(round, id), 0.46)) return round;
       return worked({ ...round, served: both(true), pours: { host: now, guest: now + 280 }, phase: "toast" }, role, "serve", now);
     }
     const served = { ...round.served, [role]: true };
     return worked({ ...round, served, pours: { ...round.pours, [role]: now }, phase: served.host && served.guest ? "toast" : "serve" }, role, "serve", now);
   }
   if (["done", "close-picnic"].includes(round.phase) && action === "taste" && !round.tasted?.[role] &&
-      atServiceSpot(room[role], serviceSeat(role), 0.46)) {
+      atServiceSpot(room[role], banquetSeat(round, role), 0.46)) {
     const diner = room[role];
     diner.gesture = { id: diner.gesture.id + 1, kind: "softHappy" };
     return { ...round, tasted: { ...round.tasted, [role]: true } };
   }
-  if (round.phase === "toast" && action === "cheers" && !round.cheers[role] && withinBoth(room, serviceSeat, 0.46)) {
+  if (round.phase === "toast" && action === "cheers" && !round.cheers[role] && withinBoth(room, (id) => banquetSeat(round, id), 0.46)) {
     const cheers = { ...round.cheers, [role]: true };
     return cheers.host && cheers.guest ? { ...round, cheers, phase: round.menu ? "close-picnic" : "done", toastAt: now + 380 } : { ...round, cheers };
   }
-  if (round.phase === "close-picnic" && round.menu && atServiceSpot(room[role], serviceSeat(role), 0.58))
+  if (round.phase === "close-picnic" && round.menu && atServiceSpot(room[role], banquetSeat(round, role), 0.58))
     return closePicnic(round, role, action, value);
   return round;
 }

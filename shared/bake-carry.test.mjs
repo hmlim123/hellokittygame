@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  BAKING_ORDERS, GOLD_AT, DARK_AT, bakeCarryView, bakeProgressChanged, carrierStop,
+  BAKING_ORDERS, GOLD_AT, DARK_AT, bakeCarryView, bakeProgressChanged, banquetSeat, carrierStop,
   newBakeCarry, ovenHeat, pauseBakeCarry, playBakeCarry, restoreBakeCarry, serviceCounter, serviceSeat, trackBakeCarry,
 } from "./bake-carry.mjs";
 import { activeRoomBreak, playRoomBreak } from "./activity-break.mjs";
@@ -325,4 +325,41 @@ test("one guided carry continues between waypoints and serves both selected sett
   assert.deepEqual(round.served, { host: true, guest: true });
   assert.equal(round.phase, "toast");
   assert.deepEqual(bakeCarryView(round, "host", true).servedSettings.host, { cookie: "Flower", tea: "Berry tea" });
+});
+
+test("rain keeps both servings while the two players pack, walk and unpack the same picnic under the awning", () => {
+  const f = fixture();
+  for (const actor of Object.values(f.room)) {
+    actor.cafeMenuReady = true;
+    actor.picnicGuideReady = true;
+    actor.picnicShelterReady = true;
+    Object.assign(actor, serviceSeat(actor.id));
+  }
+  const menu = { recipe: "lemon", tea: "Berry tea", batch: "fresh" };
+  let round = restoreBakeCarry({ ...f.round, menu, phase: "serve", guided: true });
+  const act = (role, action) => {
+    round = playBakeCarry(round, f.room, role, { action, round: round.round }, 6000);
+    return round;
+  };
+  act("host", "serve");
+  act("host", "rain");
+  assert.equal(round.phase, "toast");
+  assert.deepEqual(round.served, { host: true, guest: true });
+  assert.equal(act("host", "cheers").cheers.host, false);
+  act("guest", "collect-picnic");
+  assert.deepEqual(act("guest", "collect-picnic").shelter.packed, { host: false, guest: true });
+  act("host", "collect-picnic");
+  round = restoreBakeCarry(round);
+  assert.equal(act("host", "unpack-picnic").shelter.underCover, false);
+  for (const role of ["host", "guest"]) {
+    const shelter = banquetSeat(round, role);
+    assert.ok(villagePath(serviceSeat(role), shelter).length);
+    Object.assign(f.room[role], shelter);
+  }
+  act("guest", "unpack-picnic");
+  assert.equal(round.shelter.underCover, true);
+  act("host", "cheers");
+  act("guest", "cheers");
+  assert.equal(round.phase, "close-picnic");
+  assert.deepEqual(bakeCarryView(round, "guest", true).servedSettings.guest, { cookie: "Flower", tea: "Berry tea" });
 });

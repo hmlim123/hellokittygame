@@ -6,8 +6,8 @@ import { CAFE_WINDOW_DOOR, CORNER_SITES, nearProject } from "../../shared/villag
 import { MeetupMarker, PicnicOutingScene } from "./PicnicOutingScene";
 import { OUTING_SPOTS, atOutingSeat } from "../../shared/picnic-outing.mjs";
 import { useOutingUI, markVillageLandmark, villageGroundTap, walkToOuting } from "../game/picnic-outing";
-import { BakeCarryScene, PipPicnicPlate } from "./BakeCarryScene";
-import { banquetAtCounter, banquetAtTable, carrierStop, ovenBaker, serviceSeated } from "../../shared/bake-carry.mjs";
+import { BakeCarryScene, PipPicnicPlate, ShelteredPicnicCarry } from "./BakeCarryScene";
+import { banquetAtCounter, banquetAtTable, banquetSeat as settingSeat, CAFE_AWNING, carrierStop, ovenBaker, serviceSeated } from "../../shared/bake-carry.mjs";
 import { VILLAGE_PATHS, VILLAGE_PAVING } from "../../shared/village-world.mjs";
 import { activeNightDash } from "../../shared/hide-dash.mjs";
 import { VillageNightDetails, VillagePathDetails } from "./VillageNight";
@@ -571,6 +571,8 @@ function PicnicTable() {
 
 function BakingCounter() {
   const together = useVisitsStore((s) => !!s.role && s.togetherAvailable);
+  const picnicAtCafe = useVisitsStore((s) => !!(s.bakeCarry?.shelter?.packed.host && s.bakeCarry.shelter?.packed.guest));
+  if (picnicAtCafe) return null;
   return (
     <group position={[VILLAGE_BAKING.x, 0, VILLAGE_BAKING.z - 0.23]} onClick={(event) => {
       if (markVillageLandmark(villageBakingSpot(useVisitsStore.getState().role ?? "host"), event.delta)) {
@@ -1013,7 +1015,9 @@ function Player() {
         : seatedRole
           ? new THREE.Vector3(TEA_BENCH.x, 1.02, TEA_BENCH.z + 0.12)
           : seated
-            ? new THREE.Vector3(VILLAGE_PICNIC.x, 1.02, VILLAGE_PICNIC.z + 0.66)
+            ? banquetSeat && visit.bakeCarry?.shelter?.underCover
+              ? new THREE.Vector3(CAFE_AWNING.x, 0.94, CAFE_AWNING.z - 0.53)
+              : new THREE.Vector3(VILLAGE_PICNIC.x, 1.02, VILLAGE_PICNIC.z + 0.66)
             : atCounter
               ? new THREE.Vector3(VILLAGE_BAKING.x + (cafeFocus === "oven" ? visit.bakeCarry && ovenBaker(visit.bakeCarry) === "guest" ? -0.57 : 0.57 : 0),
                 cafeFocus === "icing" || cafeFocus === "oven" ? 0.84 : 0.96, VILLAGE_BAKING.z - 0.69)
@@ -1092,7 +1096,7 @@ function Player() {
             />
           )}
         </Suspense>
-        {ownRole && <VillageEventProp role={ownRole} />}
+        {ownRole && <><VillageEventProp role={ownRole} /><ShelteredPicnicCarry role={ownRole} /></>}
         {ownRole && (
           <Html center position={[0, seatedRole ? 2.45 : 2.02, 0]} zIndexRange={[5, 1]}>
             <VillageSpeech role={ownRole} />
@@ -1131,18 +1135,19 @@ function Destination() {
   const path = useVillageMotion((s) => s.path);
   const pending = useVillageMotion((s) => s.pending);
   const baking = useVillageMotion((s) => s.baking);
-  const phase = useVisitsStore((s) => s.bakeCarry?.phase);
+  const round = useVisitsStore((s) => s.bakeCarry);
+  const phase = round?.phase;
   const role = useVisitsStore((s) => s.role);
   const projectRoute = useVillageProjects((s) => s.route);
   const cafe = !!baking || phase === "recipe" || phase === "oven" || phase === "lift";
   const cafeSpot = cafe ? villageBakingSpot(role ?? "host") : null;
-  const placeSetting = role && (phase === "serve" || phase === "toast") ? villagePicnicSeat(role === "guest") : null;
+  const placeSetting = role && (phase === "serve" || phase === "toast" || phase === "close-picnic") ? settingSeat(round, role) : null;
   const end = path.at(-1) ?? cafeSpot ?? placeSetting;
   if (!end) return null;
   const matches = (spot: typeof end | null) => spot && Math.hypot(end.x - spot.x, end.z - spot.z) < 0.08;
   const label = matches(cafeSpot) ? "Your café spot"
     : pending === "picnic" || pending === "practice-picnic" ? "Your picnic seat"
-    : matches(placeSetting) ? "Your place setting"
+    : matches(placeSetting) ? round?.shelter?.packed.host && round.shelter?.packed.guest ? "Your spot under the awning" : "Your place setting"
     : matches(projectRoute) ? projectRoute?.label : null;
   return <>
     {label && path.map((point, i) => <GuideSegment key={`${point.x},${point.z}`} from={path[i - 1]} to={point} />)}
@@ -1163,6 +1168,7 @@ function VillageRain() {
     const mesh = rain.current;
     if (!mesh) return;
     const inside = useVillageProjects.getState().inside;
+    const shade = !!useVisitsStore.getState().bakeCarry?.shelter;
     mesh.position.set(villageRender.x, 0, villageRender.z);
     for (let i = 0; i < mesh.count; i++) {
       const fall = reduced ? 0 : clock.elapsedTime * 0.45;
@@ -1172,7 +1178,8 @@ function VillageRain() {
         ((i * 13 % 89) / 89 - 0.5) * 8,
       );
       const x = mesh.position.x + drop.position.x, z = mesh.position.z + drop.position.z;
-      drop.scale.setScalar(inside && x > 4.88 && x < 9.12 && z > -7.55 && z < -4.45 ? 0 : 1);
+      const underAwning = shade && Math.abs(x - CAFE_AWNING.x) < 1.8 && z > -4.2 && z < -1.51;
+      drop.scale.setScalar(underAwning || (inside && x > 4.88 && x < 9.12 && z > -7.55 && z < -4.45) ? 0 : 1);
       drop.updateMatrix();
       mesh.setMatrixAt(i, drop.matrix);
     }
@@ -1207,7 +1214,7 @@ function SavedPipPlate() {
 
 export function VillageScene() {
   const night = useVisitsStore((s) => activeNightDash(s.hideDash));
-  const liveWeather = useVisitsStore(s => s.role ? s.together?.weather : null);
+  const liveWeather = useVisitsStore(s => s.role ? s.bakeCarry?.shelter ? "rain" : s.together?.weather : null);
   const lanternShoot = useVillageAlbum(s => s.active?.scene === "lanterns");
   const festivalEvening = useVillageProjects((s) => s.active === "festival" && s.view?.festival?.decor && s.view.festival.stage !== "done");
   const weather = lanternShoot || festivalEvening ? "sunset" : liveWeather;

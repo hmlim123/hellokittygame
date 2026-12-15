@@ -39,7 +39,7 @@ type BakeCarryView = ReturnType<typeof bakeCarryView>;
 type BakeCarryAction = "invite" | "accept" | "cancel" | "share" | "add" | "tray" | "icing" |
   "oven" | "pull" | "grip" | "walk" | "hold" | "pickup" | "serve" | "cheers" | "taste" |
   "plan-menu" | "choose-menu" | "lock-menu" | "check-batch" | "finish-batch" | "rescue-batch" |
-  "pack-leftovers" | "choose-ending" | "finish-picnic" | "steady";
+  "pack-leftovers" | "choose-ending" | "finish-picnic" | "steady" | "rain" | "collect-picnic" | "unpack-picnic";
 export interface VisitPlayer {
   id: "host" | "guest";
   name: string;
@@ -318,6 +318,7 @@ function connect(server: string, hello: object) {
           sharedWork: true,
           cafeMenu: true,
           picnicGuide: true,
+          picnicShelter: true,
           photoCheck: true,
           outings: true,
           ...(accountSession(server)

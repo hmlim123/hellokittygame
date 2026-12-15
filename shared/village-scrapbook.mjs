@@ -1,4 +1,4 @@
-import { CROPS, DELIVERY_ROUTES, FESTIVALS, GARDEN_RECIPES, deliveryElapsed } from "./village-events.mjs";
+import { DELIVERY_ROUTES, FESTIVALS, deliveryElapsed, gardenRecipeName } from "./village-events.mjs";
 import { CAFE_ENDINGS, CAFE_MENU_RECIPES } from "./cafe-menu.mjs";
 import { validOutingPhoto } from "./picnic-outing.mjs";
 
@@ -14,12 +14,11 @@ function festivalMemory(festival) {
 
 function harvestMemory(harvest, at) {
   if (harvest?.stage !== "done") return null;
-  const fruit = CROPS.berries[harvest.crops.berries], herb = CROPS.herbs[harvest.crops.herbs];
-  const pastry = GARDEN_RECIPES.berries[harvest.recipes.berries], drink = GARDEN_RECIPES.herbs[harvest.recipes.herbs];
-  if (!fruit || !herb || !pastry || !drink) return null;
+  const pastry = gardenRecipeName(harvest, "berries"), drink = gardenRecipeName(harvest, "herbs");
+  if (!pastry || !drink) return null;
   return {
     id: `harvest-${harvest.number}`, kind: "harvest", at, title: "Garden-to-table picnic",
-    summary: `${fruit} · ${pastry} / ${herb} · ${drink}`,
+    summary: `${pastry} / ${drink}`,
   };
 }
 

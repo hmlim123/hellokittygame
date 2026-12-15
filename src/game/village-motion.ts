@@ -1,6 +1,6 @@
 import { deliveryPaused, deliveryWalkable, useVillageProjects, type ProjectAction } from "./village-projects";
-import { isBakeActive, serviceCounter, serviceSeat } from "../../shared/bake-carry.mjs";
-import { EVENT_PLACES } from "../../shared/village-events.mjs";
+import { banquetSeat, isBakeActive, serviceCounter, serviceSeat } from "../../shared/bake-carry.mjs";
+import { EVENT_PLACES, gardenWaterTurn } from "../../shared/village-events.mjs";
 import { create } from "zustand";
 import { useEffect } from "react";
 import { useGameStore } from "./store";
@@ -147,7 +147,7 @@ export function walkToPicnicChair(preferPractice = false) {
   const visit = useVisitsStore.getState();
   const motion = useVillageMotion.getState();
   if (visit.role && ["serve", "toast", "close-picnic"].includes(visit.bakeCarry?.phase ?? "")) {
-    motion.walkTo(serviceSeat(visit.role));
+    motion.walkTo(banquetSeat(visit.bakeCarry, visit.role));
   } else if (!motion.picnic) {
     motion.walkTo(VILLAGE_PICNIC, preferPractice || !visit.role ? "practice-picnic" : "picnic");
   }
@@ -188,8 +188,7 @@ export function nearbyProjectAction(
     Math.hypot(position.x - place.x, position.z - place.z) <= 1.43 &&
     Math.hypot(own.x - place.x, own.z - place.z) <= 1.55;
   const { harvest, festival } = view;
-  if (harvest?.stage === "grow" && harvest.crops[harvest.berriesBy === role ? "berries" : "herbs"] &&
-      !harvest.watered[role] && near(EVENT_PLACES.garden)) {
+  if (harvest && gardenWaterTurn(harvest, role) && near(EVENT_PLACES.garden)) {
     return { label: "Water together", input: { action: "harvest-water", number: harvest.number } };
   }
   if (festival?.stage === "order" && festival.cook !== role && festival.packed && near(EVENT_PLACES.stall)) {
