@@ -407,6 +407,7 @@ export class PrivateVillage extends DurableObject {
           bakeCarryAvailable: true,
           cafeMenuAvailable: true,
           picnicGuideAvailable: true,
+          visitGuidanceAvailable: true,
           photoCheckAvailable: true,
           outingsAvailable: true,
           villageProjectsAvailable: true,
