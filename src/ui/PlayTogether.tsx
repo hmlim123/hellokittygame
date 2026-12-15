@@ -52,13 +52,15 @@ export function ResumeTogether({ inVisitPanel = false, afterReconnect = false }:
   const checkpoint = useTogetherCheckpoint(visit);
   const { status, bakeCarry, hideDash, keepsakeBox, picnic, together, partnerName } = visit;
   const panel = useGameStore((s) => s.panel);
-  const ready = useGameStore((s) => s.sceneReady && (inVisitPanel || s.mode === "village"));
+  const sceneReady = useGameStore((s) => s.sceneReady);
+  const mode = useGameStore((s) => s.mode);
+  const inVillage = mode === "village";
+  const ready = sceneReady && (inVisitPanel || inVillage);
   const current = useVillageMotion((s) => s.picnic || s.pending === "picnic" ? "picnic" : s.baking ? "cafe" : null);
   const outingOpen = useOutingUI((s) => s.open);
   const albumOpen = useVillageAlbum((s) => !!s.active);
   const project = useVillageProjects((s) => s.active);
   const projects = useVillageProjects((s) => s.view);
-  const inVillage = useGameStore((s) => s.mode === "village");
   if ((afterReconnect && (!visit.showResume || panel)) || (!afterReconnect && !inVisitPanel && visit.showResume)) return null;
   const role = visit.role ?? "host";
   const harvest = projects?.harvest;
@@ -114,9 +116,10 @@ export function ResumeTogether({ inVisitPanel = false, afterReconnect = false }:
   } : null;
   if (round) {
     if (!(inVisitPanel || afterReconnect) || status !== "online") return null;
+    const roundReady = sceneReady && (inVisitPanel || (round.selector === ".keepsake-box" ? mode === "room" : inVillage));
     const summary = <>
       <p>{visit.pause ? "Your activity is on a break. Get ready together to continue." : round.hint}</p>
-      <button className="primary" disabled={!ready} onClick={() => {
+      <button className="primary" disabled={!roundReady} onClick={() => {
         dismiss();
         useGameStore.getState().closePanel();
         if (round.point && !visit.pause) useVillageMotion.getState().walkTo(round.point);

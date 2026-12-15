@@ -1247,6 +1247,20 @@ def play_detail_activities(host, guest, ready, results):
             arg=character,timeout=60000)
     tap(host,host.get_by_role('button',name='Open the keepsake box',exact=True))
     tap(guest,button(box(guest),'Accept box puzzle'))
+    expect(box(guest)).to_have_attribute('data-box-phase', 'locks')
+    guest.evaluate("""() => {
+        Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'hidden'});
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    guest.wait_for_timeout(5100)
+    guest.evaluate("""() => {
+        delete document.visibilityState;
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    resume = guest.locator('.visit-resume-notice')
+    expect(resume.get_by_text('Find the note with your partner’s clue.')).to_be_visible()
+    tap(guest, resume.get_by_role('button', name='Resume keepsake box', exact=True))
+    expect(box(guest)).to_be_focused()
     for page, label in [(host,'sofa note'),(guest,'kitchen note')]:
         tap(page,button(box(page),'Walk to '+label))
     for page, label in [(host,'sofa note'),(guest,'kitchen note')]:
