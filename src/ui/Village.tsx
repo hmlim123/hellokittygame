@@ -2,6 +2,10 @@ import { PicnicOuting } from "./PicnicOuting";
 import { useOutingUI } from "../game/picnic-outing";
 import { playingBakeCarry } from "./BakeCarry";
 import { OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
+import { validVisitDestination, VISIT_DESTINATIONS } from "../../shared/visit-destinations.mjs";
+import { serviceCounter, serviceSeat } from "../../shared/bake-carry.mjs";
+import { projectStand } from "../../shared/village-projects.mjs";
+import { useShallow } from "zustand/react/shallow";
 import { hideDashHeld, isHideDashActive } from "../../shared/hide-dash.mjs";
 import { useEffect, useRef, useState } from "react";
 import { ActivityAction, ActivityPicker } from "./ActivityPicker";
@@ -15,6 +19,7 @@ import {
   canTapVillage,
   cafePicnicPrompt,
   nearbyVillageAction,
+  nearbyProjectAction,
   openVillageBaking,
   useVillageInput,
   useVillageMotion,
@@ -39,6 +44,14 @@ import { useVisitsStore, villagePartner, visitPartnerName } from "../game/visits
 
 export function VillageGuide() {
   const guest = useVillageMotion((s) => s.guestVisit);
+  const ready = useGameStore((s) => s.sceneReady && !s.panel && !s.dialogue);
+  const following = useVillageMotion((s) => !!(s.baking || s.picnic));
+  const destination = useVisitsStore((s) => {
+    if (following || s.activityBreak || s.status !== "online" || isHideDashActive(s.hideDash)) return null;
+    const other = villagePartner(s);
+    const id = other?.destination;
+    return other && validVisitDestination(id) ? id as keyof typeof VISIT_DESTINATIONS : null;
+  });
   const partner = useVisitsStore((s) => {
     if (s.status !== "online") return null;
     const other = s.players.find((p) => p.id !== s.role && p.connected);
@@ -47,6 +60,7 @@ export function VillageGuide() {
     if (other.area === "hidden" || isHideDashActive(s.hideDash)) return `${name} is playing Hide & Dash.`;
     if (other.area === "home") return `${name} is at Nancy’s house. Walk to the pink roof to go inside.`;
     if (other.area === "story") return `${name} is reading a story. You can explore while you wait.`;
+    if (destination) return `${name} is heading to ${VISIT_DESTINATIONS[destination].label}.`;
     if (s.outing && !s.outing.saved && other.outingId === s.outing.id) {
       const spot = s.outing.spot && OUTING_SPOTS[s.outing.spot];
       return spot ? `${name} is getting ready for a picnic at ${spot.name}. Tap Join picnic to meet up.`
@@ -70,6 +84,15 @@ export function VillageGuide() {
               ? "Your cookie is ready. Bring it to Momo or Pip. ♡"
               : goal.text}
       </p>
+      {destination && <button className="visit-follow" disabled={!ready}
+        onClick={() => {
+          const role = useVisitsStore.getState().role ?? "host";
+          const place = VISIT_DESTINATIONS[destination];
+          const point = destination === "cafe" ? serviceCounter(role)
+            : destination === "picnic" ? serviceSeat(role)
+              : destination === "garden" || destination === "stall" ? projectStand(place, role) : place;
+          useVillageMotion.getState().walkTo(point);
+        }}>Walk there too</button>}
       <details>
         <summary>A gentle hint</summary>
         <p>
@@ -99,6 +122,9 @@ export function VillageControls() {
   const guidedWalk = useVisitsStore((s) => s.bakeCarry?.phase === "carry" && s.bakeCarry.guided && !!s.bakeCarry.walkAt);
   const cafeWorkshop = useVillageProjects((s) => s.inside);
   const projectsAvailable = useVillageProjects((s) => !!s.view && !s.unavailable);
+  const projectView = useVillageProjects((s) => s.view);
+  const projectSending = useVillageProjects((s) => s.sending);
+  const visit = useVisitsStore(useShallow((s) => ({ role: s.role, status: s.status, players: s.players })));
   const dashPlaying = useVisitsStore((s) => isHideDashActive(s.hideDash));
   const held = useVisitsStore((s) => !!s.activityBreak || hideDashHeld(s.hideDash, s.role));
   useVillageInput();
@@ -125,11 +151,12 @@ export function VillageControls() {
     goal = villageGoal(v),
     next = VILLAGE_ACTIONS.find((o) => o.id === (goal.action || "cafe")),
     deliver = !partner && packed && !near;
-  const context = near?.id === "cafe" ? cafePrompt === "plan-menu" ? "Plan a picnic"
+  const project = nearbyProjectAction(p, visit, projectView);
+  const context = project?.label ?? (near?.id === "cafe" ? cafePrompt === "plan-menu" ? "Plan a picnic"
     : cafePrompt === "waiting" ? "Picnic invitation sent"
     : cafePrompt === "accept" && partner ? `Join ${visitPartnerName(partner)} at the café`
     : canBakeTogether && partner && atVillageBakingSpot(partner) ? `Join ${visitPartnerName(partner)}` : "Start baking"
-    : near?.id === "picnic" ? "Take your seat" : near?.label;
+    : near?.id === "picnic" ? "Take your seat" : near?.label);
   if (cafeWorkshop) return null;
   if (dashPlaying || bakePlaying) return held || guidedWalk ? null : (
     <div className={`village-controls ${bakePlaying ? "bake-carry-steer" : "hide-dash-steer"}`}>
@@ -152,9 +179,10 @@ export function VillageControls() {
           }}>
             <button
               className="primary village-context"
-              disabled={!ready || picnic || near?.id === "cafe" && cafePrompt === "waiting"}
+              disabled={!ready || picnic || (project ? projectSending : near?.id === "cafe" && cafePrompt === "waiting")}
               onClick={() => {
-                if (deliver) {
+                if (project) actInVillage();
+                else if (deliver) {
                   const friend = VILLAGE_ACTIONS.find((o) => o.id === "momo")!;
                   useVillageMotion.getState().walkTo(friend, "momo");
                 } else if (near) actInVillage();
@@ -163,7 +191,7 @@ export function VillageControls() {
               }}
               aria-keyshortcuts="E"
             >
-              {deliver
+              {project ? context : deliver
                 ? "Bring your cookie to Momo"
                 : near
                   ? context
@@ -202,8 +230,12 @@ export function VillageControls() {
         description="Play on your own while your friend is away."
         groups={{
           village: projectsAvailable ? <VillageProjectEntries only={["corner", "mail"]} onOpen={() => setPracticePicker(false)} /> : undefined,
-          food: <ActivityAction title="Practice baking" description="Bake a batch of cookies and set up a picnic."
-            onClick={() => { setPracticePicker(false); openVillageBaking("practice"); }} />,
+          food: <>
+            <ActivityAction title="Practice with Momo" description="Mix the dough, let Momo decorate, and learn when the cookies are ready."
+              onClick={() => { setPracticePicker(false); openVillageBaking("practice", true); }} />
+            <ActivityAction title="Practice baking" description="Bake a batch of cookies and set up a picnic."
+              onClick={() => { setPracticePicker(false); openVillageBaking("practice"); }} />
+          </>,
           photos: <ActivityAction title="Practice photo album" description="Set up and take three village photos."
             onClick={() => { setPracticePicker(false); openVillageAlbum("practice"); }} />,
         }}

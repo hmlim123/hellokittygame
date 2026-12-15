@@ -37,6 +37,21 @@ approaches the garden. Browser journeys cover the walk from the invitation to
 Pip, including the carry and two-way simulated voice audio. Physical phone
 acceptance requires a visit with Nancy and Melody on their own devices.
 
+### Finding your partner and returning to an activity
+
+When one player uses tap-to-walk or follows a guide toward a landmark, the other
+sees where they are headed and can walk there too. Hide & Dash keeps the
+hider’s destination private. The village action offers watering at Pip’s
+garden and serving at the festival stall when the player’s job is ready.
+Inside Kitty’s house, the pair can use **Open the keepsake box**.
+
+Recent partner actions stay on screen for up to 18 seconds. The resume prompt
+uses saved progress to describe the player’s current café, picnic, or village
+project step. Returning to the game after switching apps also shows the next
+step when a shared activity is underway. **Practice with Momo** uses the
+village café, lets Momo decorate, and lets the player return a pale batch to
+the oven before bringing the cookies to the picnic.
+
 ## Current priority · Nancy and My Melody playing together
 
 The next milestone is a reliable private visit for Nancy as Hello Kitty and you

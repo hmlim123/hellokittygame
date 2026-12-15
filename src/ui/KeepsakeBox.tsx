@@ -12,9 +12,9 @@ import "./keepsake-box.css";
 export function KeepsakeBoxEntry() {
   const startable = useVisitsStore((s) => s.status === "online" && s.keepsakeBox?.available &&
     s.keepsakeBox.phase === "idle" && !s.hideDash?.endAt && s.players.length === 2 &&
-    s.players.every((player) => player.area === "home"));
+    s.players.every((player) => player.connected && player.area === "home"));
   if (!startable) return null;
-  return <button onClick={() => useVisitsStore.getState().keepsakeBoxAction("invite")}>Escape Room · Keepsake box</button>;
+  return <button onClick={() => useVisitsStore.getState().keepsakeBoxAction("invite")}>Open the keepsake box</button>;
 }
 
 function Symbols({ marks }: { marks: string[] }) {

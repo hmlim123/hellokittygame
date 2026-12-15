@@ -160,6 +160,22 @@ with sync_playwright() as p:
             assert original_canvas.evaluate("(canvas) => canvas === document.querySelector('#world canvas')")
             assert phone.evaluate("JSON.parse(localStorage.getItem('kitty-nancy-cozy-v1')).cookie") == game_save
             print('PASS solo workshop, icing retry, warm oven and practice picnic in one canvas at 320px',flush=True)
+        if width == 390:
+            phone.get_by_role('button', name='Activities', exact=True).tap()
+            phone.get_by_role('button', name='Practice with Momo', exact=True).tap()
+            cafe = phone.get_by_role('region', name='Bake together at the café', exact=True)
+            cafe.get_by_role('heading', name='Baking with Momo').wait_for(timeout=50000)
+            for step in ['Add flour', 'Add butter', 'Stir the dough', 'Stir the dough', 'Stir the dough', 'Pass the dough to Momo']:
+                cafe.get_by_role('button', name=step, exact=True).tap(timeout=30000)
+            cafe.get_by_text(re.compile(r'^Momo is ')).first.wait_for(timeout=30000)
+            for step in ['Slide the tray into the oven', 'Take the tray out', 'Put the tray back']:
+                cafe.get_by_role('button', name=step, exact=True).tap(timeout=30000)
+            cafe.get_by_text('The cookies are golden.', exact=True).wait_for(timeout=15000)
+            for step in ['Take the tray out', 'Bring cookies to the picnic', 'Walk to the picnic']:
+                cafe.get_by_role('button', name=step, exact=True).tap(timeout=30000)
+            phone.get_by_role('button', name='✓ Bring the cookies', exact=True).wait_for(timeout=30000)
+            assert phone.locator('dialog[open]').count() == 0
+            print('PASS Momo decorates, an early pull shows pale cookies, and a recovered batch reaches the picnic',flush=True)
         phone.close()
     assert not errors, errors
     print('PASS 320px, 390px and landscape touch, diagonal steering, release/blur stops and menus, with no back buffer writes while scrolling or walking; physical Safari untested', flush=True)

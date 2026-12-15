@@ -26,6 +26,7 @@ type CafeDraft = {
   cuts: number;
   iced: number;
   ovenAt: number | null;
+  ovenHeat: number;
   trayOut: boolean;
 };
 const newDraft = (): CafeDraft => ({
@@ -34,6 +35,7 @@ const newDraft = (): CafeDraft => ({
   cuts: 0,
   iced: 0,
   ovenAt: null,
+  ovenHeat: 0,
   trayOut: false,
 });
 
@@ -78,7 +80,7 @@ export const useCafeWorkshop = create<Workshop>((set, get) => ({
     const { key, lastHandoffAt, draft } = get();
     if (key !== `visit:${room}` || at <= lastHandoffAt) return;
     const next = action === "present" ? newDraft() : {
-      ...draft, cuts: 0, iced: 0, ovenAt: null, trayOut: false,
+      ...draft, cuts: 0, iced: 0, ovenAt: null, ovenHeat: 0, trayOut: false,
     };
     set({ lastHandoffAt: at, restartAt: null, motion: null, draft: next });
   },

@@ -68,7 +68,7 @@ export function CafeWorktop() {
     : moment?.action === "present" && restartAt !== moment.at ? "served" : moment?.baking ?? "mix";
   const working = !!mode && (practice || visitRole === "host");
   const ovenStage = stage !== "ready" ? null : working
-    ? draft.trayOut ? "out" : draft.ovenAt !== null ? "warming" : null
+    ? draft.trayOut ? "out" : draft.ovenAt !== null ? "warming" : draft.ovenHeat ? "pale" : null
     : sharedOven?.stage ?? null;
   const ingredients = working ? draft.ingredients : 0;
   const decorator = !!mode && (practice || visitRole === "guest");
@@ -77,13 +77,14 @@ export function CafeWorktop() {
   useFrame(() => {
     const visit = useVisitsStore.getState();
     const motion = useCafeWorkshop.getState().motion;
-    const ovenAt = working ? ovenStage === "out" ? motion?.at : draft.ovenAt
+    const ovenAt = working ? ovenStage === "out" || ovenStage === "pale" ? motion?.at : draft.ovenAt
       : sharedOven ? sharedOven.at - visit.clockOffset : null;
     const age = ovenAt ? visitTime() - ovenAt : Infinity;
-    if (oven.current) oven.current.emissiveIntensity = ovenStage === "warming" ? age < CAFE_OVEN_MS ? 1.7 : 2.1 : 0.15;
+    if (oven.current) oven.current.emissiveIntensity = ovenStage === "warming"
+      ? age + (working ? draft.ovenHeat : 0) < CAFE_OVEN_MS ? 1.7 : 2.1 : 0.15;
     if (tray.current) {
       const slide = reduced ? 1 : THREE.MathUtils.smoothstep(age, 0, 680);
-      const progress = ovenStage === "warming" ? slide : ovenStage === "out" ? 1 - slide : 0;
+      const progress = ovenStage === "warming" ? slide : ovenStage === "out" || ovenStage === "pale" ? 1 - slide : 0;
       tray.current.position.set(0.06 + progress * 1.12, 0.655 + progress * 0.1, 0.07 - progress * 0.08);
       tray.current.visible = ovenStage !== "warming" || slide < 1;
     }

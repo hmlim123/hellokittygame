@@ -57,6 +57,7 @@ import { GroundShadow } from "./GroundShadow";
 import { VillageSpeech } from "./VillageSpeech";
 import { CookieCrumbs, PicnicTea } from "./PicnicTea";
 import { CafeCookies, CafeWorktop } from "./CafeWorktop";
+import { serviceCounter } from "../../shared/bake-carry.mjs";
 import { albumComposition, albumShoot, markOption, useVillageAlbum } from "../game/village-album";
 import { visitTime } from "../game/visit-clock";
 import { VillageAlbumSet } from "./VillageAlbumSet";
@@ -343,7 +344,12 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
     lastGreeting = useRef(-30),
     wasNear = useRef(false),
     reduced = useReducedMotion();
-  const o = VILLAGE_ACTIONS.find((o) => o.id === id)!,
+  const practice = useVillageMotion((s) => s.baking === "practice");
+  const momoPractice = useCafeWorkshop((s) => id === "momo" && practice && s.key === "practice:momo");
+  const decorate = useCafeWorkshop((s) => momoPractice && s.practicePhase === "decorate");
+  const role = useVisitsStore((s) => s.role);
+  const landmark = VILLAGE_ACTIONS.find((o) => o.id === id)!;
+  const o = momoPractice ? { ...landmark, ...serviceCounter(role === "guest" ? "host" : "guest") } : landmark,
     p = useVillageMotion((s) => s.position),
     distance = Math.hypot(p.x - o.x, p.z - o.z),
     near = distance < 5;
@@ -354,6 +360,9 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
   const lastPlate = useRef("");
   const gift = plate && (plate.id ?? `earlier-${plate.recipe}-${plate.sundae}`);
   const inEarshot = distance < 2.6;
+  useEffect(() => {
+    if (decorate) setGreetSignal((signal) => signal + 1);
+  }, [decorate]);
   useEffect(() => {
     if (!gift || !account || !canHear || !inEarshot) return;
     const key = `kitty-pip-thanks-v1:${account}`;
@@ -410,6 +419,7 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
       ref={group}
       position={[o.x, 0, o.z]}
       onClick={(e) => {
+        if (momoPractice) return;
         if (markVillageLandmark(villageApproach(o), e.delta)) { e.stopPropagation(); return; }
         if (canTapLandmark(e.delta)) {
           e.stopPropagation();
@@ -427,7 +437,7 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
       <GroundShadow size={[1.2, 0.8]} />
       {near && (
         <Html center position={[0, 1.7, 0]} zIndexRange={[5, 0]}>
-          <button
+          {momoPractice ? <span className="village-landmark">Momo</span> : <button
             className="village-friend-label"
             onClick={(event) => {
               if (markVillageLandmark(villageApproach(o))) return;
@@ -437,7 +447,7 @@ function Neighbour({ id }: { id: "momo" | "pip" }) {
             }}
           >
             {id === "momo" ? "Momo" : "Pip"} ♡
-          </button>
+          </button>}
           {thankYou && <p className="pip-picnic-thanks" role="status">{thankYou}</p>}
         </Html>
       )}
