@@ -997,11 +997,13 @@ function Player() {
       && nearProject(p, EVENT_PLACES.stall, 1.6) && recent("tray");
     const toastFocus = still && partner && (projects.active === "festival" && recent("cup") || (seated && moment?.action === "highfive" && togetherElapsed(moment, visit.clockOffset) < 4))
       && nearProject(p, EVENT_PLACES.picnic, 1.9) && nearProject(partner, EVENT_PLACES.picnic, 1.9);
+    const picnicShelter = visit.bakeCarry?.shelter;
+    const awningFocus = still && picnicShelter?.packed.host && picnicShelter.packed.guest && nearProject(p, CAFE_AWNING, 1.9);
     const bothTarget = partner && new THREE.Vector3((p.x + partner.x) / 2, 1.02, (p.z + partner.z) / 2);
     const shooting = !!photoPartner || (festivalPhoto && festival?.photoAt && eventNow < festival.photoAt + 12000);
     const wideView = useOutingUI.getState().wideVillage && !shooting && !inside && !shot && !visit.hideDash?.endAt;
     const projectFocus = wideView ? bothTarget || new THREE.Vector3(p.x, 0.9, p.z) :
-      toastFocus ? bothTarget || null :
+      awningFocus ? new THREE.Vector3(CAFE_AWNING.x, 0.87, CAFE_AWNING.z - 0.57) : toastFocus ? bothTarget || null :
       stallFocus ? new THREE.Vector3(EVENT_PLACES.stall.x, 0.98, EVENT_PLACES.stall.z - 0.48) :
       festivalPhoto ? new THREE.Vector3(festivalPhoto.x, 1.05, festivalPhoto.z - 0.12) : inside ? new THREE.Vector3(7, 1.04, -5.85) :
       windowFocus ? new THREE.Vector3(7, 1.28, -4.2) :
@@ -1026,7 +1028,8 @@ function Player() {
       target,
       reduced ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 8),
     );
-    camera.position.copy(follow.current).add(wideView ? new THREE.Vector3(0.2, 8.8, 10.2) : toastFocus || stallFocus ? new THREE.Vector3(0.6, 5.1, 10.2) : festivalPhoto ? new THREE.Vector3(1.1, 4.6, 10.2) : inside ? new THREE.Vector3(0.25, 3.6, 10.2) : shot && albumAtMark
+    camera.position.copy(follow.current).add(wideView ? new THREE.Vector3(0.2, 8.8, 10.2) :
+      awningFocus ? new THREE.Vector3(0.35, 2.6, 10.2) : toastFocus || stallFocus ? new THREE.Vector3(0.6, 5.1, 10.2) : festivalPhoto ? new THREE.Vector3(1.1, 4.6, 10.2) : inside ? new THREE.Vector3(0.25, 3.6, 10.2) : shot && albumAtMark
       ? new THREE.Vector3(0.3, 5.4, 9 * shot.side)
       : new THREE.Vector3(focusFood ? 1.4 : 0, focusFood ? 7.8 : 7.2, 10.2));
     camera.lookAt(follow.current);

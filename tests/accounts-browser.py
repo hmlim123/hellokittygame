@@ -107,6 +107,8 @@ def play_cafe_menu(host, guest, results, voice):
         tap(page, panel, 'Walk under the café awning')
     tap(host, nancy, 'Set the picnic back down')
     phase('toast')
+    expect(host.get_by_text('Café awning', exact=True)).to_be_visible()
+    host.screenshot(path=str(results / 'cafe-menu-under-the-awning.png'))
     expect(melody.get_by_text('Berry tea', exact=False)).to_be_visible()
     if voice:
         for page, _ in pairs:
