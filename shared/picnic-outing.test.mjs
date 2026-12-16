@@ -115,3 +115,24 @@ test("one marker gets a reply from the other seat and stays hidden during Hide &
   room.hideDash = { endAt: 10000 };
   assert.equal(playMeetup(room, room.guest, { action: "place", x: 1.8, z: 1.7 }, 2000), null);
 });
+
+test("next visit swaps the picnic planner and cook without changing legacy clients", () => {
+  const room = visit();
+  room.host.outingRolesReady = room.guest.outingRolesReady = true;
+  const journal = [{ id: "last", picnicHost: "guest" }, { id: "legacy" }];
+  const play = (role, action, value) => {
+    const next = playOuting(room, room[role], { id: "new", action, value }, 30000, journal, () => "new");
+    if (next) room.outing = next.outing;
+    return next;
+  };
+  assert.equal(play("guest", "start").outing.picnicHost, "host");
+  assert.equal(play("guest", "spot", "table"), null);
+  assert.equal(play("host", "food", "tart"), null);
+  assert.equal(play("host", "spot", "garden").outing.spot, "garden");
+  assert.equal(play("guest", "food", "tart").outing.food, "tart");
+  room.outing.saved = true;
+  assert.equal(play("host", "start").outing.picnicHost, "host");
+  room.guest.outingRolesReady = false;
+  delete room.outing;
+  assert.equal(play("guest", "start").outing.picnicHost, "guest");
+});

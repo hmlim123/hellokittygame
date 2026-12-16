@@ -321,6 +321,7 @@ function connect(server: string, hello: object) {
           picnicShelter: true,
           photoCheck: true,
           outings: true,
+          outingRoles: true,
           ...(accountSession(server)
             ? { accountToken: accountSession(server)!.token }
             : {}),

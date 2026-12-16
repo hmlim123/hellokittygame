@@ -1741,6 +1741,107 @@ def play_village_events(host, guest, results):
     print('PASS Nancy and Melody walk up to the table, take their seats, pour tea, and taste their cookies', flush=True)
 
 
+def play_small_together(host, guest, results):
+    dock = lambda page: page.get_by_role('region', name='Village projects', exact=True)
+    def button(page, label):
+        return dock(page).get_by_role('button', name=label, exact=True)
+
+    def open_project(page, title):
+        if button(page, 'Close project').is_visible():
+            button(page, 'Close project').tap()
+        button(page, 'Village projects').tap()
+        page.get_by_role('dialog', name='Village projects', exact=True).get_by_role('button', name=title, exact=True).tap()
+        dock(page).get_by_role('heading', name=title, exact=True).wait_for()
+
+    def arrive(page, walking, action):
+        walk = button(page, walking)
+        next_step = button(page, action)
+        walk.or_(next_step).first.wait_for(timeout=30000)
+        if walk.is_visible():
+            walk.tap()
+        try:
+            next_step.wait_for(timeout=35000)
+        except Exception:
+            print('Activity station', walking, dock(page).inner_text(), page.locator('#world canvas').evaluate(
+                '(el) => [el.dataset.villageX, el.dataset.villageZ, el.dataset.villageRoute]'), flush=True)
+            page.screenshot(path=str(results/'small-together-station.png'))
+            raise
+        return next_step
+
+    for page, station, rhythm in ((host, 'plaza bell', 'Quick skip'), (guest, 'café porch chimes', 'Little twinkle')):
+        page.bring_to_front()
+        page.get_by_role('button', name='Turn sound on', exact=True).tap()
+        page.evaluate("""() => {
+            window.instrumentNotes = [];
+            const start = OscillatorNode.prototype.start;
+            OscillatorNode.prototype.start = function (when) {
+                window.instrumentNotes.push([this.frequency.value, when - this.context.currentTime]);
+                return start.apply(this, arguments);
+            };
+        }""")
+        open_project(page, 'Bell and chimes')
+        arrive(page, 'Walk to the ' + station, rhythm).tap()
+        expect(button(page, rhythm)).to_have_attribute('aria-pressed', 'true')
+
+    guest.get_by_text('Nancy picked quick skip.', exact=True).wait_for()
+    button(guest, 'Play together').tap()
+    for page in (guest, host):
+        page.wait_for_function("""window.instrumentNotes.some(([frequency, delay]) => frequency > 500 && frequency < 900 && delay > .5)
+            && window.instrumentNotes.some(([frequency, delay]) => frequency > 1000 && delay > .5)""", timeout=12000)
+    print('PASS both phones schedule both instruments after choosing independent rhythms', flush=True)
+
+    for page in (host, guest):
+        page.bring_to_front()
+        open_project(page, 'Find Pip’s lost button')
+    button(guest, 'Help Pip find the button').tap()
+    expect(dock(guest).get_by_text('Pip was tending the beds on the sunny side of the village.')).to_be_visible(timeout=12000)
+    assert dock(guest).get_by_role('img').count() == 0
+    expect(dock(host).get_by_role('img', name='Three flower pots beside a wooden garden bed')).to_be_visible(timeout=12000)
+    assert dock(host).get_by_text('Pip was tending the beds on the sunny side of the village.').count() == 0
+    arrive(guest, 'Walk to flower pots', 'Look for the button').tap()
+    host.get_by_text('You found the button together. Bring it back to Pip.', exact=True).wait_for(timeout=15000)
+    arrive(guest, 'Walk to Pip', 'Give Pip the button').tap()
+    host.get_by_text('Pip says thank you! You earned a button stamp for the guestbook.', exact=True).wait_for(timeout=15000)
+    print('PASS the two private clues lead to a real search and a shared stamp reward', flush=True)
+
+    for page, drink in ((host, 'Mint tea'), (guest, 'Warm cocoa')):
+        page.bring_to_front()
+        open_project(page, 'Café window seat')
+        arrive(page, 'Walk to the café window seat', drink)
+        if page == host:
+            button(page, 'Lavender quilt').tap()
+        expect(button(page, 'Lavender quilt')).to_have_attribute('aria-pressed', 'true')
+        button(page, drink).tap()
+        button(page, 'Sit by the window').tap()
+    for page in (guest, host):
+        expect(dock(page).get_by_text(re.compile('^Watch the rain together'))).to_be_visible(timeout=20000)
+    button(host, 'Stand up').tap()
+    expect(dock(guest).get_by_text('Waiting for Nancy to sit down.', exact=True)).to_be_visible(timeout=15000)
+    print('PASS both window seats share the blanket and rain while keeping separate drinks', flush=True)
+    button(guest, 'Stand up').tap()
+    for page in (host, guest):
+        button(page, 'Close project').tap()
+
+    host.bring_to_front()
+    host.get_by_role('button', name='← Her room', exact=True).tap()
+    guest.bring_to_front()
+    guest.get_by_role('button', name='Visit Kitty’s house', exact=True).tap()
+    for page, line in ((host, 'The bell was fun.'), (guest, 'I liked the rain.')):
+        page.bring_to_front()
+        page.get_by_role('button', name='Open guestbook', exact=True).tap(timeout=45000)
+        book = page.get_by_role('dialog', name='Kitty’s guestbook', exact=True)
+        book.get_by_role('button', name='Pip’s button', exact=True).tap()
+        book.get_by_role('textbox').fill(line)
+        book.get_by_role('button', name='Save my entry', exact=True).tap()
+        expect(book.get_by_text(line, exact=True)).to_be_visible(timeout=15000)
+    for page in (host, guest):
+        book = page.get_by_role('dialog', name='Kitty’s guestbook', exact=True)
+        expect(book.get_by_text('The bell was fun.', exact=True)).to_be_visible(timeout=15000)
+        expect(book.get_by_text('I liked the rain.', exact=True)).to_be_visible(timeout=15000)
+    guest.screenshot(path=str(results/'accounts-guestbook.png'))
+    print('PASS both players stamp the same guestbook in Kitty’s house', flush=True)
+
+
 with socket.socket() as probe:
     probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
 SERVICE=f'http://127.0.0.1:{port}'
@@ -1766,7 +1867,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             mixed_mobile = os.environ.get('KITTY_MIXED_MOBILE') and (os.environ.get('KITTY_OUTING_ONLY') or os.environ.get('KITTY_PROJECTS_ONLY') or os.environ.get('KITTY_FESTIVAL_ONLY') or os.environ.get('KITTY_CAFE_MENU_ONLY'))
             guest_browser=p.webkit.launch() if mixed_mobile else p.chromium.launch(**launch)
             phone = {'width':320,'height':568} if os.environ.get('KITTY_BAKE_ONLY') else {'width':390,'height':844}
-            phone_options = dict(viewport=phone, is_mobile=True, has_touch=True, device_scale_factor=2)
+            phone_options = dict(viewport=phone, is_mobile=True, has_touch=True, device_scale_factor=1 if os.environ.get('KITTY_SMALL_TOGETHER_ONLY') else 2)
             host_context = host_browser.new_context(**(p.devices['Pixel 7'] if mixed_mobile else phone_options))
             guest_context = guest_browser.new_context(**(p.devices['iPhone 13'] if mixed_mobile else phone_options))
             host=host_context.new_page();guest=guest_context.new_page();errors=[]
@@ -1881,6 +1982,10 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
             idle_start=time.monotonic();host.wait_for_timeout(2100)
             assert len([row for row in sent if row[0]>=idle_start])<=2,'Idle avatars must not send ten packets per second'
             print('PASS idle connection traffic stays quiet while movement and final stops remain immediate',flush=True)
+            if os.environ.get('KITTY_SMALL_TOGETHER_ONLY'):
+                play_small_together(host, guest, results)
+                assert not errors, errors
+                raise SystemExit(0)
             if os.environ.get('KITTY_CAFE_MENU_ONLY'):
                 play_cafe_menu(host, guest, results, not mixed_mobile)
                 assert not errors, errors

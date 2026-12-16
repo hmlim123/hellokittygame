@@ -700,6 +700,7 @@ export function createVisitService({
         clearPhotoReady(room);
         player.photoCheck = m.photoCheck === true;
         player.outingsReady = !!player.profile && m.outings === true;
+        player.outingRolesReady = player.outingsReady && m.outingRoles === true;
         player.outingId = null;
         if (room.outing) room.outing.ready = { host: false, guest: false };
         player.bakeCarryReady = !!player.profile && m.bakeCarry === true;

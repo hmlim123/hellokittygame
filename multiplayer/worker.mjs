@@ -409,6 +409,7 @@ export class PrivateVillage extends DurableObject {
           picnicGuideAvailable: true,
           visitGuidanceAvailable: true,
           villageReplayAvailable: true,
+          villageVisitsExtrasAvailable: true,
           photoCheckAvailable: true,
           outingsAvailable: true,
           villageProjectsAvailable: true,
@@ -669,6 +670,7 @@ export class PrivateVillage extends DurableObject {
       clearPhotoReady(room);
       player.photoCheck = m.photoCheck === true;
       player.outingsReady = m.outings === true;
+      player.outingRolesReady = player.outingsReady && m.outingRoles === true;
       player.outingId = null;
       if (room.outing) room.outing.ready = { host: false, guest: false };
       player.bakeCarryReady = m.bakeCarry === true;

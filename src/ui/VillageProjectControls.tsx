@@ -5,7 +5,7 @@ import type { Project, ProjectsView, Seat } from "../game/village-projects";
 import { ActivityDock, ActivityProgress } from "./ActivityDock";
 
 type Progress = { label: string; step: number; total: number; you: string; partner: string; wait?: string };
-const slot = createContext<HTMLElement | null>(null);
+const slot = createContext<HTMLElement | null | undefined>(undefined);
 const name = (role: Seat) => role === "host" ? "Melody" : "Nancy";
 const ready = (value: unknown, task: string) => value ? "Ready" : task;
 
@@ -136,7 +136,7 @@ export function VillageProjectControls({ project, view, role, children }: {
 export function ProjectPrimary({ className = "", ...props }: ComponentProps<"button">) {
   const target = useContext(slot);
   const button = <button type="button" {...props} className={`primary ${className}`} />;
-  return target ? createPortal(button, target) : null;
+  return target ? createPortal(button, target) : target === undefined ? button : null;
 }
 
 export function ProjectDetails({ label, children, initiallyOpen = false }: { label: string; children: ReactNode; initiallyOpen?: boolean }) {

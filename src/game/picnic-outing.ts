@@ -14,6 +14,7 @@ type OutingRole = "host" | "guest";
 export type OutingView = {
   id: string;
   started: number;
+  picnicHost?: OutingRole;
   food: keyof typeof import("../../shared/picnic-outing.mjs").OUTING_FOOD | null;
   spot: keyof typeof OUTING_SPOTS | null;
   flowers: keyof typeof import("../../shared/picnic-outing.mjs").OUTING_FLOWERS | null;
