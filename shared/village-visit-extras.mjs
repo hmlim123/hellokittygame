@@ -43,7 +43,9 @@ const fail = (message) => { throw Object.assign(Error(message), { status: 409 })
 
 export const rainSeatFor = (role) => ({ x: RAIN_SEAT.x + (role === "host" ? -0.71 : 0.71), z: RAIN_SEAT.z });
 export const atRainSeat = (actor, role) => !!actor && actor.area === "village" && near(actor, rainSeatFor(role), 0.48);
-export const atGuestbook = (actor) => !!actor && actor.area === "home" && near(unpackHousePoint(actor), GUESTBOOK, 1.3);
+// Home poses are compressed around the village door. Leave room for the last
+// movement packet to arrive while the player opens the nearby book.
+const atGuestbook = (actor) => !!actor && actor.area === "home" && near(unpackHousePoint(actor), GUESTBOOK, 1.95);
 export const sameExtraVisit = (project, roomId) => !!roomId && project?.visit === roomId;
 
 export function visitExtrasView(state, role) {

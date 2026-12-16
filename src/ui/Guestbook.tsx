@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BOOK_STAMPS, GUESTBOOK, atGuestbook } from "../../shared/village-visit-extras.mjs";
+import { BOOK_STAMPS, GUESTBOOK } from "../../shared/village-visit-extras.mjs";
 import { useAccounts } from "../game/accounts";
 import { useHomeMotion } from "../game/home-motion";
 import { useGameStore } from "../game/store";
@@ -10,6 +10,14 @@ import "./village-visit-extras.css";
 
 const stampArt: Record<GuestbookStamp, string> = { heart: "♡", flower: "✿", star: "✦", button: "⊙" };
 const names = { host: "Nancy", guest: "Melody" };
+
+export const readyAtGuestbook = (motion: ReturnType<typeof useHomeMotion.getState>) =>
+  !motion.path.length && Math.hypot(motion.position.x - GUESTBOOK.x, motion.position.z - GUESTBOOK.z) <= 1.05;
+
+function walkToGuestbook() {
+  useVillageProjects.setState({ bookOpen: false });
+  useHomeMotion.getState().walkTo(GUESTBOOK);
+}
 
 export function openGuestbook() {
   const game = useGameStore.getState();
@@ -22,11 +30,11 @@ export function openGuestbook() {
 export function GuestbookEntryButton() {
   const ready = useGameStore((s) => s.sceneReady && !s.dialogue && !s.panel && !s.viewOnly && !s.mission && !s.petMode);
   const available = useAccounts((s) => !!s.session);
-  const here = useHomeMotion((s) => Math.hypot(s.position.x - GUESTBOOK.x, s.position.z - GUESTBOOK.z) <= 1.3);
+  const here = useHomeMotion(readyAtGuestbook);
   const walking = useHomeMotion((s) => s.path.length > 0);
   if (!available) return null;
   return here ? <button type="button" disabled={!ready} onClick={openGuestbook}>Open guestbook</button>
-    : <button type="button" disabled={!ready || walking} onClick={() => useHomeMotion.getState().walkTo(GUESTBOOK)}>
+    : <button type="button" disabled={!ready || walking} onClick={walkToGuestbook}>
       {walking ? "Walking…" : "Walk to guestbook"}
     </button>;
 }
@@ -53,7 +61,7 @@ function GuestbookPages({ entries, buttonStamp, sending, error }: {
   const roomId = useVisitsStore((s) => s.roomId);
   const role = useVisitsStore((s) => s.role);
   const shared = useVisitsStore((s) => s.status === "online" && s.players.length === 2);
-  const here = useVisitsStore((s) => atGuestbook(s.players.find((p) => p.id === s.role)));
+  const here = useHomeMotion(readyAtGuestbook);
   const existing = entries.find((note) => note.role === role && note.visit === roomId);
   const [stamp, setStamp] = useState<GuestbookStamp>(existing?.stamp ?? "heart");
   const [line, setLine] = useState(existing?.line ?? "");
@@ -75,8 +83,11 @@ function GuestbookPages({ entries, buttonStamp, sending, error }: {
         <button className="primary" type="submit">{existing ? "Update my entry" : "Save my entry"}</button>
       </fieldset>
       {saved && <p role="status">Your entry is in the book.</p>}
-    </form> : <p>{shared ? "Walk closer to the book to leave your stamp." : "You can leave a stamp when you share a visit."}</p>}
-    {error && <p role="alert">{error}</p>}
+    </form> : shared ? <>
+      <p>Walk closer to the book to leave your stamp.</p>
+      <button type="button" onClick={walkToGuestbook}>Walk to guestbook</button>
+    </> : <p>You can leave a stamp when you share a visit.</p>}
+    {error && <><p role="alert">{error}</p><button type="button" onClick={walkToGuestbook}>Walk to guestbook</button></>}
     <h3>Past entries</h3>
     {entries.length ? <ol className="guestbook-entries">
       {entries.map((entry) => <li key={entry.visit + entry.role}>

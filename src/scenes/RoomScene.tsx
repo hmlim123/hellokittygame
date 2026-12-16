@@ -1,6 +1,6 @@
 import { GUESTBOOK } from "../../shared/village-visit-extras.mjs";
 import { useAccounts } from "../game/accounts";
-import { openGuestbook } from "../ui/Guestbook";
+import { openGuestbook, readyAtGuestbook } from "../ui/Guestbook";
 import { KeepsakeBoxScene } from "./KeepsakeBoxScene";
 import { DashBell } from "./DashBell";
 import { HomeGuest } from "./HomeGuest";
@@ -247,7 +247,7 @@ function PersonalDecor() {
 
 function GuestbookByDoor() {
   const signedIn = useAccounts((s) => !!s.session);
-  const nearby = useHomeMotion((s) => Math.hypot(s.position.x - GUESTBOOK.x, s.position.z - GUESTBOOK.z) <= 1.3);
+  const nearby = useHomeMotion(readyAtGuestbook);
   const y = homeFloorHeight(GUESTBOOK);
   if (!signedIn) return null;
   return <group position={[GUESTBOOK.x - 0.38, y, GUESTBOOK.z - 0.36]}>

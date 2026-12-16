@@ -1845,10 +1845,14 @@ def play_small_together(host, guest, results):
         book.or_(open_book).first.wait_for(timeout=40000)
         if not book.is_visible():
             open_book.tap(timeout=40000)
-        book.get_by_role('button', name='Pip’s button', exact=True).tap()
-        book.get_by_role('textbox').fill(line)
-        book.get_by_role('button', name='Save my entry', exact=True).tap()
-        expect(book.get_by_text(line, exact=True)).to_be_visible(timeout=15000)
+        try:
+            book.get_by_role('button', name='Pip’s button', exact=True).tap(timeout=20000)
+            book.get_by_role('textbox').fill(line)
+            book.get_by_role('button', name='Save my entry', exact=True).tap()
+            expect(book.get_by_text(line, exact=True)).to_be_visible(timeout=15000)
+        except (PlaywrightTimeoutError, AssertionError):
+            print('Guestbook', 'Nancy' if page == host else 'Melody', book.inner_text(), flush=True)
+            raise
     for page in (host, guest):
         book = page.get_by_role('dialog', name='Kitty’s guestbook', exact=True)
         expect(book.get_by_text('The bell was fun.', exact=True)).to_be_visible(timeout=15000)
