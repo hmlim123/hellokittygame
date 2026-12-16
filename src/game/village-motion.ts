@@ -400,7 +400,10 @@ export function useVillageInput() {
     };
     const releaseFocus = () => {
       const moving = useVillageMotion.getState().path.length > 0;
-      if (moving && isBakeActive(useVisitsStore.getState().bakeCarry)) {
+      const guided = useVillageProjects.getState().route;
+      const target = useVillageMotion.getState().path.at(-1);
+      const walkingToProject = guided && target && guided.x === target.x && guided.z === target.z;
+      if (moving && (walkingToProject || isBakeActive(useVisitsStore.getState().bakeCarry))) {
         // A focus change releases held keys without discarding a shared walk.
         pressed.clear();
         return;

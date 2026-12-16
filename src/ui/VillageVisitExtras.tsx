@@ -41,6 +41,13 @@ function Choices({ label, options, value, disabled, onPick }: {
       <button type="button" key={id} aria-pressed={value === id} onClick={() => onPick(id)}>{title}</button>)}</div>
   </fieldset>;
 }
+function useStation(point: VillagePoint, radius: number, serverRadius = radius) {
+  const local = useVillageMotion((s) => !s.path.length && near(s.position, point, radius));
+  const accepted = useVisitsStore((s) => s.players.some((player) => player.id === s.role && player.area === "village" &&
+    player.connected && near(player, point, serverRadius)));
+  return local && accepted;
+}
+
 function station(point: VillagePoint, label: string, here: boolean, controls: ReactNode) {
   return here ? controls : <Walk point={point}>{label}</Walk>;
 }
@@ -48,7 +55,7 @@ function station(point: VillagePoint, label: string, here: boolean, controls: Re
 function Tune({ extras, role, busy, visit }: Props) {
   const tune = sameExtraVisit(extras.tune, visit) ? extras.tune : null;
   const instrument = TUNE_INSTRUMENTS[role];
-  const there = useVillageMotion((s) => near(s.position, instrument, 1.18));
+  const there = useStation(instrument, 1.18, 1.38);
   const buddy = other(role);
   const partnerHere = useVisitsStore((s) => s.players.some((p) => p.id === buddy && p.connected &&
     p.area === "village" && near(p, TUNE_INSTRUMENTS[buddy], 1.38)));
@@ -125,8 +132,11 @@ function ButtonPicture({ id }: { id: string }) {
 
 function ButtonHunt({ extras, role, busy, visit }: Props) {
   const hunt = sameExtraVisit(extras.buttonHunt, visit) ? extras.buttonHunt : null;
-  const here = useVillageMotion((s) => BUTTON_SPOTS.find((spot) => near(s.position, spot, 0.68)));
-  const atPip = useVillageMotion((s) => near(s.position, BUTTON_OWNER, 1.15));
+  const candidate = useVillageMotion((s) => s.path.length ? undefined : BUTTON_SPOTS.find((spot) => near(s.position, spot, 0.68)));
+  const accepted = useVisitsStore((s) => !!candidate && s.players.some((player) => player.id === s.role && player.connected &&
+    player.area === "village" && near(player, candidate, 0.82)));
+  const here = accepted ? candidate : undefined;
+  const atPip = useStation(BUTTON_OWNER, 1.15, 1.38);
   const [feedback, setFeedback] = useState("");
   if (hunt?.stage !== "find" && hunt?.stage !== "return") return <>
     <p>{hunt ? "Pip says thank you! You earned a button stamp for the guestbook." :
@@ -158,7 +168,7 @@ function ButtonHunt({ extras, role, busy, visit }: Props) {
 function WindowSeat({ extras, role, busy, visit }: Props) {
   const seat = sameExtraVisit(extras.rainSeat, visit) ? extras.rainSeat : null;
   const point = rainSeatFor(role);
-  const here = useVillageMotion((s) => near(s.position, point, 0.43));
+  const here = useStation(point, 0.43, 0.52);
   const buddy = other(role);
   const partnerHere = useVisitsStore((s) => s.players.some((p) => p.id === buddy && p.connected && atRainSeat(p, buddy)));
   const watching = !!seat?.rainAt && !!seat.seated[role] && !!seat.seated[buddy] && here && partnerHere;

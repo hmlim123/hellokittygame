@@ -70,7 +70,7 @@ interface ProjectsUI {
   active: Project | null;
   inside: boolean;
   bookOpen: boolean;
-  route: { x: number; z: number; label: string } | null;
+  route: { x: number; z: number; label: string; walkedAt?: number } | null;
   sending: boolean;
   error: string;
   open(project: Project | null): void;

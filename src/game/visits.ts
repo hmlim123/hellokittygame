@@ -2,7 +2,7 @@ import type { RoomBreak, RoomRound } from "../../shared/activity-break.mjs";
 import { validOutingPhoto } from "../../shared/picnic-outing.mjs";
 import { useOutingUI, type Meetup, type OutingView, type OutingPose, type OutingFrame } from "./picnic-outing";
 import { savedOutingId, currentTogetherCheckpoint } from "./together-checkpoint";
-import { useVillageProjects } from "./village-projects";
+import { deliveryWalkable, useVillageProjects } from "./village-projects";
 import { visitPhotoId } from "../../shared/visit-photo.mjs";
 import { isBakeActive, type bakeCarryView } from "../../shared/bake-carry.mjs";
 import type { keepsakeBoxView } from "../../shared/keepsake-box.mjs";
@@ -669,9 +669,13 @@ function connect(server: string, hello: object) {
       // A server correction settles the position, but a tapped destination
       // should still be reached. Replan from the accepted position instead of
       // silently cancelling the walk when packets straddle an obstacle corner.
-      const motion = useVillageMotion.getState(),
-        target = motion.path.at(-1),
-        path = target ? villagePath({ x: m.x, z: m.z }, target) : [];
+      const motion = useVillageMotion.getState();
+      const route = useVillageProjects.getState().route;
+      // A correction can arrive just after the local path consumed its last waypoint.
+      const finishing = route?.walkedAt !== undefined && performance.now() - route.walkedAt < 20000 &&
+        !motion.input.x && !motion.input.z && Math.hypot(motion.position.x - route.x, motion.position.z - route.z) < 0.34;
+      const target = motion.path.at(-1) ?? (finishing ? route : null);
+      const path = target ? villagePath({ x: m.x, z: m.z }, target, deliveryWalkable) : [];
       useVillageMotion.setState({
         relocate: { x: m.x, z: m.z, yaw: m.yaw },
         input: { x: 0, z: 0 },
