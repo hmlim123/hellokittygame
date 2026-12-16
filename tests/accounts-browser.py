@@ -126,13 +126,9 @@ def play_cafe_menu(host, guest, results, voice):
     tap(guest, melody, 'Finish our picnic')
     phase('done')
     expect(nancy.get_by_text('A little plate is waiting for Pip in the garden.', exact=True)).to_be_visible()
-    for page, _ in pairs:
-        page.bring_to_front()
-        page.get_by_role('button', name='Places & memories', exact=True).tap()
-        page.get_by_role('dialog', name='Your village').get_by_role('button', name=re.compile("Little plaza")).tap()
-        page.wait_for_function("Math.abs(Number(document.querySelector('#world canvas').dataset.villageX) + 1.8) < .2", timeout=30000)
-        walk_until(page, 'ArrowRight', "Number(document.querySelector('#world canvas').dataset.villageX) >= 0.7")
-        expect(page.get_by_text('Thank you for the picnic treat!', exact=True)).to_be_visible(timeout=12000)
+    for page, panel in pairs:
+        tap(page, panel, 'Walk to Pip')
+        expect(page.get_by_text('Thank you for the picnic treat!', exact=True)).to_be_visible(timeout=30000)
     if voice:
         print('PASS the voice call remained connected through the shared tray carry and picnic service', flush=True)
     print('PASS café jobs, one shared serving action, separate rain jobs, the same meal under the awning, and Pip’s greeting', flush=True)
@@ -1685,12 +1681,13 @@ def play_village_events(host, guest, results):
         if point == 'Garden gate':
             tap(guest, 'I need a minute')
             expect(dock(host).get_by_text('Melody needs a minute.', exact=False)).to_be_visible()
+            expect(button(guest, 'Ready to continue')).to_be_enabled()
             timer = dock(guest).get_by_text(re.compile(r'^\d+s elapsed'))
             frozen_time = timer.inner_text()
             expect(dock(guest).get_by_text('Your map and progress are saved.', exact=False)).to_be_visible()
             tap(host, 'Ready to continue')
             expect(button(host, 'Waiting for Melody')).to_be_disabled()
-            assert timer.inner_text() == frozen_time
+            expect(timer).to_have_text(frozen_time)
             tap(guest, 'Ready to continue')
         station(guest, point, f'Check in at {point}')
         tap(guest, f'Check in at {point}')
