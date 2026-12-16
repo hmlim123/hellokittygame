@@ -9,13 +9,13 @@ SUITES = [
     'baking-browser.py', 'detail-activities-browser.py', 'festival-browser.py', 'outing-browser.py', 'hide-dash-browser.py', 'home-life-browser.py', 'home-browser.py', 'village-browser.py', 'visits-browser.py', 'accounts-browser.py', 'happy-dance-browser.py', 'expressions-browser.py', 'projects-browser.py', 'controls-browser.py', 'bake-carry-browser.py', 'cafe-menu-browser.py', 'movement-browser.py', 'npc-gift-browser.py', 'journey-browser.py',
     'presentation-browser.py', 'device-browser.py', 'release-browser.py',
     'chapter-browser.py', 'play-polish-browser.py', 'navigation-browser.py',
-    'react-browser.py', 'cozy-browser.py', 'blender-performances-browser.py', 'cozy-life-browser.py', 'plush-browser.py', 'plush-loading-browser.py', 'friend-stories-browser.py',
+    'react-browser.py', 'small-together-browser.py', 'cozy-browser.py', 'blender-performances-browser.py', 'cozy-life-browser.py', 'plush-browser.py', 'plush-loading-browser.py', 'friend-stories-browser.py',
 ]
 # Isolated CI runners split the full suite; local execution still runs all.
 SHARDS = [
  ['controls-browser.py','movement-browser.py','npc-gift-browser.py','journey-browser.py','plush-browser.py','plush-loading-browser.py','bake-carry-browser.py','cafe-menu-browser.py'],
  ['baking-browser.py','happy-dance-browser.py','chapter-browser.py','play-polish-browser.py','navigation-browser.py','release-browser.py','hide-dash-browser.py','outing-browser.py'],
- ['expressions-browser.py','react-browser.py','presentation-browser.py','device-browser.py','blender-performances-browser.py','projects-browser.py'],
+ ['expressions-browser.py','react-browser.py','presentation-browser.py','device-browser.py','blender-performances-browser.py','projects-browser.py','small-together-browser.py'],
  ['cozy-browser.py','cozy-life-browser.py','friend-stories-browser.py','home-life-browser.py','detail-activities-browser.py','festival-browser.py'],
  ['home-browser.py','village-browser.py','visits-browser.py','accounts-browser.py'],
 ]

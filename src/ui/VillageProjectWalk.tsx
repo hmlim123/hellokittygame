@@ -7,7 +7,7 @@ export function Walk({ point, children }: { point: { x: number; z: number }; chi
   return <ProjectPrimary disabled={moving}
     onClick={() => {
       if (useVillageMotion.getState().walkTo(point)) {
-        useVillageProjects.setState({ error: "", route: { ...point, label: children.replace(/^Walk to /, "") } });
+        useVillageProjects.setState({ error: "", route: { ...point, label: children.replace(/^Walk to /, ""), walkedAt: performance.now() } });
         document.getElementById("world")?.scrollIntoView({ block: "nearest" });
       } else {
         useVillageProjects.setState({ error: "Couldn’t find a path from here. Move onto the path and try again." });

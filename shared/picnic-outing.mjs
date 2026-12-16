@@ -22,6 +22,7 @@ const playing = (room) => connected(room.host) && connected(room.guest) &&
   room.host.outingsReady === true && room.guest.outingsReady === true &&
   room.host.area === "village" && room.guest.area === "village";
 const emptyReady = () => ({ host: false, guest: false });
+export const picnicHost = (outing) => outing?.picnicHost === "host" ? "host" : "guest";
 const expressions = (o) => o.expressions ?? { host: o.pose ?? "lean", guest: o.pose ?? "lean" };
 const retakeTarget = (o) => o.retake?.at ?? 0;
 const outrange = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -44,7 +45,7 @@ export function outingPhase(outing) {
 export function outingView(outing) {
   if (!outing) return null;
   return {
-    id: outing.id, started: outing.started, food: outing.food, spot: outing.spot,
+    id: outing.id, started: outing.started, food: outing.food, spot: outing.spot, picnicHost: picnicHost(outing),
     flowers: outing.flowers, music: outing.music, served: outing.served,
     photos: outing.photos.map(({ at }) => at), favorite: outing.favorite, pending: outing.pending, pose: outing.pose ?? "lean",
     expressions: expressions(outing), framing: outing.framing ?? "portrait",
@@ -85,7 +86,7 @@ function archive(entries, outing, now) {
   const note = { text: "", sticker: null };
   return [{
     id: outing.id, at: now, food: outing.food, spot: outing.spot, flowers: outing.flowers,
-    music: outing.music, image, notes: { host: note, guest: note },
+    music: outing.music, image, picnicHost: picnicHost(outing), notes: { host: note, guest: note },
   }, ...entries];
 }
 
@@ -95,25 +96,30 @@ export function playOuting(room, player, message, now, journal, makeId) {
   const role = player.id;
   const o = room.outing;
   if (action === "start" && (!o || o.saved)) {
+    const last = journal.find((page) => page.picnicHost === "host" || page.picnicHost === "guest");
+    const rotating = room.host.outingRolesReady && room.guest.outingRolesReady;
+    const planner = rotating ? o ? picnicHost(o) : last?.picnicHost === "guest" ? "host" : "guest" : "guest";
     return { outing: {
       id: makeId(), started: now, food: null, spot: null, flowers: null, music: null, served: false,
+      picnicHost: planner,
       photos: [], pending: 0, pose: "lean", ready: emptyReady(), favorite: null, saved: false,
     } };
   }
   if (!o || o.id !== message.id || o.saved) return null;
   const phase = outingPhase(o);
-  if (action === "food" && role === "host" && phase === "plan" && has(OUTING_FOOD, value))
+  const planning = role === picnicHost(o);
+  if (action === "food" && !planning && phase === "plan" && has(OUTING_FOOD, value))
     return { outing: { ...o, food: value } };
-  if (action === "spot" && role === "guest" && phase === "plan" && has(OUTING_SPOTS, value))
+  if (action === "spot" && planning && phase === "plan" && has(OUTING_SPOTS, value))
     return { outing: { ...o, spot: value } };
 
   const spot = OUTING_SPOTS[o.spot];
   if (!atOutingSeat(player, spot, role)) return null;
-  if (action === "serve" && role === "host" && phase === "setup" && !o.served)
+  if (action === "serve" && !planning && phase === "setup" && !o.served)
     return { outing: { ...o, served: true, work: { ...o.work, [role]: { kind: "food", at: now } } } };
-  if (action === "flowers" && role === "guest" && phase === "setup" && has(OUTING_FLOWERS, value) && value !== o.flowers)
+  if (action === "flowers" && planning && phase === "setup" && has(OUTING_FLOWERS, value) && value !== o.flowers)
     return { outing: { ...o, flowers: value, work: { ...o.work, [role]: { kind: "flowers", at: now } } } };
-  if (action === "music" && role === "guest" && phase === "setup" && has(OUTING_MUSIC, value))
+  if (action === "music" && planning && phase === "setup" && has(OUTING_MUSIC, value))
     return { outing: { ...o, music: value } };
 
   if (phase !== "photo") return null;

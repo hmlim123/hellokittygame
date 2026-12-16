@@ -69,7 +69,7 @@ export function HomeControls() {
         e.metaKey ||
         e.altKey ||
         (e.target instanceof HTMLElement &&
-          ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName))
+          e.target.closest("dialog[open], input, textarea, select"))
       )
         return;
       const k = e.key.toLowerCase();

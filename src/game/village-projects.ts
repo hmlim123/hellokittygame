@@ -8,9 +8,23 @@ import type { CORNER_ITEMS, CORNER_SITES, DRINKS, GIFT_COOKIES, PASTRIES, WINDOW
 import type { OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
 import { accountSession, useAccounts } from "./accounts";
 import { useVisitsStore } from "./visits";
+import type { BOOK_STAMPS, RAIN_BLANKETS, RAIN_DRINKS, RHYTHMS } from "../../shared/village-visit-extras.mjs";
 
-export type Project = "corner" | "mail" | "market" | "window" | "festival" | "harvest" | "route" | "scrapbook";
+export type Project = "corner" | "mail" | "market" | "window" | "festival" | "harvest" | "route" | "scrapbook" | "tune" | "button" | "rain-seat";
 export type Seat = "host" | "guest";
+export type GuestbookStamp = keyof typeof BOOK_STAMPS;
+export type GuestbookEntry = { visit: string; role: Seat; at: number; stamp: GuestbookStamp; line: string };
+export type RainSeat = {
+  visit: string; rainAt: number; blanket: keyof typeof RAIN_BLANKETS;
+  drinks: Record<Seat, keyof typeof RAIN_DRINKS | null>; seated: Record<Seat, boolean>;
+};
+export type VisitExtras = {
+  tune: { visit: string; rhythms: Record<Seat, keyof typeof RHYTHMS | null>; playAt: number } | null;
+  buttonHunt: { visit: string; number: number; stage: "find" | "return" | "done"; finder: Seat; picture: string | null; clue: string | null } | null;
+  rainSeat: RainSeat | null;
+  guestbook: GuestbookEntry[];
+  buttonStamp: boolean;
+};
 type CornerItem = keyof typeof CORNER_ITEMS;
 export type CornerSite = keyof typeof CORNER_SITES;
 export type Placement = "left" | "middle" | "right";
@@ -33,6 +47,7 @@ export type ScrapbookMemory = {
   ending?: keyof typeof CAFE_ENDINGS; eaten?: boolean;
 };
 export type ProjectsView = VillageEvents & {
+  extras?: VisitExtras;
   memories?: ScrapbookMemory[];
   pipPlate?: { id?: string; recipe: CafeRecipe; sundae: boolean } | null;
   pinnedMemory?: (Omit<ScrapbookMemory, "hasImage"> & { image?: string }) | null;
@@ -54,7 +69,8 @@ interface ProjectsUI {
   unavailable: boolean;
   active: Project | null;
   inside: boolean;
-  route: { x: number; z: number; label: string } | null;
+  bookOpen: boolean;
+  route: { x: number; z: number; label: string; walkedAt?: number } | null;
   sending: boolean;
   error: string;
   open(project: Project | null): void;
@@ -96,6 +112,7 @@ export const useVillageProjects = create<ProjectsUI>((set, get) => ({
   unavailable: false,
   active: null,
   inside: false,
+  bookOpen: false,
   route: null,
   sending: false,
   error: "",
@@ -135,7 +152,7 @@ export const useVillageProjects = create<ProjectsUI>((set, get) => ({
 
 useAccounts.subscribe((next, prior) => {
   if (next.session?.token !== prior.session?.token)
-    useVillageProjects.setState({ view: null, unavailable: false, active: null, inside: false, route: null, sending: false, error: "" });
+    useVillageProjects.setState({ view: null, unavailable: false, active: null, inside: false, bookOpen: false, route: null, sending: false, error: "" });
 });
 
 export function deliveryWalkableFor(role: Seat | null, x: number, z: number) {

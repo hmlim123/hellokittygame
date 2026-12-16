@@ -1,3 +1,6 @@
+import { GUESTBOOK } from "../../shared/village-visit-extras.mjs";
+import { useAccounts } from "../game/accounts";
+import { openGuestbook } from "../ui/Guestbook";
 import { KeepsakeBoxScene } from "./KeepsakeBoxScene";
 import { DashBell } from "./DashBell";
 import { HomeGuest } from "./HomeGuest";
@@ -242,6 +245,29 @@ function PersonalDecor() {
   </>;
 }
 
+function GuestbookByDoor() {
+  const signedIn = useAccounts((s) => !!s.session);
+  const nearby = useHomeMotion((s) => Math.hypot(s.position.x - GUESTBOOK.x, s.position.z - GUESTBOOK.z) <= 1.3);
+  const y = homeFloorHeight(GUESTBOOK);
+  if (!signedIn) return null;
+  return <group position={[GUESTBOOK.x - 0.38, y, GUESTBOOK.z - 0.36]}>
+    <mesh position={[0, 0.25, 0]}><boxGeometry args={[0.34, 0.5, 0.35]} />
+      <meshStandardMaterial color="#cfab91" /></mesh>
+    <mesh position={[0, 0.51, 0]}><boxGeometry args={[0.6, 0.075, 0.44]} />
+      <meshStandardMaterial color="#efd6b5" /></mesh>
+    <group position={[0, 0.57, 0]} rotation={[0, 0.16, 0]}>
+      <mesh><boxGeometry args={[0.4, 0.053, 0.29]} /><meshStandardMaterial color="#a87999" /></mesh>
+      <mesh position={[0.015, 0.028, 0.01]}><boxGeometry args={[0.34, 0.04, 0.265]} />
+        <meshStandardMaterial color="#fff0d6" /></mesh>
+      <mesh position={[-0.15, 0.056, 0]}><boxGeometry args={[0.03, 0.009, 0.235]} />
+        <meshStandardMaterial color="#d4a7bb" /></mesh>
+    </group>
+    {nearby && <Html center position={[0, 0.91, 0]} zIndexRange={[3, 1]}>
+      <button type="button" className="visit-extra-landmark" onClick={openGuestbook}>Guestbook</button>
+    </Html>}
+  </group>;
+}
+
 export function RoomScene() {
   const homeCamera = useHomeMotion((s) => s.camera),
     arrival = useGameStore((s) => s.arrival);
@@ -397,7 +423,7 @@ export function RoomScene() {
         <HomePlayer />
       )}
       <HomeCamera active={follow} />
-      {!mission && <HomeDestination />}
+      {!mission && <><HomeDestination /><GuestbookByDoor /></>}
       <HuntTargets />
       <OrbitControls
         ref={controls}

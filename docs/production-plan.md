@@ -2058,3 +2058,11 @@ This is Chromium emulation; physical phone/Mac Safari acceptance remains pending
 The existing production Worker must also receive the new server source. Redeploy
 that same Worker to preserve its two accounts and SQLite storage; do not create a
 replacement service, change its bindings or rotate its setup key as an upgrade.
+
+## Small things to do together
+
+- Play **Bell and chimes** from Village projects or at the instruments. Nancy chooses a rhythm at the plaza bell and Melody chooses one at the café porch. Either player can start the duet when both are in place. Both devices use the same start time. Turn on sound and sound effects to hear it.
+- Open **Find Pip’s lost button** to get a picture on one phone and a landmark clue on the other. Compare clues, walk to the spot, search, and bring the button back to Pip for a guestbook stamp. The next round swaps the clue roles.
+- Open **Kitty’s guestbook** by her front door. Each player can leave one stamp and an optional line per private visit. Both can read earlier entries and edit their own entry during that visit.
+- Open **Café window seat** to choose a shared blanket and individual drinks. Sit together to start a minute of rain, then stay as long as you like. The existing voice call stays available.
+- In **Picnic outing**, the picnic host picks the spot, flowers, and music. The cook chooses the food and sets it out. After saving an outing, begin a new visit to swap jobs.

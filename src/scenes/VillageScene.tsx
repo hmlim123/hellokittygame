@@ -1,3 +1,6 @@
+import { VillageVisitExtrasSet } from "./VillageVisitExtras";
+import { atRainSeat, rainSeatFor, RAIN_SEAT } from "../../shared/village-visit-extras.mjs";
+import { useVisitRainSeat, useWindowSeatRain } from "../game/village-visit-extras";
 import { EVENT_PLACES, festivalPhotoPlace } from "../../shared/village-events.mjs";
 import { FestivalPicnicTray, HarvestPicnicFood, VillageEventLandmarks, VillageEventProp } from "./VillageEventSets";
 import { useShallow } from "zustand/react/shallow";
@@ -713,6 +716,7 @@ function Landscape({ night }: { night: boolean }) {
       <TogetherCornerSet />
       {!inside && <WindowVisitor />}
       <VillageEventLandmarks />
+      {!inside && !night && <VillageVisitExtrasSet />}
       <DoorstepParcels />
       <Trees />
       <Fountain />
@@ -760,7 +764,10 @@ function Player() {
   const banquetCounter = useVisitsStore((s) => banquetAtCounter(s.bakeCarry));
   const benchRole = useVisitsStore((s) => s.role && s.benchTea?.seated[s.role] ? s.role : undefined);
   const onRoute = useVillageMotion((s) => s.path.length > 0);
-  const seatedRole = onRoute ? undefined : benchRole;
+  const windowSeat = useVisitRainSeat();
+  const windowHere = useVillageMotion((s) => !!ownRole && atRainSeat({ ...s.position, area: "village" }, ownRole));
+  const windowRole = ownRole && windowSeat?.seated[ownRole] && windowHere ? ownRole : undefined;
+  const seatedRole = onRoute ? undefined : benchRole ?? windowRole;
   const baking = useVillageMotion((s) => s.baking);
   const sharedRole = useVisitsStore(s => s.togetherAvailable &&
     s.players.some(p => p.id !== s.role && p.connected) ? s.role : null);
@@ -941,7 +948,7 @@ function Player() {
       actInVillage(action);
     }
     if (anchor.current) {
-      const benchSpot = seatedRole && teaBenchSeat(seatedRole);
+      const benchSpot = seatedRole && (windowRole ? rainSeatFor(windowRole) : teaBenchSeat(seatedRole));
       anchor.current.position.set(benchSpot ? benchSpot.x - p.x : 0, 0, benchSpot ? benchSpot.z - p.z : 0);
       anchor.current.rotation.y = turnToward(
         anchor.current.rotation.y,
@@ -1016,7 +1023,7 @@ function Player() {
       : photoPartner
         ? new THREE.Vector3((p.x + photoPartner.x) / 2, 0.9, (p.z + photoPartner.z) / 2)
         : seatedRole
-          ? new THREE.Vector3(TEA_BENCH.x, 1.02, TEA_BENCH.z + 0.12)
+          ? new THREE.Vector3(windowRole ? RAIN_SEAT.x : TEA_BENCH.x, 1.02, (windowRole ? RAIN_SEAT.z : TEA_BENCH.z) + 0.12)
           : seated
             ? banquetSeat && visit.bakeCarry?.shelter?.underCover
               ? new THREE.Vector3(CAFE_AWNING.x, 0.94, CAFE_AWNING.z - 0.53)
@@ -1187,7 +1194,8 @@ function VillageRain() {
       );
       const x = mesh.position.x + drop.position.x, z = mesh.position.z + drop.position.z;
       const underAwning = shade && Math.abs(x - CAFE_AWNING.x) < 1.8 && z > -4.2 && z < -1.51;
-      drop.scale.setScalar(underAwning || (inside && x > 4.88 && x < 9.12 && z > -7.55 && z < -4.45) ? 0 : 1);
+      const underWindow = Math.abs(x - RAIN_SEAT.x) < 1.55 && Math.abs(z - RAIN_SEAT.z) < 0.65 && drop.position.y < 2.23;
+      drop.scale.setScalar(underAwning || underWindow || (inside && x > 4.88 && x < 9.12 && z > -7.55 && z < -4.45) ? 0 : 1);
       drop.updateMatrix();
       mesh.setMatrixAt(i, drop.matrix);
     }
@@ -1225,7 +1233,8 @@ export function VillageScene() {
   const liveWeather = useVisitsStore(s => s.role ? s.bakeCarry?.shelter ? "rain" : s.together?.weather : null);
   const lanternShoot = useVillageAlbum(s => s.active?.scene === "lanterns");
   const festivalEvening = useVillageProjects((s) => s.active === "festival" && s.view?.festival?.decor && s.view.festival.stage !== "done");
-  const weather = lanternShoot || festivalEvening ? "sunset" : liveWeather;
+  const windowRain = useWindowSeatRain();
+  const weather = windowRain ? "rain" : lanternShoot || festivalEvening ? "sunset" : liveWeather;
   const sky = night ? "#35364f" : weather === "sunset" ? "#edc4c7" : weather === "rain" ? "#cdd7e5" : "#e9eddd";
   return (
     <>

@@ -1,5 +1,6 @@
 import { eatSavedCafeCookie, recordVillageMemories, villageMemories, villageScrapbookView } from "./village-scrapbook.mjs";
 import { updateVillageEvent, villageEventView } from "./village-events.mjs";
+import { editVisitExtras, visitExtrasView } from "./village-visit-extras.mjs";
 import { CORNER_SITES, VILLAGE_HOME_DOOR } from "./village-world.mjs";
 import { atMarketSpot } from "./village-market.mjs";
 import { validOutingPhoto } from "./picnic-outing.mjs";
@@ -77,6 +78,7 @@ export function villageProjectsView(state, role, journal) {
     },
     window,
     pipPlate: state.pipPlate ?? null,
+    extras: visitExtrasView(state, role),
     ...villageEventView(state, role),
     ...villageScrapbookView(state),
   };
@@ -192,6 +194,11 @@ function editWindow(window, role, input) {
 
 export function updateVillageProjects(state, role, input, { now, journal, room, melodyRegistered }) {
   const action = typeof input?.action === "string" ? input.action : "";
+  if (/^(tune|button|seat|guestbook)-/.test(action)) {
+    const change = editVisitExtras(state, role, input, room, now);
+    if (Object.entries(change).every(([key, value]) => state[key] === value)) return state;
+    return { ...state, ...change, revision: state.revision + 1 };
+  }
   if (/^(festival|harvest|route)-/.test(action)) {
     const next = updateVillageEvent(state, role, input, { room, now });
     if (next === state) return state;

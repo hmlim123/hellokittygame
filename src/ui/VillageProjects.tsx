@@ -1,3 +1,5 @@
+import { atRainSeat } from "../../shared/village-visit-extras.mjs";
+import { useVisitRainSeat } from "../game/village-visit-extras";
 import { ProjectDetails, ProjectPrimary, VillageProjectControls } from "./VillageProjectControls";
 import { VillageScrapbook } from "./VillageScrapbook";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +26,8 @@ import { villageEventSuggestion } from "../../shared/village-events.mjs";
 import { ActivityAction, ActivityTimeTabs, type ActivityTime } from "./ActivityPicker";
 import { playingBakeCarry } from "./BakeCarry";
 import { isHideDashActive } from "../../shared/hide-dash.mjs";
+import { VillageVisitExtras } from "./VillageVisitExtras";
+import { sameExtraVisit } from "../../shared/village-visit-extras.mjs";
 import "./village-projects.css";
 
 const projects = {
@@ -35,6 +39,9 @@ const projects = {
   harvest: { title: "Garden-to-table picnic", description: "Grow your ingredients, make a dish and a drink, and share them at the picnic." },
   route: { title: "Two-player delivery route", description: "Read the map, guide the basket around a puddle, and unpack it together." },
   window: { title: "Rainy café window", description: "Arrange pastries, lights, and a handwritten sign for the café window." },
+  tune: { title: "Bell and chimes", description: "Pick two rhythms and hear them play together." },
+  button: { title: "Find Pip’s lost button", description: "Match a picture with your partner’s landmark clue." },
+  "rain-seat": { title: "Café window seat", description: "Choose a blanket and drinks, then watch the rain together." },
 };
 const projectJobs: Record<Project, { estimate: string; jobs: string; time: "quick" | "evening" }> = {
   festival: { estimate: "8–12 min", jobs: "Café cook and festival host", time: "evening" },
@@ -45,14 +52,19 @@ const projectJobs: Record<Project, { estimate: string; jobs: string; time: "quic
   market: { estimate: "2–4 min per order", jobs: "Take the order and pack the tray", time: "quick" },
   window: { estimate: "4–6 min", jobs: "Arrange pastries and write the sign", time: "evening" },
   scrapbook: { estimate: "Browse at your own pace", jobs: "Find and pin a memory together", time: "quick" },
+  tune: { estimate: "1–2 min", jobs: "Plaza bell and café chimes", time: "quick" },
+  button: { estimate: "2–3 min", jobs: "Picture clue and landmark clue", time: "quick" },
+  "rain-seat": { estimate: "1 min or longer", jobs: "Pick a blanket and your drinks", time: "quick" },
 };
-const pendingProjects = (view: ProjectsView): Project[] => [
+const pendingProjects = (view: ProjectsView, roomId: string | null): Project[] => [
   ...(view.festival && view.festival.stage !== "done" ? ["festival" as const] : []),
   ...(view.harvest && view.harvest.stage !== "done" ? ["harvest" as const] : []),
   ...(view.route && view.route.stage !== "done" ? ["route" as const] : []),
   ...(view.market.order ? ["market" as const] : []),
   ...(view.window.draft ? ["window" as const] : []),
   ...(view.mailbox.inbox ? ["mail" as const] : []),
+  ...(sameExtraVisit(view.extras?.buttonHunt, roomId) && view.extras?.buttonHunt?.stage !== "done" ? ["button" as const] : []),
+  ...(sameExtraVisit(view.extras?.rainSeat, roomId) && Object.values(view.extras?.rainSeat?.seated ?? {}).some(Boolean) ? ["rain-seat" as const] : []),
 ];
 const positions = { left: "Left", middle: "Middle", right: "Right" };
 const name = (role: Seat) => role === "host" ? "Nancy" : "Melody";
@@ -61,10 +73,12 @@ const save = (action: Parameters<ReturnType<typeof useVillageProjects.getState>[
 
 export function VillageProjectEntries({ onOpen, only, time }: { onOpen: () => void; only?: Project[]; time?: ActivityTime | null }) {
   const view = useVillageProjects((s) => s.unavailable ? null : s.view);
+  const roomId = useVisitsStore((s) => s.roomId);
   if (!view) return null;
-  const pending = pendingProjects(view);
+  const pending = pendingProjects(view, roomId);
   const entries = (only ?? Object.keys(projects) as Project[])
     .filter((project) => project !== "scrapbook" || view.memories)
+    .filter((project) => !["tune", "button", "rain-seat"].includes(project) || (view.extras && roomId))
     .filter((project) => time === "resume" ? pending.includes(project) : !time || time === projectJobs[project].time);
   if (time === "resume" && !entries.length) return <p>No unfinished village projects yet.</p>;
   return <>{entries.map((project) => {
@@ -361,6 +375,11 @@ export function VillageEventResume({ disabled }: { disabled?: boolean }) {
 export function VillageProjectsDock() {
   const session = useAccounts((s) => s.session);
   const status = useVisitsStore((s) => s.status);
+  const roomId = useVisitsStore((s) => s.roomId);
+  const seat = useVisitRainSeat();
+  const visitRole = useVisitsStore((s) => s.role);
+  const atWindow = useVillageMotion((s) => !!visitRole && atRainSeat({ ...s.position, area: "village" }, visitRole));
+  const leftWindow = useRef(false);
   const changed = useVisitsStore((s) => s.projectsChange);
   const journal = useVisitsStore((s) => s.journalChange);
   const available = useVisitsStore((s) => !!s.role && (s.status === "online" || s.status === "reconnecting"));
@@ -374,6 +393,14 @@ export function VillageProjectsDock() {
   const [time, setTime] = useState<ActivityTime | null>(null);
   const summary = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  const seated = !!visitRole && !!seat?.seated[visitRole];
+  useEffect(() => {
+    if (atWindow || !seated) leftWindow.current = false;
+    else if (!sending && status === "online" && !leftWindow.current) {
+      leftWindow.current = true;
+      void useVillageProjects.getState().save({ action: "seat-stand" });
+    }
+  }, [atWindow, seated, sending, status]);
   useEffect(() => {
     if (active) title.current?.focus();
   }, [active]);
@@ -399,6 +426,14 @@ export function VillageProjectsDock() {
   }, [playing, outing, album, food]);
   if (!session || unavailable || playing || outing || album || food) return null;
   const role = session.profile.role;
+  const partner = role === "host" ? "guest" : "host";
+  const extras = view?.extras;
+  const duet = sameExtraVisit(extras?.tune, roomId) ? extras?.tune : null;
+  const hunt = sameExtraVisit(extras?.buttonHunt, roomId) ? extras?.buttonHunt : null;
+  const extraShortcut: { project: Project; label: string } | null = !available ? null :
+    seat?.seated[partner] && !seat.seated[role] ? { project: "rain-seat", label: "Join at the window seat" } :
+    duet?.rhythms[partner] && !duet.rhythms[role] ? { project: "tune", label: "Join bell and chimes" } :
+    hunt && hunt.stage !== "done" ? { project: "button", label: "Find the lost button together" } : null;
   const reconnecting = status === "reconnecting" && !!active && active !== "corner" && active !== "mail" && active !== "scrapbook";
   return <section className="village-projects" aria-label="Village projects" data-open={!!active}>
     {active && view ? <>
@@ -418,6 +453,9 @@ export function VillageProjectsDock() {
         {active === "window" && <WindowWorkshop view={view} role={role} busy={sending || reconnecting} available={available} />}
         {(active === "festival" || active === "harvest" || active === "route") &&
           <VillageEventPanel key={active} project={active} view={view} role={role} busy={sending || reconnecting} available={available} />}
+        {["tune", "button", "rain-seat"].includes(active) && view.extras && roomId &&
+          <VillageVisitExtras key={active} project={active} extras={view.extras} role={role}
+            busy={sending || status !== "online"} visit={roomId} />}
       </div>
       </VillageProjectControls>
       {reconnecting && <p className="project-feedback" role="status">Reconnecting to your visit…</p>}
@@ -430,6 +468,8 @@ export function VillageProjectsDock() {
           if (view) { setTime(null); setMenu(true); }
           else void useVillageProjects.getState().refresh();
         }}>Village projects</button>
+      {extraShortcut && <button type="button" className="primary" disabled={!ready}
+        onClick={() => useVillageProjects.getState().open(extraShortcut.project)}>{extraShortcut.label}</button>}
       {view?.memories && <button type="button" disabled={!ready} onClick={() => useVillageProjects.getState().open("scrapbook")}>Shared scrapbook</button>}
       {view?.mailbox.inbox && <button type="button" className="primary" disabled={!ready}
         onClick={() => useVillageProjects.getState().open("mail")}>Parcel at your door</button>}

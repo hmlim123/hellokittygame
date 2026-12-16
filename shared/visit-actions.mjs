@@ -185,7 +185,7 @@ export function applyVisitAction({
       if (frame) send(ws, { type: "outing-thumbnail", id: o.id, ...frame });
       return;
     }
-    const journal = m.action === "save" ? readJournal() : [];
+    const journal = ["start", "save"].includes(m.action) ? readJournal() : [];
     if (m.action === "save" && journal.length >= MAX_JOURNAL_ENTRIES && !journal.some((entry) => entry.id === m.id)) {
       fail("Your journal already has 100 picnics. Your earlier pages are still available.");
       return;

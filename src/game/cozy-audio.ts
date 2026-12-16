@@ -1,3 +1,6 @@
+import { RHYTHMS, sameExtraVisit, TUNE_BEAT_MS, TUNE_DURATION, TUNE_INSTRUMENTS } from "../../shared/village-visit-extras.mjs";
+import { visitTime } from "./visit-clock";
+import { useVillageProjects, type VisitExtras } from "./village-projects";
 import { OUTING_SPOTS } from "../../shared/picnic-outing.mjs";
 import { homeFloorHeight } from "./home-world";
 import { onVillagePath } from "../../shared/village-world.mjs";
@@ -74,8 +77,27 @@ export class CozyAudio extends RoomSound {
     this.step = 0;
   }
 
+  playDuet(tune: NonNullable<VisitExtras["tune"]>, now: number) {
+    for (const role of ["host", "guest"] as const) {
+      const rhythm = tune.rhythms[role];
+      if (!rhythm) continue;
+      const notes = TUNE_INSTRUMENTS[role].notes;
+      RHYTHMS[rhythm].beats.forEach((beat, index) => {
+        const start = tune.playAt + beat * TUNE_BEAT_MS;
+        if (start < now - 100) return;
+        const delay = Math.max(0, (start - now) / 1000);
+        this.note(midi(notes[index % notes.length]), role === "host" ? 0.051 : 0.028,
+          role === "host" ? 0.65 : 0.41, delay);
+      });
+    }
+  }
+
   override musicNote() {
     if (document.hidden || !this.options.music) return;
+    const visit = useVisitsStore.getState();
+    const tune = useVillageProjects.getState().view?.extras?.tune;
+    if (this.area === "village" && tune?.playAt && sameExtraVisit(tune, visit.roomId) &&
+        visitTime() + visit.clockOffset < tune.playAt + TUNE_DURATION) return;
     const outing = this.area === "village" ? useVisitsStore.getState().outing : null;
     const spot = outing?.spot && OUTING_SPOTS[outing.spot];
     const pos = useVillageMotion.getState().position;
@@ -235,6 +257,22 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
   const [enabled, setEnabled] = useState(false);
   const [options, setOptions] = useState(() => sound.options);
   const lastArea = useRef(area);
+  const lastDuet = useRef(0);
+  useEffect(() => {
+    if (!enabled || !options.effects || area !== "village") return;
+    const play = () => {
+      const visit = useVisitsStore.getState();
+      const tune = useVillageProjects.getState().view?.extras?.tune;
+      const now = visitTime() + visit.clockOffset;
+      if (document.hidden || !tune?.playAt || !sameExtraVisit(tune, visit.roomId) ||
+          tune.playAt === lastDuet.current || now > tune.playAt + TUNE_DURATION) return;
+      lastDuet.current = tune.playAt;
+      sound.playDuet(tune, now);
+    };
+    const remove = useVillageProjects.subscribe(play);
+    play();
+    return remove;
+  }, [sound, area, enabled, options.effects]);
 
   useEffect(() => {
     sound.setArea(area);

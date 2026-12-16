@@ -1,3 +1,5 @@
+import { atRainSeat, rainSeatFor } from "../../shared/village-visit-extras.mjs";
+import { useVisitRainSeat } from "../game/village-visit-extras";
 import { VillageEventProp } from "./VillageEventSets";
 import { ShelteredPicnicCarry } from "./BakeCarryScene";
 import { serviceSeated } from "../../shared/bake-carry.mjs";
@@ -23,9 +25,9 @@ import { VillageBenchPose } from "./VillageBenchPose";
 import { teaBenchSeat } from "../../shared/bench-tea.mjs";
 import { VillageSpeech } from "./VillageSpeech";
 import { atVillagePicnicSeat } from "../game/village-motion";
-type VisitorProps = { actor: VisitPlayer; bench: boolean; picnic: boolean };
+type VisitorProps = { actor: VisitPlayer; bench: boolean; picnic: boolean; windowSeat: boolean };
 
-function KittyVisitor({ actor, bench, picnic }: VisitorProps) {
+function KittyVisitor({ actor, bench, picnic, windowSeat }: VisitorProps) {
   const seated = bench || picnic;
   const invalidate = useThree(s => s.invalidate);
   const asset = useKittyAsset(actor.appearance.plush || undefined),
@@ -96,7 +98,7 @@ function KittyVisitor({ actor, bench, picnic }: VisitorProps) {
     if (hero.userData.blender.current || hero.userData.blender.fading.length) invalidate();
     updateWalking(hero, dt, a.speed, reduced, hero.userData.villagePerformance || seated);
     if (group.current) {
-      const point = bench ? teaBenchSeat(a.id) : a;
+      const point = windowSeat ? rainSeatFor(a.id) : bench ? teaBenchSeat(a.id) : a;
       group.current.position.x +=
         (point.x - group.current.position.x) *
         (1 - Math.exp(-Math.min(dt, 0.1) * 12));
@@ -153,7 +155,7 @@ function KittyVisitor({ actor, bench, picnic }: VisitorProps) {
     </group>
   );
 }
-function MelodyVisitor({ actor, bench, picnic }: VisitorProps) {
+function MelodyVisitor({ actor, bench, picnic, windowSeat }: VisitorProps) {
   const seated = bench || picnic;
   const initial = useRef({
     position: [actor.x, 0, actor.z] as [number, number, number],
@@ -166,7 +168,7 @@ function MelodyVisitor({ actor, bench, picnic }: VisitorProps) {
   locomotion.current.speed = seated ? 0 : actor.speed;
   useFrame((state, dt) => {
     if (!group.current) return;
-    const point = bench ? teaBenchSeat(actor.id) : actor;
+    const point = windowSeat ? rainSeatFor(actor.id) : bench ? teaBenchSeat(actor.id) : actor;
     group.current.position.lerp(
       target.set(point.x, 0, point.z),
       reduced ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 12),
@@ -200,13 +202,14 @@ function MelodyVisitor({ actor, bench, picnic }: VisitorProps) {
   );
 }
 function Visitor({ actor }: { actor: VisitPlayer }) {
-  const bench = useVisitsStore((s) => !!s.benchTea?.seated[actor.id]);
+  const windowSeat = !!useVisitRainSeat()?.seated[actor.id] && atRainSeat(actor, actor.id);
+  const bench = useVisitsStore((s) => !!s.benchTea?.seated[actor.id]) || windowSeat;
   const banquetSeat = useVisitsStore((s) => serviceSeated(s.bakeCarry, actor));
   const picnic = !bench && (atVillagePicnicSeat(actor) || banquetSeat);
   return actor.character === "melody" ? (
-    <MelodyVisitor actor={actor} bench={bench} picnic={picnic} />
+    <MelodyVisitor actor={actor} bench={bench} picnic={picnic} windowSeat={windowSeat} />
   ) : (
-    <KittyVisitor actor={actor} bench={bench} picnic={picnic} />
+    <KittyVisitor actor={actor} bench={bench} picnic={picnic} windowSeat={windowSeat} />
   );
 }
 export function VisitAvatars() {

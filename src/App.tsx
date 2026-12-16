@@ -1,3 +1,5 @@
+import { Guestbook } from "./ui/Guestbook";
+import { useWindowSeatRain } from "./game/village-visit-extras";
 import { VillageCameraButton } from "./ui/PicnicOuting";
 import { JournalButton, OutingJournal } from "./ui/OutingJournal";
 import { useOutingUI } from "./game/picnic-outing";
@@ -480,9 +482,10 @@ export default function App() {
   }, [viewOnly]);
   const cozyLife = useGameStore((s) => s.cozy);
   const visitRain = useVisitsStore(s => ["online", "reconnecting"].includes(s.status) && s.together?.weather === "rain");
+  const windowRain = useWindowSeatRain();
   const audio = useCozyAudio(
     mode,
-    cozyLife.rainSound && ((!nightDash && visitRain) || (cozyLife.weather === "rain" && mode === "room")),
+    cozyLife.rainSound && ((!nightDash && (visitRain || mode === "village" && windowRain)) || (cozyLife.weather === "rain" && mode === "room")),
     dialogue,
   );
   const { sound, enabled: soundOn, toggle: toggleSound } = audio;
@@ -669,7 +672,7 @@ export default function App() {
             </>
           )}
           {mode === "room" && sharedHome && <HomeVisitControls />}
-          {mode === "room" && <HomeControls />}
+          {mode === "room" && <><HomeControls /><Guestbook /></>}
           {petMode && (
             <button
               className="pet-done"

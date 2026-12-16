@@ -169,7 +169,7 @@ export function ResumeTogether({ inVisitPanel = false, afterReconnect = false }:
     : checkpoint === "outing" ? (
       visit.outing?.phase === "saved" ? "Your picnic page is ready to read."
         : visit.outing?.phase === "photo" ? "Return to your spot for the picnic photo."
-        : visit.outing?.phase === "setup" ? visit.role === "guest" ? "Choose flowers and music at your spot." : "Set out the food at your spot."
+        : visit.outing?.phase === "setup" ? visit.role === (visit.outing.picnicHost ?? "guest") ? "Choose flowers and music at your spot." : "Set out the food at your spot."
         : "Finish choosing your food and picnic spot."
     ) : "Your photos are saved in this album.";
   const needsPartner = checkpoint === "album" && !visit.partnerInVillage;

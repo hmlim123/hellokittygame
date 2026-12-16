@@ -265,7 +265,10 @@ export function PicnicOuting() {
   }
 
   if (!role) return null;
-  const host = role === "host";
+  const planner = outing?.picnicHost ?? "guest";
+  const bringsFood = role !== planner;
+  const plannerName = planner === "host" ? "Nancy" : "Melody";
+  const cookName = planner === "host" ? "Melody" : "Nancy";
   const photoCue = capturing ? elapsed < 3 ? `Photo in ${Math.min(3, Math.max(1, Math.ceil(3 - elapsed)))}…` : "Hold that pose." : "";
   const needsWalk = !!spot && !here && outing?.phase !== "saved";
   const retakeIndex = outing?.retake ? outing.photos.indexOf(outing.retake.at) : -1;
@@ -282,27 +285,27 @@ export function PicnicOuting() {
     <ActivitySheet>
 
       {outing?.phase === "plan" && <>
-        <p>Pick food and a place. Then both walk to the picnic.</p>
-        {host ? <OutingChoices title="Nancy’s food" options={OUTING_FOOD} selected={selected("food")} disabled={!online || !!pending}
-          action={(value) => choose("food", value)} /> : <OutingChoices title="Melody’s picnic spot"
+        <p>{plannerName} hosts this visit. {cookName} brings the food.</p>
+        {bringsFood ? <OutingChoices title={`${cookName}’s food`} options={OUTING_FOOD} selected={selected("food")} disabled={!online || !!pending}
+          action={(value) => choose("food", value)} /> : <OutingChoices title={`${plannerName}’s picnic spot`}
           options={Object.fromEntries(Object.entries(OUTING_SPOTS).map(([key, loc]) => [key, loc.name]))}
           selected={selected("spot")} disabled={!online || !!pending} action={(value) => choose("spot", value)} />}
-        <p role="status">{host ? outing.spot ? OUTING_SPOTS[outing.spot].name : "Waiting for Melody to pick a spot."
-          : outing.food ? OUTING_FOOD[outing.food] : "Waiting for Nancy to pick the food."}</p>
+        <p role="status">{bringsFood ? outing.spot ? OUTING_SPOTS[outing.spot].name : `Waiting for ${plannerName} to pick a spot.`
+          : outing.food ? OUTING_FOOD[outing.food] : `Waiting for ${cookName} to pick the food.`}</p>
       </>}
       {spot && outing?.food && outing.phase !== "plan" && <p className="outing-picks">
         <strong>{spot.name}</strong><span>{OUTING_FOOD[outing.food]}</span>
         {outing.flowers && <span>{OUTING_FLOWERS[outing.flowers]}</span>}
         {outing.music && <span>{OUTING_MUSIC[outing.music]}</span>}
       </p>}
-      {outing?.phase === "setup" && here && !host && <>
+      {outing?.phase === "setup" && here && !bringsFood && <>
         <OutingChoices title="Flowers" options={OUTING_FLOWERS} selected={selected("flowers")} disabled={!online || !!pending}
           action={(value) => choose("flowers", value)} />
         <OutingChoices title="Picnic music" options={OUTING_MUSIC} selected={selected("music")} disabled={!online || !!pending}
           action={(value) => choose("music", value)} />
       </>}
-      {outing?.phase === "setup" && here && host && <p role="status">{outing.served
-        ? "Food is ready. Melody chooses flowers and music." : "Set out the food when you reach your spot."}</p>}
+      {outing?.phase === "setup" && here && bringsFood && <p role="status">{outing.served
+        ? `Food is ready. ${plannerName} chooses flowers and music.` : "Set out the food when you reach your spot."}</p>}
       {outing?.phase === "photo" && <>
         <PhotoCrew host={outing.ready.host ? "Ready" : atSeat("host") ? "In position" : "Walking to the picnic"}
           guest={outing.ready.guest ? "Ready" : atSeat("guest") ? "In position" : "Walking to the picnic"} />
@@ -340,13 +343,13 @@ export function PicnicOuting() {
     </ActivitySheet>
     <ActivityDock progress={{ value: outing?.saved ? 3 : outing?.phase === "photo" ? 2 : outing?.phase === "setup" ? 1 : 0, total: 3, label: "Picnic outing progress" }} cue={pause || (pending ? "Saving…" : photoCue) || (walking ? "Walking to the picnic…" : undefined)}>
       {!pause && outing?.phase === "plan" && !pending && <span className="outing-dock-hint">
-        {host ? outing.food ? "Waiting for Melody to choose a spot." : "Your turn · Choose the food."
-          : outing.spot ? "Waiting for Nancy to choose the food." : "Your turn · Choose the picnic spot."}
+        {bringsFood ? outing.food ? `Waiting for ${plannerName} to choose a spot.` : "Your turn · Choose the food."
+          : outing.spot ? `Waiting for ${cookName} to choose the food.` : "Your turn · Choose the picnic spot."}
       </span>}
-      {!pause && here && outing?.phase === "setup" && !host && !pending
-        && <span className="outing-dock-hint">{!outing.flowers ? "Choose flowers." : !outing.music ? "Choose music." : "Waiting for Nancy to set out the food."}</span>}
+      {!pause && here && outing?.phase === "setup" && !bringsFood && !pending
+        && <span className="outing-dock-hint">{!outing.flowers ? "Choose flowers." : !outing.music ? "Choose music." : `Waiting for ${cookName} to set out the food.`}</span>}
       {needsWalk && <button type="button" className="primary" disabled={!online || walking} onClick={walkToOuting}>Walk to my picnic spot</button>}
-      {here && outing?.phase === "setup" && host && !outing.served && <button type="button" className="primary" disabled={!online}
+      {here && outing?.phase === "setup" && bringsFood && !outing.served && <button type="button" className="primary" disabled={!online}
         onClick={() => action("serve")}>Set out the food</button>}
       {here && outing?.phase === "photo" && <>
         {takingAnother && <button type="button" disabled={photoControlsDisabled || !photosReady}
