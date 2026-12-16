@@ -20,11 +20,15 @@ export function openGuestbook() {
 }
 
 export function GuestbookEntryButton() {
-  const ready = useGameStore((s) => s.sceneReady && !s.dialogue && !s.panel && !s.viewOnly);
+  const ready = useGameStore((s) => s.sceneReady && !s.dialogue && !s.panel && !s.viewOnly && !s.mission && !s.petMode);
   const available = useAccounts((s) => !!s.session);
   const here = useHomeMotion((s) => Math.hypot(s.position.x - GUESTBOOK.x, s.position.z - GUESTBOOK.z) <= 1.3);
-  if (!available || !here) return null;
-  return <button type="button" disabled={!ready} onClick={openGuestbook}>Open guestbook</button>;
+  const walking = useHomeMotion((s) => s.path.length > 0);
+  if (!available) return null;
+  return here ? <button type="button" disabled={!ready} onClick={openGuestbook}>Open guestbook</button>
+    : <button type="button" disabled={!ready || walking} onClick={() => useHomeMotion.getState().walkTo(GUESTBOOK)}>
+      {walking ? "Walking…" : "Walk to guestbook"}
+    </button>;
 }
 
 export function Guestbook() {
@@ -76,7 +80,7 @@ function GuestbookPages({ entries, buttonStamp, sending, error }: {
     <h3>Past entries</h3>
     {entries.length ? <ol className="guestbook-entries">
       {entries.map((entry) => <li key={entry.visit + entry.role}>
-        <span className="guestbook-stamp" aria-label={BOOK_STAMPS[entry.stamp]}>{stampArt[entry.stamp]}</span>
+        <span className="guestbook-stamp" role="img" aria-label={BOOK_STAMPS[entry.stamp]}>{stampArt[entry.stamp]}</span>
         <div><strong>{names[entry.role]}</strong>
           <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
           {entry.line && <p>{entry.line}</p>}

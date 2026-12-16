@@ -60,7 +60,8 @@ function Tune({ extras, role, busy, visit }: Props) {
       <Choices label="Your rhythm" options={Object.fromEntries(Object.entries(RHYTHMS).map(([id, rhythm]) => [id, rhythm.label]))}
         value={tune?.rhythms[role]} disabled={busy || playing} onPick={(value) => void save({ action: "tune-pick", value })} />
       <p role="status">{playing ? now < tune!.playAt ? "Get ready to play…" : "Bell and chimes are playing together."
-        : tune?.rhythms[buddy] ? `${names[buddy]} picked ${RHYTHMS[tune.rhythms[buddy]].label.toLowerCase()}.`
+        : tune?.rhythms[buddy] ? partnerHere ? `${names[buddy]} picked ${RHYTHMS[tune.rhythms[buddy]].label.toLowerCase()}.`
+          : `Waiting for ${names[buddy]} at the ${TUNE_INSTRUMENTS[buddy].label.toLowerCase()}.`
           : `Waiting for ${names[buddy]} to pick a rhythm.`}</p>
       <ProjectPrimary disabled={busy || playing || !partnerHere || !tune?.rhythms.host || !tune.rhythms.guest}
         onClick={() => void save({ action: "tune-play" })}>Play together</ProjectPrimary>

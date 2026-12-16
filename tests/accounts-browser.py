@@ -1828,7 +1828,12 @@ def play_small_together(host, guest, results):
     guest.get_by_role('button', name='Visit Kitty’s house', exact=True).tap()
     for page, line in ((host, 'The bell was fun.'), (guest, 'I liked the rain.')):
         page.bring_to_front()
-        page.get_by_role('button', name='Open guestbook', exact=True).tap(timeout=45000)
+        open_book = page.get_by_role('button', name='Open guestbook', exact=True)
+        walk_to_book = page.get_by_role('button', name='Walk to guestbook', exact=True)
+        walk_to_book.or_(open_book).first.wait_for(timeout=40000)
+        if walk_to_book.is_visible():
+            walk_to_book.tap()
+        open_book.tap(timeout=40000)
         book = page.get_by_role('dialog', name='Kitty’s guestbook', exact=True)
         book.get_by_role('button', name='Pip’s button', exact=True).tap()
         book.get_by_role('textbox').fill(line)
