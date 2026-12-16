@@ -3,7 +3,7 @@ import json, os, re, socket, subprocess, tempfile, time
 from pathlib import Path
 from urllib.parse import urlsplit, quote
 from urllib.request import urlopen
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
 
 def open_activities(page):
@@ -1758,9 +1758,17 @@ def play_small_together(host, guest, results):
         next_step = button(page, action)
         walk.or_(next_step).first.wait_for(timeout=30000)
         if walk.is_visible():
+            walk.evaluate("(button) => button.scrollIntoView({ block: 'center', behavior: 'instant' })")
             walk.tap()
+            # A tap during the phone viewport’s scroll can be consumed by Chromium.
+            # Retry the walk only if the same control is still idle.
+            try:
+                walk.wait_for(state='hidden', timeout=2000)
+            except PlaywrightTimeoutError:
+                if walk.is_enabled():
+                    walk.tap()
         try:
-            next_step.wait_for(timeout=35000)
+            next_step.wait_for(timeout=50000)
         except Exception:
             print('Activity station', walking, dock(page).inner_text(), page.locator('#world canvas').evaluate(
                 '(el) => [el.dataset.villageX, el.dataset.villageZ, el.dataset.villageRoute]'), flush=True)
