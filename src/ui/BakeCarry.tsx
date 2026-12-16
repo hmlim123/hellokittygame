@@ -12,7 +12,7 @@ import {
 } from "../../shared/bake-carry.mjs";
 import { useGameStore } from "../game/store";
 import { useVillageMotion } from "../game/village-motion";
-import { VILLAGE_PICNIC } from "../game/village";
+import { VILLAGE_ACTIONS, VILLAGE_PICNIC, villageApproach } from "../game/village";
 import { visitTime } from "../game/visit-clock";
 import { useWorkCaption, WORK_CAPTION_MS, type VillageWork } from "../game/village-work";
 import { useVisitsStore, visitPartnerName } from "../game/visits";
@@ -21,6 +21,7 @@ import "./bake-carry.css";
 const icons: Record<string, string> = {
   Heart: "♥", Star: "✦", Flower: "✿", "Mint tea": "🌿", "Berry tea": "🍓", "Honey tea": "🍯",
 };
+const pipApproach = villageApproach(VILLAGE_ACTIONS.find(({ id }) => id === "pip")!);
 
 export function BakeCarryEntry({ onStart }: { onStart?: () => void }) {
   const show = useVisitsStore((s) => s.bakeCarry?.available && s.bakeCarry.phase === "idle" &&
@@ -345,6 +346,8 @@ export function BakeCarryHUD() {
         }}>Stay for a picnic</button>
         {round.menu?.ending ? <>
           <p role="status">{CAFE_ENDINGS[round.menu.ending as keyof typeof CAFE_ENDINGS]?.result}</p>
+          {round.menu.ending === "pip" && <button type="button" disabled={!ready || !online}
+            onClick={() => walk(pipApproach)}>Walk to Pip</button>}
           <button type="button" onClick={() => useVillageProjects.getState().open("scrapbook")}>Open the shared scrapbook</button>
         </> : <p role="status">Cheers! You served the picnic together.</p>}
         <button disabled={!available || !ownSeat || !!round.tasted?.[role]} onClick={() => action("taste")}>
