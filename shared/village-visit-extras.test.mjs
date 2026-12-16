@@ -70,6 +70,8 @@ test("each guestbook entry belongs to a player and a visit, with past entries pr
   const game = together();
   assert.ok(homeWalkable(GUESTBOOK.x, GUESTBOOK.z));
   assert.throws(() => game.act("host", "guestbook-write", { stamp: "heart", line: "" }), /Walk/);
+  Object.assign(game.room.host, { ...packHousePoint({ x: GUESTBOOK.x, z: GUESTBOOK.z - 2.5 }), area: "home" });
+  assert.throws(() => game.act("host", "guestbook-write", { stamp: "heart", line: "" }), /Walk/);
   for (const role of ["host", "guest"]) Object.assign(game.room[role], { ...packHousePoint(GUESTBOOK), area: "home" });
   assert.throws(() => game.act("host", "guestbook-write", { stamp: "button", line: "" }), /stamp/);
   game.act("host", "guestbook-write", { stamp: "flower", line: "" });
