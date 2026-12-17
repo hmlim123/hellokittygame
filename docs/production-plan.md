@@ -2085,6 +2085,6 @@ replacement service, change its bindings or rotate its setup key as an upgrade.
   player’s sound settings.
 - The scrapbook walks players to a saved place, including the café awning
   after a rainy picnic. Recent festival photos preserve the selected photo
-  spot. Earlier cards use the nearest known landmark when the original
+  spot. Earlier cards use the festival plaza or picnic table when the original
   location was not recorded. Either player can invite the other to make a
   saved café recipe with its original tea.
