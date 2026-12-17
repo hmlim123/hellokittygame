@@ -481,7 +481,8 @@ export default function App() {
     };
   }, [viewOnly]);
   const cozyLife = useGameStore((s) => s.cozy);
-  const visitRain = useVisitsStore(s => ["online", "reconnecting"].includes(s.status) && s.together?.weather === "rain");
+  const visitRain = useVisitsStore((s) => ["online", "reconnecting"].includes(s.status) &&
+    (s.together?.weather === "rain" || mode === "village" && playingBakeCarry(s) && !!s.bakeCarry?.shelter));
   const windowRain = useWindowSeatRain();
   const audio = useCozyAudio(
     mode,

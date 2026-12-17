@@ -1234,7 +1234,9 @@ function SavedPipPlate() {
 
 export function VillageScene() {
   const night = useVisitsStore((s) => activeNightDash(s.hideDash));
-  const liveWeather = useVisitsStore(s => s.role ? s.bakeCarry?.shelter ? "rain" : s.together?.weather : null);
+  const liveWeather = useVisitsStore((s) => s.role
+    ? s.bakeCarry?.shelter && s.bakeCarry.phase !== "done" ? "rain" : s.together?.weather
+    : null);
   const lanternShoot = useVillageAlbum(s => s.active?.scene === "lanterns");
   const festivalEvening = useVillageProjects((s) => s.active === "festival" && s.view?.festival?.decor && s.view.festival.stage !== "done");
   const windowRain = useWindowSeatRain();

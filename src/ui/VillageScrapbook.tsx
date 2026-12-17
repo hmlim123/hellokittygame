@@ -27,7 +27,7 @@ function MemoryPhoto({ memory }: { memory: ScrapbookMemory }) {
 function CafeMemoryActions({ memory, busy }: { memory: ScrapbookMemory; busy: boolean }) {
   const canReplay = useVisitsStore((s) => s.status === "online" && s.bakeCarry?.available &&
     s.bakeCarry.menuAvailable && ["idle", "done"].includes(s.bakeCarry.phase) &&
-    s.players.length === 2 && s.players.every((player) => player.area === "village" && player.connected) && !s.hideDash?.endAt &&
+    s.players.length === 2 && s.players.every((player) => player.area === "village" && player.connected) && !s.hideDash?.endAt && !s.activityBreak &&
     !s.benchTea?.seated.host && !s.benchTea?.seated.guest &&
     (!s.keepsakeBox || ["idle", "open"].includes(s.keepsakeBox.phase)));
   const recipe = memory.recipe && CAFE_MENU_RECIPES[memory.recipe];
