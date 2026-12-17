@@ -21,7 +21,7 @@ def close_activities(page):
     expect(picker).to_have_count(0)
 
 
-def play_cafe_menu(host, guest, results, voice):
+def play_cafe_menu(host, guest, results, voice, visits, back, ready):
     nancy = host.get_by_role('region', name='Bake, Carry & Serve round', exact=True)
     melody = guest.get_by_role('region', name='Bake, Carry & Serve round', exact=True)
 
@@ -132,6 +132,47 @@ def play_cafe_menu(host, guest, results, voice):
     if voice:
         print('PASS the voice call remained connected through the shared tray carry and picnic service', flush=True)
     print('PASS café jobs, one shared serving action, separate rain jobs, the same meal under the awning, and Pip’s greeting', flush=True)
+
+    def scrapbook(page):
+        page.bring_to_front()
+        page.get_by_role('button', name='Shared scrapbook', exact=True).tap()
+        return page.get_by_role('region', name='Village projects', exact=True)
+
+    expect(host.get_by_role('button', name='Read Pip’s note', exact=True)).to_have_count(0)
+    saved = scrapbook(host)
+    lemon_page = saved.locator('li').filter(has=host.get_by_role('heading', name='Lemon blossoms', exact=True))
+    expect(lemon_page.get_by_text('Café awning', exact=True)).to_be_visible()
+    saved.get_by_role('button', name='Close project', exact=True).tap()
+    visit_panel = host.get_by_role('dialog', name='Private village visits', exact=True)
+    if not visit_panel.is_visible():
+        visits(host)
+    visit_panel.get_by_role('button', name='Close this private visit', exact=True).click()
+    guest.get_by_text('This private visit has ended. Your own home and memories are safe. ♡', exact=True).wait_for(timeout=20000)
+    host.get_by_role('button', name='Invite Melody', exact=True).click()
+    host.get_by_text('Your village is open. Send your invitation to your friend.', exact=True).wait_for(timeout=30000)
+    guest.reload()
+    ready(guest)
+    if not guest.get_by_role('dialog', name='Private village visits', exact=True).is_visible():
+        visits(guest)
+    guest.get_by_role('button', name='Join Nancy', exact=True).click(timeout=30000)
+    guest.get_by_text('Nancy is visiting with you. ♡', exact=True).wait_for(timeout=35000)
+    for page, _ in pairs:
+        back(page)
+    saved = scrapbook(host)
+    saved.get_by_role('button', name='Walk to Pip’s thank-you note', exact=True).tap()
+    host.get_by_role('button', name='Read Pip’s note', exact=True).tap(timeout=45000)
+    expect(host.get_by_text('I grew you a flower for your next visit.', exact=False)).to_be_visible()
+    host.get_by_role('button', name='Close Pip’s note', exact=True).tap()
+    lemon_page = saved.locator('li').filter(has=host.get_by_role('heading', name='Lemon blossoms', exact=True))
+    lemon_page.get_by_role('button', name='Walk to this spot', exact=True).tap()
+    expect(host.locator('.village-route-marker').get_by_text('Café awning', exact=True)).to_be_attached()
+    lemon_page.get_by_text('Read or make this recipe again', exact=True).tap()
+    lemon_page.get_by_role('button', name='Make this recipe again', exact=True).tap()
+    phase('invite')
+    expect(melody.get_by_text('Make the saved menu again · Lemon blossoms and Berry tea', exact=True)).to_be_visible()
+    tap(guest, melody, 'Join Nancy')
+    phase('recipe')
+    print('PASS a rainy café memory returns to the awning, Pip leaves a note on the next visit, and the saved menu starts again', flush=True)
 
 
 def play_bake_carry(host, guest, results):
@@ -1432,8 +1473,12 @@ def play_village_projects(host, guest, ready, results):
     expect(dock(host).get_by_label('Lantern', exact=True)).to_have_value('amber')
     pick(host, 'Bench position', 'Right')
     expect(dock(guest).get_by_label('Bench position')).to_have_value('right')
+    tap(host, 'See our lantern at dusk')
+    expect(dock(guest).get_by_role('button', name='Return to daylight', exact=True)).to_be_visible()
+    expect(guest.get_by_text('Fern is resting on your bench', exact=True)).to_be_attached(timeout=24000)
     host.locator('#world').screenshot(path=str(results/'projects-garden-corner.png'))
-    print('PASS both phones decorate and rearrange the same in-village corner', flush=True)
+    tap(host, 'Return to daylight')
+    print('PASS both phones decorate the same corner, share dusk and see Fern use the bench', flush=True)
 
     for page in [host, guest]:
         project(page, 'Market visitor orders')
@@ -2006,7 +2051,7 @@ with tempfile.TemporaryDirectory(prefix='kitty-accounts-') as data, (results/'ac
                 assert not errors, errors
                 raise SystemExit(0)
             if os.environ.get('KITTY_CAFE_MENU_ONLY'):
-                play_cafe_menu(host, guest, results, not mixed_mobile)
+                play_cafe_menu(host, guest, results, not mixed_mobile, visits, back, ready)
                 assert not errors, errors
                 raise SystemExit(0)
             if os.environ.get('KITTY_FESTIVAL_ONLY'):

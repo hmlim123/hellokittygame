@@ -99,6 +99,8 @@ function Options({ options }: { options: Record<string, string> }) {
 function Corner({ view, busy, role }: { view: ProjectsView; busy: boolean; role: Seat }) {
   const { site, items, photo, image, photoPosition } = view.corner;
   const spot = site && CORNER_SITES[site];
+  const dusk = useVisitsStore((s) => s.together?.weather === "sunset");
+  const canSetDusk = useVisitsStore((s) => s.togetherAvailable && s.status === "online" && !!villagePartner(s));
   const here = useVillageMotion((s) => !!spot && nearProject(s.position, { x: spot.x, z: spot.z + 1 }, 1.5));
   return <>
     <div className="project-fields">
@@ -139,6 +141,10 @@ function Corner({ view, busy, role }: { view: ProjectsView; busy: boolean; role:
           })}
         </div>
       </fieldset>
+      {items.lantern && canSetDusk && <button type="button" aria-pressed={dusk} disabled={busy}
+        onClick={() => useVisitsStore.getState().togetherAction(dusk ? "sunshine" : "sunset")}>
+        {dusk ? "Return to daylight" : "See our lantern at dusk"}
+      </button>}
       <div className="project-photo">
         {image && <img src={image} alt="The picnic photo framed in Together Corner" />}
         {view.photos.length ? <label>Framed picnic photo

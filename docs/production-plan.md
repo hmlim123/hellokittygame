@@ -2066,3 +2066,25 @@ replacement service, change its bindings or rotate its setup key as an upgrade.
 - Open **Kitty’s guestbook** by her front door. Each player can leave one stamp and an optional line per private visit. Both can read earlier entries and edit their own entry during that visit.
 - Open **Café window seat** to choose a shared blanket and individual drinks. Sit together to start a minute of rain, then stay as long as you like. The existing voice call stays available.
 - In **Picnic outing**, the picnic host picks the spot, flowers, and music. The cook chooses the food and sets it out. After saving an outing, begin a new visit to swap jobs.
+
+## Make the choices visible
+
+- Café desserts keep the same shape, dough and icing from the tray to each
+  plate. Rescuing a crumbled batch adds its crumbs to the sundaes at the
+  counter. Tasting a cookie leaves matching crumbs and tasting a sundae
+  leaves its dish. The chosen dessert travels with the tray in a rain move.
+- Giving Pip the leftover plate keeps the original dessert in the garden for
+  the current visit. In a fresh private visit, a note and a flower appear
+  near Pip’s garden bench. The scrapbook can lead you to the note.
+- Together Corner uses the saved bench, lantern color and frame position.
+  Fern visits the bench. The framed photo faces the path, and the lantern
+  lights the ground at dusk. Both players can use the corner’s dusk control
+  during a private visit.
+- The shared tray settles with a low clack, watering has a short splash
+  against soil, and the chase begins with a bell. The cues respect each
+  player’s sound settings.
+- The scrapbook walks players to a saved place, including the café awning
+  after a rainy picnic. Recent festival photos preserve the selected photo
+  spot. Earlier cards use the festival plaza or picnic table when the original
+  location was not recorded. Either player can invite the other to make a
+  saved café recipe with its original tea.

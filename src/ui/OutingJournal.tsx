@@ -1,3 +1,5 @@
+import { walkToProjectPoint } from "./VillageProjectWalk";
+import { outingSeat } from "../../shared/picnic-outing.mjs";
 import { useEffect, useState } from "react";
 import { JOURNAL_STICKERS, OUTING_FLOWERS, OUTING_FOOD, OUTING_MUSIC, OUTING_SPOTS, validOutingPhoto } from "../../shared/picnic-outing.mjs";
 import { accountSession, useAccounts } from "../game/accounts";
@@ -83,6 +85,7 @@ export function OutingJournal() {
 function JournalPage({ entry, server, role, onSave }: {
   entry: Entry; server: string; role: "host" | "guest"; onSave(entries: Entry[]): void;
 }) {
+  const inVillage = useGameStore((s) => s.mode === "village" && s.sceneReady);
   const [image, setImage] = useState("");
   const [note, setNote] = useState(entry.notes[role].text);
   const [caption, setCaption] = useState(entry.notes[role].caption ?? "");
@@ -107,6 +110,11 @@ function JournalPage({ entry, server, role, onSave }: {
         </span>)}
       </figcaption>
     </figure>
+    {inVillage && <button type="button" onClick={() => {
+      const spot = OUTING_SPOTS[entry.spot];
+      useGameStore.getState().closePanel();
+      walkToProjectPoint(outingSeat(spot, role), spot.name);
+    }}>Walk to this spot</button>}
     <div className="journal-notes">
       {(["host", "guest"] as const).map((seat) => <div key={seat} className="journal-note">
         <strong>{seat === "host" ? "Nancy" : "Melody"}

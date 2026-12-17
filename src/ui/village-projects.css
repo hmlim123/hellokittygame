@@ -224,3 +224,17 @@
   .project-command-bar { position: static; }
 }
 .room-card:has(.village-projects[data-open="true"]) { overflow: clip; }
+
+.pip-garden-note { display: grid; justify-items: center; gap: 0.35rem; }
+.pip-garden-note button { min-height: 44px; white-space: nowrap; }
+.pip-garden-note p {
+  margin: 0;
+  width: min(64vw, 224px);
+  border: 1px solid #d9b3a0;
+  border-radius: 0.75rem;
+  padding: 0.65rem;
+  background: #fff5d9;
+  color: #563d4e;
+  font-size: 0.86rem;
+  box-shadow: 0 4px 12px #63475c25;
+}

@@ -250,6 +250,10 @@ test("both picks lock the café menu, and warm lemon blossoms carry the selected
   const act = (role, action, value) => {
     round = playBakeCarry(round, f.room, role, { action, value, round: round.round }, 19000);
   };
+  act("host", "taste");
+  assert.equal(round.tastedAt.host, 19000);
+  assert.equal(restoreBakeCarry(round).tastedAt.host, 19000);
+  assert.equal(bakeCarryView(round, "guest", true).tastedAt.host, 19000);
   act("guest", "choose-ending", "recipe");
   act("guest", "finish-picnic");
   assert.equal(round.phase, "close-picnic");
@@ -362,4 +366,26 @@ test("rain keeps both servings while the two players pack, walk and unpack the s
   act("guest", "cheers");
   assert.equal(round.phase, "close-picnic");
   assert.deepEqual(bakeCarryView(round, "guest", true).servedSettings.guest, { cookie: "Flower", tea: "Berry tea" });
+});
+
+
+test("a shared scrapbook invitation starts the same recipe and tea once the partner accepts", () => {
+  const f = fixture();
+  for (const actor of Object.values(f.room)) {
+    actor.cafeMenuReady = true;
+    actor.picnicGuideReady = true;
+  }
+  f.act("host", "cancel");
+  f.act("host", "replay-menu", "lemon", 1000, "missing");
+  assert.equal(f.round.phase, "idle");
+  f.act("guest", "replay-menu", "stars", 2000, "Mint tea");
+  assert.equal(f.round.phase, "invite");
+  assert.equal(restoreBakeCarry(f.round).menu.replay, true);
+  f.act("guest", "accept");
+  assert.equal(f.round.phase, "invite");
+  f.act("host", "accept", "swap");
+  assert.equal(f.round.phase, "recipe");
+  assert.equal(f.round.menu.recipe, "stars");
+  assert.equal(f.round.menu.tea, "Mint tea");
+  assert.deepEqual(f.round.menu.ready, { host: true, guest: true });
 });

@@ -38,7 +38,7 @@ type KeepsakeBoxView = ReturnType<typeof keepsakeBoxView>;
 type BakeCarryView = ReturnType<typeof bakeCarryView>;
 type BakeCarryAction = "invite" | "accept" | "cancel" | "share" | "add" | "tray" | "icing" |
   "oven" | "pull" | "grip" | "walk" | "hold" | "pickup" | "serve" | "cheers" | "taste" |
-  "plan-menu" | "choose-menu" | "lock-menu" | "check-batch" | "finish-batch" | "rescue-batch" |
+  "plan-menu" | "replay-menu" | "choose-menu" | "lock-menu" | "check-batch" | "finish-batch" | "rescue-batch" |
   "pack-leftovers" | "choose-ending" | "finish-picnic" | "steady" | "rain" | "collect-picnic" | "unpack-picnic";
 export interface VisitPlayer {
   id: "host" | "guest";

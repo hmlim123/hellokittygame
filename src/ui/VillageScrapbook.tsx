@@ -1,3 +1,5 @@
+import { memoryPlace, pipLeftAReply, PIP_REPLY_SPOT } from "../../shared/village-scrapbook.mjs";
+import { Walk } from "./VillageProjectWalk";
 import { CAFE_MENU_RECIPES } from "../../shared/cafe-menu.mjs";
 import { useVisitsStore } from "../game/visits";
 import { useEffect, useState } from "react";
@@ -25,33 +27,36 @@ function MemoryPhoto({ memory }: { memory: ScrapbookMemory }) {
 function CafeMemoryActions({ memory, busy }: { memory: ScrapbookMemory; busy: boolean }) {
   const canReplay = useVisitsStore((s) => s.status === "online" && s.bakeCarry?.available &&
     s.bakeCarry.menuAvailable && ["idle", "done"].includes(s.bakeCarry.phase) &&
-    s.players.every((player) => player.area === "village") && !s.hideDash?.endAt &&
+    s.players.length === 2 && s.players.every((player) => player.area === "village" && player.connected) && !s.hideDash?.endAt && !s.activityBreak &&
     !s.benchTea?.seated.host && !s.benchTea?.seated.guest &&
     (!s.keepsakeBox || ["idle", "open"].includes(s.keepsakeBox.phase)));
-  if (!memory.recipe) return null;
-  const recipe = CAFE_MENU_RECIPES[memory.recipe];
-  if (memory.ending === "take") return <button type="button" disabled={busy || memory.eaten}
-    onClick={() => void useVillageProjects.getState().save({ action: "cafe-taste-saved", id: memory.id })}>
-    {memory.eaten ? "Leftover shared" : "Taste the saved treat"}
-  </button>;
-  if (memory.ending === "pip") return <small>Left a plate for Pip in the garden</small>;
-  return <details className="project-details">
-    <summary>Read or make this recipe again</summary>
-    <div>
-      <ol>
-        {recipe.parts.map((part, index) => <li key={index}>{part.join(" → ")}</li>)}
-        <li>{recipe.hint}</li>
-      </ol>
-      <button type="button" disabled={!canReplay} onClick={() => {
-        useVisitsStore.getState().bakeCarryAction("plan-menu", memory.recipe, memory.tea);
-        useVillageProjects.getState().open(null);
-      }}>Invite my partner to make it again</button>
-      {!canReplay && <small>Meet your partner in the village to bake this menu again.</small>}
-    </div>
-  </details>;
+  const recipe = memory.recipe && CAFE_MENU_RECIPES[memory.recipe];
+  if (!recipe) return null;
+  return <>
+    {memory.ending === "take" && <button type="button" disabled={busy || memory.eaten}
+      onClick={() => void useVillageProjects.getState().save({ action: "cafe-taste-saved", id: memory.id })}>
+      {memory.eaten ? "Leftover shared" : "Taste the saved treat"}
+    </button>}
+    {memory.ending === "pip" && <small>Left a plate for Pip in the garden</small>}
+    <details className="project-details">
+      <summary>Read or make this recipe again</summary>
+      <div>
+        <ol>
+          {recipe.parts.map((part, index) => <li key={index}>{part.join(" → ")}</li>)}
+          <li>{recipe.hint}</li>
+        </ol>
+        <button type="button" disabled={!canReplay} onClick={() => {
+          useVisitsStore.getState().bakeCarryAction("replay-menu", memory.recipe, memory.tea);
+          useVillageProjects.getState().open(null);
+        }}>Make this recipe again</button>
+        {!canReplay && <small>Meet your partner in the village to bake this menu again.</small>}
+      </div>
+    </details>
+  </>;
 }
 
 export function VillageScrapbook({ view, busy }: { view: ProjectsView; busy: boolean }) {
+  const roomId = useVisitsStore((s) => s.roomId);
   const [filter, setFilter] = useState<"all" | ScrapbookMemory["kind"]>("all");
   const [open, setOpen] = useState<string | null>(null);
   const memories = (view.memories ?? []).filter((memory) => filter === "all" || memory.kind === filter);
@@ -63,15 +68,19 @@ export function VillageScrapbook({ view, busy }: { view: ProjectsView; busy: boo
         </button>)}
     </div>
     {!view.corner.site && <button type="button" onClick={() => useVillageProjects.getState().open("corner")}>Choose a Together Corner to pin memories</button>}
+    {pipLeftAReply(view.pipPlate, roomId) && <Walk point={PIP_REPLY_SPOT} landmark={PIP_REPLY_SPOT.label}>Walk to Pip’s thank-you note</Walk>}
     {!memories.length && <p>{filter === "all" ? "Finish a shared picnic, festival, or delivery to save your first memory." : "No memories in this group yet."}</p>}
     <ol className="scrapbook-timeline">
       {memories.map((memory) => {
         const pinned = view.pinnedMemory?.id === memory.id;
+        const place = memoryPlace(memory);
         return <li key={memory.id}>
           <small>{kinds[memory.kind]} · {memory.at ? new Date(memory.at).toLocaleDateString(undefined, { dateStyle: "medium" }) : "Earlier visit"}</small>
           <h3>{memory.title}</h3>
           <p>{memory.summary}</p>
+          <small>{place.label}</small>
           <div className="project-buttons">
+            <Walk point={place} landmark={place.label}>Walk to this spot</Walk>
             {memory.hasImage && <button type="button" aria-expanded={open === memory.id} onClick={() => setOpen(open === memory.id ? null : memory.id)}>
               {open === memory.id ? "Hide photo" : "View photo"}
             </button>}

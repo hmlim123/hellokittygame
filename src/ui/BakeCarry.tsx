@@ -273,6 +273,7 @@ export function BakeCarryHUD() {
       </ol>}
       {!available && round.phase !== "done" && <p role="status">Meet {friendName} in the village to continue.</p>}
       {round.phase === "invite" && <PlayTogetherCard>
+        {round.menu?.replay && <p>Make the saved menu again · {round.name} and {round.menu.tea}</p>}
         {!round.guided && <p role="status">{round.inviter === role ? `Waiting for ${friendName} to accept the café order.` : `${friendName} invited you to take a café order.`}</p>}
         {round.jobsAvailable && <p>{ovenRole === "host" ? "Nancy" : "Melody"} · Oven lead<br />
           {ovenRole === "host" ? "Melody" : "Nancy"} · Cooling tray and icing</p>}

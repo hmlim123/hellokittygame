@@ -386,7 +386,7 @@ export function updateVillageEvent(state, role, input, { room, now }) {
     ...(work ? { eventWork: { ...state.eventWork, [role]: { kind: work, at: now, action: input.action } } } : {}),
     ...(remember ? { festivalGuests: { ...state.festivalGuests, [served.name]: pairing } } : {}),
     ...(input.action === "festival-upload" ? {
-      lastFestival: { theme: next.theme, number: next.number, at: now, image: input.image },
+      lastFestival: { theme: next.theme, number: next.number, at: now, image: input.image, photoSite: next.photoSite },
     } : {}),
   };
 }
