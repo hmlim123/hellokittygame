@@ -86,11 +86,11 @@ const crumbs: [number, number, number][] = [
   [-0.07, 0.021, 0.04], [-0.033, 0.023, -0.061], [0.02, 0.021, 0.029], [0.068, 0.017, 0.062], [0.085, 0.02, -0.036],
 ];
 
-export function CookieCrumbs({ icing = "#cc8b51" }: { icing?: string }) {
+export function CookieCrumbs({ icing = "#cc8b51", dough = "#b67d40" }: { icing?: string; dough?: string }) {
   return <group>
     {crumbs.map((point, index) => <mesh key={index} position={point}>
       <dodecahedronGeometry args={[index % 2 ? 0.019 : 0.026, 0]} />
-      <meshStandardMaterial color={index % 2 ? icing : "#b67d40"} roughness={0.92} />
+      <meshStandardMaterial color={index % 2 ? icing : dough} roughness={0.92} />
     </mesh>)}
   </group>;
 }

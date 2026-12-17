@@ -1,10 +1,11 @@
+import { pipLeftAReply } from "../../shared/village-scrapbook.mjs";
 import { VillageVisitExtrasSet } from "./VillageVisitExtras";
 import { atRainSeat, rainSeatFor, RAIN_SEAT } from "../../shared/village-visit-extras.mjs";
 import { useVisitRainSeat, useWindowSeatRain } from "../game/village-visit-extras";
 import { EVENT_PLACES, festivalPhotoPlace } from "../../shared/village-events.mjs";
 import { FestivalPicnicTray, HarvestPicnicFood, VillageEventLandmarks, VillageEventProp } from "./VillageEventSets";
 import { useShallow } from "zustand/react/shallow";
-import { CafeWindowWorkshop, DoorstepParcels, GlowingCafeWindow, MarketVisitorDisplay, TogetherCornerSet, WindowVisitor } from "./VillageProjectSets";
+import { CafeWindowWorkshop, DoorstepParcels, GlowingCafeWindow, MarketVisitorDisplay, PipGardenReply, TogetherCornerSet, WindowVisitor } from "./VillageProjectSets";
 import { deliveryWalkable, useVillageProjects } from "../game/village-projects";
 import { CAFE_WINDOW_DOOR, CORNER_SITES, nearProject } from "../../shared/village-projects.mjs";
 import { MeetupMarker, PicnicOutingScene } from "./PicnicOutingScene";
@@ -674,7 +675,7 @@ function VillageMarketStall() {
     </group>
   );
 }
-function Landscape({ night }: { night: boolean }) {
+function Landscape({ night, dusk }: { night: boolean; dusk: boolean }) {
   const inside = useVillageProjects((s) => s.inside);
   return (
     <>
@@ -713,7 +714,7 @@ function Landscape({ night }: { night: boolean }) {
       ))}
       <House night={night} />
       {inside ? <CafeWindowWorkshop /> : <House cafe night={night} />}
-      <TogetherCornerSet />
+      <TogetherCornerSet dusk={dusk} />
       {!inside && <WindowVisitor />}
       <VillageEventLandmarks />
       {!inside && !night && <VillageVisitExtrasSet />}
@@ -1225,7 +1226,10 @@ function VillagePhotoCapture() {
 
 function SavedPipPlate() {
   const plate = useVillageProjects((s) => s.view?.pipPlate);
-  return plate ? <PipPicnicPlate recipe={plate.recipe} sundae={plate.sundae} /> : null;
+  const roomId = useVisitsStore((s) => s.roomId);
+  if (!plate) return null;
+  return pipLeftAReply(plate, roomId) ? <PipGardenReply key={plate.id} />
+    : <PipPicnicPlate recipe={plate.recipe} sundae={plate.sundae} glaze={plate.icing} />;
 }
 
 export function VillageScene() {
@@ -1250,7 +1254,7 @@ export function VillageScene() {
         near={0.1}
         far={100}
       />
-      <Landscape night={night} />
+      <Landscape night={night} dusk={night || weather === "sunset"} />
       <VillagePathDetails night={night} />
       {night && <VillageNightDetails />}
       <VillageLanterns />

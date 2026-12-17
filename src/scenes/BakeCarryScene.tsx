@@ -115,27 +115,74 @@ function MixingBowl({ step }: { step: number }) {
   </group>;
 }
 
-function Sundae() {
+type Dessert = {
+  shape?: CookieKind; icing?: string; cocoa?: boolean; sundae?: boolean;
+  crumbled?: boolean; iced?: boolean; icingAt?: number; garnishAt?: number;
+};
+
+function BatchCrumbs({ icing, cocoa }: Dessert) {
+  const dough = cocoa ? "#8f563d" : "#bf8152";
+  return <CookieCrumbs icing={icing ?? dough} dough={dough} />;
+}
+
+function Sundae({ eaten, garnishAt = 0, ...dessert }: Dessert & { eaten?: boolean }) {
+  const topping = useRef<Group>(null);
+  const reduced = useReducedMotion();
+  useFrame(() => {
+    if (!topping.current) return;
+    const elapsed = garnishAt ? visitTime() + useVisitsStore.getState().clockOffset - garnishAt : Infinity;
+    const progress = reduced ? 1 : MathUtils.smoothstep(elapsed, 120, 870);
+    topping.current.position.y = 0.28 + (1 - progress) * 0.51;
+    topping.current.rotation.y = (1 - progress) * 1.3;
+    topping.current.scale.setScalar(0.72 * (0.4 + 0.6 * progress));
+  });
   return <group scale={0.78}>
     <mesh position={[0, 0.10, 0]}>
       <cylinderGeometry args={[0.13, 0.075, 0.18, 22]} />
       <meshStandardMaterial color="#bda2d0" roughness={0.35} />
     </mesh>
-    <mesh position={[0, 0.21, 0]}>
-      <sphereGeometry args={[0.115, 16, 12]} />
-      <meshStandardMaterial color="#fff0d3" />
-    </mesh>
-    <group position={[0, 0.28, 0]} scale={0.72}><CookieCrumbs /></group>
-    <mesh position={[0.027, 0.325, -0.02]}>
-      <sphereGeometry args={[0.032, 10, 8]} />
-      <meshStandardMaterial color="#ca6382" />
-    </mesh>
+    {eaten ? <group position={[0, 0.168, 0]} scale={0.64}><BatchCrumbs {...dessert} /></group> : <>
+      <mesh position={[0, 0.21, 0]}>
+        <sphereGeometry args={[0.115, 16, 12]} />
+        <meshStandardMaterial color="#fff0d3" />
+      </mesh>
+      <group ref={topping} position={[0, 0.28, 0]} scale={0.72}><BatchCrumbs {...dessert} /></group>
+      <mesh position={[0.027, 0.325, -0.02]}>
+        <sphereGeometry args={[0.032, 10, 8]} />
+        <meshStandardMaterial color="#ca6382" />
+      </mesh>
+    </>}
   </group>;
 }
 
-function Tray({ lifted, cooling = false, icing, shape, cocoa, sundae, iced, icingAt }: {
-  lifted: boolean; cooling?: boolean; icing?: string; shape?: CookieKind; cocoa?: boolean; sundae?: boolean; iced?: boolean; icingAt?: number;
-}) {
+function PlatedDessert({ dessert, tasted, at }: { dessert: Dessert; tasted?: boolean; at?: number }) {
+  const serving = useRef<Group>(null);
+  const remains = useRef<Group>(null);
+  const reduced = useReducedMotion();
+  useFrame(() => {
+    if (!serving.current || !remains.current) return;
+    const elapsed = at ? visitTime() + useVisitsStore.getState().clockOffset - at : Infinity;
+    const progress = !tasted ? 0 : reduced ? 1 : MathUtils.smoothstep(elapsed, 80, 570);
+    serving.current.visible = progress < 1;
+    serving.current.scale.setScalar(1 - progress * 0.6);
+    serving.current.position.y = Math.sin(progress * Math.PI) * 0.11;
+    remains.current.visible = progress >= 1;
+  });
+  return <>
+    <group ref={serving} visible={!tasted}><BatchDessert {...dessert} /></group>
+    <group ref={remains} visible={!!tasted}>
+      {dessert.sundae ? <Sundae {...dessert} eaten /> : <BatchCrumbs {...dessert} />}
+    </group>
+  </>;
+}
+
+function BatchDessert({ shape, icing, cocoa, sundae, crumbled, iced, icingAt, garnishAt }: Dessert) {
+  if (sundae) return <Sundae icing={icing} cocoa={cocoa} garnishAt={garnishAt} />;
+  if (crumbled) return <BatchCrumbs icing={icing} cocoa={cocoa} />;
+  return <Cookie kind={shape} icing={icing} cocoa={cocoa} iced={iced} icingAt={icingAt} />;
+}
+
+function Tray({ lifted, cooling = false, ...dessert }: Dessert & { lifted: boolean; cooling?: boolean }) {
   const tray = useRef<Group>(null);
   const points = useMemo(() => ({ left: new Vector3(), right: new Vector3(), other: new Vector3() }), []);
   const reduced = useReducedMotion();
@@ -191,12 +238,13 @@ function Tray({ lifted, cooling = false, icing, shape, cocoa, sundae, iced, icin
       <torusGeometry args={[0.092, 0.024, 9, 20]} />
       <meshStandardMaterial color="#e8bb79" metalness={0.3} roughness={0.38} />
     </mesh>)}
-    {!cooling && [-0.33, 0, 0.33].map((x, index) => sundae
-      ? <group key={x} position={[x, 0.03, 0]}><Sundae /></group>
-      : <Cookie key={x} at={[x, 0.05, 0]} kind={shape ?? cookieKinds[index]} icing={icing} cocoa={cocoa} iced={iced} icingAt={icingAt} />)}
-    {cooling && icing && <mesh position={[0.2, 0.115, -0.03]} rotation={[0, 0, 0.8]}>
+    {!cooling && [-0.33, 0, 0.33].map((x, index) =>
+      <group key={x} position={[x, 0.05, 0]}>
+        <BatchDessert {...dessert} shape={dessert.shape ?? cookieKinds[index]} garnishAt={dessert.garnishAt ? dessert.garnishAt + index * 110 : 0} />
+      </group>)}
+    {cooling && dessert.icing && <mesh position={[0.2, 0.115, -0.03]} rotation={[0, 0, 0.8]}>
       <coneGeometry args={[0.09, 0.25, 14]} />
-      <meshStandardMaterial color={icing} />
+      <meshStandardMaterial color={dessert.icing} />
     </mesh>}
   </group>;
 }
@@ -246,13 +294,14 @@ function DessertSlide({ at, side, children }: { at?: number; side: number; child
     if (!group.current) return;
     const elapsed = at ? visitTime() + useVisitsStore.getState().clockOffset - at : Infinity;
     const progress = reduced ? 1 : MathUtils.smoothstep(elapsed, 0, 760);
-    group.current.position.set(-side * (1 - progress) * 0.52,
-      0.03 + Math.sin(progress * Math.PI) * 0.27, (1 - progress) * 0.51);
+    const remaining = 1 - progress;
+    group.current.position.set(-side * remaining * 0.40,
+      0.03 + remaining * 0.035 + Math.sin(progress * Math.PI) * 0.25, remaining * 0.51);
   });
   return <group ref={group} position={[0, 0.03, 0]}>{children}</group>;
 }
 
-export function PipPicnicPlate({ recipe, sundae }: { recipe: keyof typeof CAFE_MENU_RECIPES; sundae: boolean }) {
+export function PipPicnicPlate({ recipe, sundae, glaze }: { recipe: keyof typeof CAFE_MENU_RECIPES; sundae: boolean; glaze?: string }) {
   const batch = CAFE_MENU_RECIPES[recipe];
   return <group position={[2.7, 0.40, 3.95]}>
     <mesh position={[0, -0.16, 0]}>
@@ -263,7 +312,7 @@ export function PipPicnicPlate({ recipe, sundae }: { recipe: keyof typeof CAFE_M
       <cylinderGeometry args={[0.22, 0.19, 0.045, 24]} />
       <meshStandardMaterial color="#f5daa8" />
     </mesh>
-    {sundae ? <Sundae /> : <Cookie kind={batch.shape as CookieKind} icing={ICING_COLORS[batch.icing]} cocoa={recipe === "stars"} />}
+    <BatchDessert shape={batch.shape as CookieKind} icing={sundae ? undefined : ICING_COLORS[glaze ?? batch.icing]} cocoa={recipe === "stars"} sundae={sundae} />
     <Html center position={[0, 0.55, 0]} zIndexRange={[3, 1]}>
       <span className="banquet-world-label">Pip’s picnic plate</span>
     </Html>
@@ -282,7 +331,12 @@ export function BakeCarryScene() {
   const sundae = round.menu?.batch === "sundae";
   const glaze = round.work?.[ovenBaker(round) === "host" ? "guest" : "host"];
   const icingAt = round.guided && recipe === "lemon" && round.phase === "lift" && glaze?.kind === "icing" ? glaze.at : 0;
-  const dessert = { shape, cocoa, sundae, icingAt, iced: !round.guided || round.phase !== "finish-tray" || !!icing };
+  const rescue = round.work?.[ovenBaker(round)];
+  const garnishAt = sundae && ["lift", "carry"].includes(round.phase) && rescue?.kind === "tray" ? rescue.at : 0;
+  const dessert = {
+    shape, icing, cocoa, sundae, icingAt, garnishAt, crumbled: round.menu?.batch === "crumble",
+    iced: !round.menu || !!icing,
+  };
   const route = routeStop(round);
   const shade = !!(round.shelter?.packed.host && round.shelter?.packed.guest);
   const covered = round.shelter?.underCover;
@@ -307,10 +361,10 @@ export function BakeCarryScene() {
     {round.phase === "recipe" && <MixingBowl step={round.step} />}
     {round.phase === "oven" && <Oven />}
     {round.phase === "oven" && round.trayReady && <Tray lifted={false} cooling icing={icing} />}
-    {["lift", "finish-tray"].includes(round.phase) && <Tray lifted={false} icing={icing} {...dessert} />}
-    {round.phase === "carry" && !dropped && <Tray lifted icing={icing} {...dessert} />}
+    {["lift", "finish-tray"].includes(round.phase) && <Tray lifted={false} {...dessert} />}
+    {round.phase === "carry" && !dropped && <Tray lifted {...dessert} />}
     {round.phase === "carry" && dropped && <group position={[dropped.x, 0.041, dropped.z]}>
-      {sundae ? <Sundae /> : <Cookie kind={shape} icing={icing} cocoa={cocoa} />}
+      <BatchDessert {...dessert} />
       <Html center position={[0, 0.47, 0]} zIndexRange={[4, 1]}>
         <span className="banquet-world-label">{sundae ? "Dropped sundae" : "Fallen cookie"}</span>
       </Html>
@@ -339,10 +393,11 @@ export function BakeCarryScene() {
             <boxGeometry args={[1.12, 0.045, 0.42]} />
             <meshStandardMaterial color="#cb9d7b" />
           </mesh>
-          {!round.menu.packed ? (["host", "guest"] as const).map((role, i) => !round.served[role] &&
-            <group key={role} position={[i ? 0.21 : -0.21, 0.026, 0]}>
-              {sundae ? <Sundae /> : <Cookie kind={shape} cocoa={cocoa} icing={icing} />}
-            </group>) : <group position={[0, 0.10, 0]}>
+          {!round.menu.packed ? <>
+            {(["host", "guest"] as const).map((role, i) => !round.served[role] &&
+              <group key={role} position={[i ? 0.33 : -0.33, 0.026, 0]}><BatchDessert {...dessert} /></group>)}
+            <group position={[0, 0.026, 0]}><BatchDessert {...dessert} /></group>
+          </> : <group position={[0, 0.10, 0]}>
               <mesh><boxGeometry args={[0.45, 0.15, 0.34]} /><meshStandardMaterial color="#ebc799" /></mesh>
               <mesh position={[0, 0.081, 0]}><boxGeometry args={[0.075, 0.015, 0.355]} /><meshStandardMaterial color="#b57497" /></mesh>
             </group>}
@@ -353,10 +408,10 @@ export function BakeCarryScene() {
             <meshStandardMaterial color={i ? "#e9d6ec" : "#f9dac8"} />
           </mesh>
           {round.servedSettings?.[role] && <>
-            {!trayAway && (round.tasted?.[role] ? <CookieCrumbs icing={icing} />
-              : <DessertSlide at={round.pours?.[role]} side={i ? 1 : -1}>
-                {sundae ? <Sundae /> : <Cookie kind={round.servedSettings[role].cookie as CookieKind} icing={icing} cocoa={cocoa} />}
-              </DessertSlide>)}
+            {!trayAway && <DessertSlide at={round.pours?.[role]} side={i ? 1 : -1}>
+              <PlatedDessert dessert={{ ...dessert, shape: round.servedSettings[role].cookie as CookieKind }}
+                tasted={round.tasted?.[role]} at={round.tastedAt?.[role]} />
+            </DessertSlide>}
             {!cupsAway && <PicnicTea at={round.pours?.[role]} offset={offset} liftAt={round.toastAt} position={[0.34, 0, 0.13]}
               color={teaColors[round.servedSettings[role].tea]} />}
           </>}
@@ -381,7 +436,7 @@ export function ShelteredPicnicCarry({ role }: { role: "host" | "guest" }) {
         <mesh><cylinderGeometry args={[0.081, 0.063, 0.129, 18]} /><meshStandardMaterial color="#e9bfce" /></mesh>
         {load.filled && <mesh position={[0, 0.067, 0]}><cylinderGeometry args={[0.066, 0.066, 0.008, 16]} />
           <meshStandardMaterial color={teaColors[load.tea]} /></mesh>}
-      </group> : load.sundae ? <Sundae /> : <Cookie kind={load.shape} icing={load.icing ? ICING_COLORS[load.icing] : undefined} cocoa={load.cocoa} />}
+      </group> : <BatchDessert shape={load.shape} icing={load.icing ? ICING_COLORS[load.icing] : undefined} cocoa={load.cocoa} sundae={load.sundae} />}
     </group>)}
   </group>;
 }

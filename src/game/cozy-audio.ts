@@ -21,7 +21,13 @@ type Channel = typeof AUDIO_CHANNELS[number]["id"];
 export type AudioOptions = Record<Channel, boolean>;
 type Area = "room" | "village" | "adventure";
 type Surface = "wood" | "rug" | "stone" | "grass";
-type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell" | "tumbler" | "keepsake" | "spill" | "plate" | "pour" | "crunch" | "sip" | "icing" | "hide-start" | "seek-start" | "chase-start";
+type Cue = "door" | "shutter" | "stir" | "oven" | "cheers" | "bell" | "tumbler" | "keepsake" | "spill" | "plate" | "pour" | "crunch" | "sip" | "icing" | "hide-start" | "seek-start" | "chase-start" | "tray-settle" | "water-soil" | "basket" | "lantern" | "crumble";
+
+const projectSounds: Record<string, Cue> = {
+  "festival-decor": "lantern", "festival-pack": "tray-settle", "festival-serve": "plate",
+  "harvest-water": "water-soil", "harvest-pick": "basket", "harvest-serve": "plate",
+  "route-pickup": "basket", "route-unpack": "tray-settle",
+};
 
 const soundEvent = "kitty-activity-sound";
 const storageKey = "kitty-audio-options-v1";
@@ -136,7 +142,7 @@ export class CozyAudio extends RoomSound {
     if (this.options.effects) super.chime(kind);
   }
 
-  private foodTexture(seconds: number, center: number, volume: number, delay = 0) {
+  private texture(seconds: number, center: number, volume: number, delay = 0) {
     const audio = this.context as AudioContext | null;
     if (!this.enabled || audio?.state !== "running" || this.voices.size >= 12) return;
     const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * seconds), audio.sampleRate);
@@ -202,20 +208,40 @@ export class CozyAudio extends RoomSound {
       this.note(523, 0.025, 0.23);
       this.note(784, 0.022, 0.33, 0.12);
     } else if (cue === "chase-start") {
-      this.note(784, 0.031, 0.23);
-      this.note(1047, 0.026, 0.35, 0.10);
+      this.note(698, 0.038, 0.55);
+      this.note(1397, 0.022, 0.43);
+      this.note(2093, 0.011, 0.24);
+    } else if (cue === "tray-settle") {
+      this.texture(0.15, 510, 0.023);
+      this.note(136, 0.031, 0.16);
+      this.note(477, 0.021, 0.21, 0.046);
+      this.note(643, 0.010, 0.18, 0.083);
+    } else if (cue === "water-soil") {
+      this.texture(0.42, 870, 0.029);
+      this.texture(0.25, 1930, 0.018, 0.089);
+      this.note(715, 0.008, 0.15, 0.26);
+    } else if (cue === "basket") {
+      this.texture(0.18, 890, 0.022);
+      this.note(249, 0.013, 0.13, 0.09);
+    } else if (cue === "lantern") {
+      this.note(1047, 0.017, 0.41);
+      this.note(1319, 0.012, 0.45, 0.09);
+    } else if (cue === "crumble") {
+      this.texture(0.2, 2370, 0.025);
+      this.texture(0.21, 1590, 0.018, 0.14);
+      this.note(831, 0.013, 0.31, 0.29);
     } else if (cue === "plate") {
       this.note(415, 0.014, 0.12);
       this.note(1245, 0.009, 0.19, 0.023);
     } else if (cue === "pour") {
-      this.foodTexture(0.62, 1560, 0.024);
+      this.texture(0.62, 1560, 0.024);
       this.note(466, 0.009, 0.15, 0.21);
       this.note(552, 0.008, 0.14, 0.42);
     } else if (cue === "sip") {
-      this.foodTexture(0.28, 970, 0.016);
+      this.texture(0.28, 970, 0.016);
     } else if (cue === "crunch") {
-      this.foodTexture(0.14, 2320, 0.035);
-      this.foodTexture(0.12, 1840, 0.019, 0.092);
+      this.texture(0.14, 2320, 0.035);
+      this.texture(0.12, 1840, 0.019, 0.092);
     } else if (cue === "icing") {
       this.note(988, 0.012, 0.16);
       this.note(1175, 0.009, 0.22, 0.08);
@@ -315,6 +341,17 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
       if (state.phase === "incoming" && previous.phase !== "incoming" && !document.hidden)
         sound.chime("arrival");
     });
+    const projects = useVillageProjects.subscribe((state, previous) => {
+      const visit = useVisitsStore.getState();
+      if (sound.area !== "village" || visit.status !== "online" || !previous.view || previous.view.revision === state.view?.revision) return;
+      const now = visitTime() + visit.clockOffset;
+      for (const player of ["host", "guest"] as const) {
+        const work = state.view?.eventWork?.[player];
+        const cue = work?.action && projectSounds[work.action];
+        if (work && cue && work.at > (previous.view.eventWork?.[player]?.at ?? 0) && now - work.at < 2000)
+          sound.cue(cue);
+      }
+    });
     const dash = useVisitsStore.subscribe((state, previous) => {
       if (previous.hideDash?.phase === "chase" && state.hideDash?.result === "bell")
         sound.cue("bell");
@@ -334,7 +371,10 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
       }
       if (sameVisit && state.bakeCarry && previous.bakeCarry?.round === state.bakeCarry.round) {
         const round = state.bakeCarry, prior = previous.bakeCarry;
-        if (round.steadiedAt && round.steadiedAt !== prior.steadiedAt) sound.cue("plate");
+        if (round.menu?.batch === "sundae" && prior.menu?.batch !== "sundae") sound.cue("crumble");
+        else if ((round.phase === "serve" && prior.phase === "carry") || (round.shelter?.underCover && !prior.shelter?.underCover))
+          sound.cue("tray-settle");
+        else if (round.steadiedAt && round.steadiedAt !== prior.steadiedAt) sound.cue("tray-settle");
         else if (round.spills > prior.spills) sound.cue("spill");
         else if (["lift", "finish-tray"].includes(round.phase) && prior.phase === "oven") sound.cue("oven");
         else if (["done", "close-picnic"].includes(round.phase) && prior.phase === "toast") sound.cue("cheers");
@@ -343,7 +383,7 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
           sound.cue("plate");
           sound.cue("pour");
         } else if (round.icing && round.icing !== prior.icing) sound.cue("icing");
-        else if (round.trayReady && !prior.trayReady) sound.cue("plate");
+        else if (round.trayReady && !prior.trayReady) sound.cue("tray-settle");
         else if (round.step > prior.step) sound.cue("stir");
       }
       if (previous.keepsakeBox?.round === state.keepsakeBox?.round && state.keepsakeBox) {
@@ -360,6 +400,7 @@ export function useCozyAudio(area: Area, rain: boolean, dialogue: Story | null) 
       village();
       voice();
       dash();
+      projects();
       sound.stop();
       window.removeEventListener(soundEvent, play);
       document.removeEventListener("visibilitychange", visible);

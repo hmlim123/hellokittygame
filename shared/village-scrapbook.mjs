@@ -1,6 +1,22 @@
-import { DELIVERY_ROUTES, FESTIVALS, deliveryElapsed, gardenRecipeName } from "./village-events.mjs";
+import { DELIVERY_ROUTES, EVENT_PLACES, FESTIVALS, deliveryElapsed, festivalPhotoPlace, gardenRecipeName } from "./village-events.mjs";
 import { CAFE_ENDINGS, CAFE_MENU_RECIPES } from "./cafe-menu.mjs";
 import { validOutingPhoto } from "./picnic-outing.mjs";
+import { CAFE_AWNING } from "./bake-carry.mjs";
+
+const awning = { ...CAFE_AWNING, label: "Café awning" };
+export const PIP_REPLY_SPOT = { x: 4.3, z: 3.82, label: "Pip’s garden bench" };
+
+export function pipLeftAReply(plate, roomId) {
+  if (!plate || !roomId) return false;
+  if (plate.visit) return roomId !== plate.visit;
+  return !plate.id?.startsWith(`cafe-${roomId}-`);
+}
+
+export function memoryPlace(memory) {
+  if (memory.place) return memory.place;
+  if (memory.kind === "festival") return EVENT_PLACES.lights;
+  return EVENT_PLACES.picnic;
+}
 
 const CAPACITY = 60;
 
@@ -8,7 +24,7 @@ function festivalMemory(festival) {
   if (!festival || !Object.hasOwn(FESTIVALS, festival.theme) || !validOutingPhoto(festival.image)) return null;
   return {
     id: `festival-${festival.number}`, kind: "festival", title: FESTIVALS[festival.theme].title,
-    at: festival.at, summary: "Festival group photo", image: festival.image,
+    at: festival.at, summary: "Festival group photo", image: festival.image, place: festivalPhotoPlace(festival),
   };
 }
 
@@ -18,7 +34,7 @@ function harvestMemory(harvest, at) {
   if (!pastry || !drink) return null;
   return {
     id: `harvest-${harvest.number}`, kind: "harvest", at, title: "Garden-to-table picnic",
-    summary: `${pastry} / ${drink}`,
+    summary: `${pastry} / ${drink}`, place: EVENT_PLACES.picnic,
   };
 }
 
@@ -27,7 +43,7 @@ function routeMemory(route) {
   const seconds = Math.ceil(deliveryElapsed(route, route.finished) / 1000);
   return {
     id: `route-${route.number}`, kind: "route", at: route.finished, title: DELIVERY_ROUTES[route.variant].name,
-    summary: `${route.mode === "timed" ? "Timed" : "Relaxed"} delivery · ${seconds}s`,
+    summary: `${route.mode === "timed" ? "Timed" : "Relaxed"} delivery · ${seconds}s`, place: DELIVERY_ROUTES[route.variant].stops.at(-1),
   };
 }
 
@@ -52,12 +68,12 @@ export function saveCafeMemory(state, roomId, round, now) {
   const recipe = CAFE_MENU_RECIPES[menu.recipe];
   const record = { id, kind: "cafe", title: recipe.name, at: now,
     summary: `${menu.batch === "sundae" ? "Cookie crumble sundaes" : recipe.name} · ${menu.tea}`,
-    recipe: menu.recipe, tea: menu.tea, ending: menu.ending,
+    recipe: menu.recipe, tea: menu.tea, ending: menu.ending, place: round.shelter?.underCover ? awning : EVENT_PLACES.picnic,
   };
   return {
     ...state, revision: state.revision + 1,
     scrapbook: villageMemories({ ...state, scrapbook: [record, ...before] }),
-    ...(menu.ending === "pip" ? { pipPlate: { id, recipe: menu.recipe, sundae: menu.batch === "sundae" } } : {}),
+    ...(menu.ending === "pip" ? { pipPlate: { id, visit: roomId, recipe: menu.recipe, icing: round.icing ?? recipe.icing, sundae: menu.batch === "sundae" } } : {}),
   };
 }
 
@@ -77,7 +93,7 @@ export function villageMemoryPhoto(state, id) {
 export function villageScrapbookView(state) {
   const entries = villageMemories(state);
   return {
-    memories: entries.map(({ image, ...entry }) => ({ ...entry, hasImage: !!image })),
+    memories: entries.map(({ image, ...entry }) => ({ ...entry, place: memoryPlace(entry), hasImage: !!image })),
     pinnedMemory: entries.find((entry) => entry.id === state.corner.memory) ?? null,
   };
 }

@@ -105,7 +105,7 @@ export function newBakeCarry() {
     lead: HOST, icing: null, work: both(null), menu: null,
     ovenAt: 0, heat: 0, ovenResult: "", trayReady: false, grip: both(false),
     ...clearWalk, guided: false, steady: both(false), steadiedAt: 0, leg: 0, strain: 0, sampleAt: 0, warmupUntil: 0, dropped: null, spills: 0,
-    served: both(false), pours: both(0), tasted: both(false), tableMisses: both(0), cheers: both(false), toastAt: 0, shelter: null,
+    served: both(false), pours: both(0), tasted: both(false), tastedAt: both(0), tableMisses: both(0), cheers: both(false), toastAt: 0, shelter: null,
   };
 }
 const count = (input, limit = 99) => Number.isSafeInteger(input) ? Math.min(limit, Math.max(0, input)) : 0;
@@ -119,6 +119,7 @@ export function restoreBakeCarry(raw) {
     menu: raw.menu ? {
       ...newMenu(recipeId(raw.menu.recipe), menuTea(raw.menu.tea)),
       ready: { host: raw.menu.ready?.host === true, guest: raw.menu.ready?.guest === true },
+      ...(raw.menu.replay === true && recipeId(raw.menu.recipe) && menuTea(raw.menu.tea) ? { replay: true } : {}),
       batchAt: clock(raw.menu.batchAt), coolingPausedAt: clock(raw.menu.coolingPausedAt), checked: raw.menu.checked === true,
       batch: ["fresh", "crumble", "sundae"].includes(raw.menu.batch) ? raw.menu.batch : null,
       packed: raw.menu.packed === true, ending: endingId(raw.menu.ending),
@@ -142,6 +143,7 @@ export function restoreBakeCarry(raw) {
     served: { host: raw.served?.host === true, guest: raw.served?.guest === true },
     pours: { host: clock(raw.pours?.host), guest: clock(raw.pours?.guest) },
     tasted: { host: raw.tasted?.host === true, guest: raw.tasted?.guest === true },
+    tastedAt: { host: clock(raw.tastedAt?.host), guest: clock(raw.tastedAt?.guest) },
     tableMisses: { host: count(raw.tableMisses?.host), guest: count(raw.tableMisses?.guest) },
     cheers: { host: raw.cheers?.host === true, guest: raw.cheers?.guest === true }, toastAt: clock(raw.toastAt),
     shelter: raw.guided && raw.menu && raw.shelter && banquetAtTable(raw) ? {
@@ -315,17 +317,24 @@ export function playBakeCarry(round, room, role, message, now) {
   if (!bakePair(room) || !ROLES.every((id) => room[id].area === "village")) return round;
   if (action === "rain" || round.shelter && !round.shelter.underCover)
     return shelterPicnic(round, room, role, action);
-  const plan = action === "plan-menu" && cafeMenuAvailable(room);
+  const replay = action === "replay-menu" && recipeId(value) && menuTea(message.tea);
+  const plan = (action === "plan-menu" || replay) && cafeMenuAvailable(room);
   if ((plan || (action === "invite" && orderById(value))) && ["idle", "done"].includes(round.phase) &&
       !ROLES.some((id) => room.benchTea?.seated[id])) {
     return {
       ...newBakeCarry(), round: round.round + 1, inviter: role,
       lead: bakeJobsAvailable(room) && ROLES.includes(message.lead) ? message.lead : HOST,
-      guided: plan && picnicGuideAvailable(room), order: plan ? "garden" : value, menu: plan ? newMenu(recipeId(value), menuTea(message.tea)) : null, phase: "invite",
+      guided: plan && picnicGuideAvailable(room), order: plan ? "garden" : value,
+      menu: plan ? { ...newMenu(recipeId(value), menuTea(message.tea)), ...(replay ? { replay: true } : {}) } : null,
+      phase: "invite",
     };
   }
   if (round.phase === "invite" && action === "accept" && role !== round.inviter &&
-      !ROLES.some((id) => room.benchTea?.seated[id])) return { ...round, lead: bakeJobsAvailable(room) ? (value === "swap" ? trayDecorator(round) : ovenBaker(round)) : HOST, phase: round.menu ? "menu" : "recipe" };
+      !ROLES.some((id) => room.benchTea?.seated[id])) return {
+    ...round, lead: bakeJobsAvailable(room) ? (value === "swap" ? trayDecorator(round) : ovenBaker(round)) : HOST,
+    ...(round.menu?.replay ? { menu: { ...round.menu, ready: both(true) } } : {}),
+    phase: round.menu && !round.menu.replay ? "menu" : "recipe",
+  };
   if (round.phase === "menu" && round.menu) return chooseMenu(round, role, action, value);
   const order = roundOrder(round);
   const atCafe = withinBoth(room, serviceCounter, 0.64);
@@ -397,7 +406,7 @@ export function playBakeCarry(round, room, role, message, now) {
       atServiceSpot(room[role], banquetSeat(round, role), 0.46)) {
     const diner = room[role];
     diner.gesture = { id: diner.gesture.id + 1, kind: "softHappy" };
-    return { ...round, tasted: { ...round.tasted, [role]: true } };
+    return { ...round, tasted: { ...round.tasted, [role]: true }, tastedAt: { ...round.tastedAt, [role]: now } };
   }
   if (round.phase === "toast" && action === "cheers" && !round.cheers[role] && withinBoth(room, (id) => banquetSeat(round, id), 0.46)) {
     const cheers = { ...round.cheers, [role]: true };

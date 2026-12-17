@@ -497,12 +497,13 @@ export default function App() {
   }, [mode, stepPulse, sound]);
   useEffect(() => {
     if (!effect) return;
+    if (effect.kind === "water" && useGameStore.getState().mode === "village") sound.cue("water-soil");
     const timer = setTimeout(
       () => useGameStore.getState().clearEffect(effect.id),
       effect.duration * 1000,
     );
     return () => clearTimeout(timer);
-  }, [effect]);
+  }, [effect, sound]);
   useEffect(() => {
     if (notice) sound.chime(notice.art ? "arrival" : "catch");
   }, [notice, sound]);

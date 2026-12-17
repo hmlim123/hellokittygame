@@ -410,6 +410,7 @@ export class PrivateVillage extends DurableObject {
           visitGuidanceAvailable: true,
           villageReplayAvailable: true,
           villageVisitsExtrasAvailable: true,
+          villageMemoryReplayAvailable: true,
           photoCheckAvailable: true,
           outingsAvailable: true,
           villageProjectsAvailable: true,

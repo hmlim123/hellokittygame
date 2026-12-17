@@ -1,3 +1,4 @@
+import { PIP_REPLY_SPOT } from "../../shared/village-scrapbook.mjs";
 import { markVillageLandmark } from "../game/picnic-outing";
 import { visitTime } from "../game/visit-clock";
 import { useVisitsStore } from "../game/visits";
@@ -74,15 +75,22 @@ function FlowerPot({ color, variety }: { color: string; variety: string }) {
   </>;
 }
 
-export function Lantern({ color }: { color: string }) {
+export function Lantern({ color, glowing = true, castsLight = false }: { color: string; glowing?: boolean; castsLight?: boolean }) {
   return <>
     <mesh position={[0, 0.45, 0]}>
       <cylinderGeometry args={[0.044, 0.07, 0.9, 8]} />
       <meshStandardMaterial color="#927361" />
     </mesh>
     <RoundedBox args={[0.24, 0.36, 0.24]} position={[0, 1.02, 0]} radius={0.055}>
-      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.38} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={glowing ? 1.15 : 0} />
     </RoundedBox>
+    {glowing && castsLight && <>
+      <pointLight color={color} position={[0, 0.95, 0.12]} intensity={2.1} distance={3.15} decay={2} />
+      <mesh position={[0, 0.008, 0.04]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.84, 28]} />
+        <meshBasicMaterial color={color} transparent opacity={0.09} depthWrite={false} />
+      </mesh>
+    </>}
     <mesh position={[0, 1.25, 0]} rotation={[0, Math.PI / 4, 0]}>
       <coneGeometry args={[0.2, 0.16, 4]} />
       <meshStandardMaterial color="#90665c" />
@@ -102,7 +110,7 @@ function PicnicPrint({ image }: { image: string }) {
   </mesh>;
 }
 
-export function TogetherCornerSet() {
+export function TogetherCornerSet({ dusk }: { dusk: boolean }) {
   const corner = useVillageProjects((s) => s.view?.corner);
   const memory = useVillageProjects((s) => s.view?.pinnedMemory);
   if (!corner?.site) return null;
@@ -127,16 +135,19 @@ export function TogetherCornerSet() {
       <BenchVisitor />
     </group>}
     {flowers && <group position={[slotOffsets[flowers.position] * 1.16, 0, 0.48]}><FlowerPot color={tones[flowers.value]} variety={flowers.value} /></group>}
-    {lantern && <group position={[slotOffsets[lantern.position] * 1.12, 0, -0.23]}><Lantern color={tones[lantern.value]} /></group>}
-    {corner.image && <group position={[slotOffsets[corner.photoPosition ?? "middle"] * 0.91, 1.21, -0.45]} rotation={[0.09, 0, 0]}>
-      <mesh position={[0, -0.43, -0.04]}>
-        <boxGeometry args={[0.08, 1.45, 0.08]} />
-        <meshStandardMaterial color="#a8765a" />
-      </mesh>
-      <RoundedBox args={[0.87, 0.65, 0.095]} radius={0.035}>
-        <meshStandardMaterial color="#fff0d5" />
-      </RoundedBox>
-      <Suspense fallback={null}><PicnicPrint image={corner.image} /></Suspense>
+    {lantern && <group position={[slotOffsets[lantern.position] * 1.12, 0, -0.23]}><Lantern color={tones[lantern.value]} glowing={dusk} castsLight /></group>}
+    {corner.image && <group position={[slotOffsets[corner.photoPosition ?? "middle"] * 0.96, 1.34, 0.23]}
+      rotation={[0.08, -slotOffsets[corner.photoPosition ?? "middle"] * 0.19, 0]}>
+      <group scale={1.22}>
+        <mesh position={[0, -0.43, -0.04]}>
+          <boxGeometry args={[0.08, 1.45, 0.08]} />
+          <meshStandardMaterial color="#a8765a" />
+        </mesh>
+        <RoundedBox args={[0.87, 0.65, 0.095]} radius={0.035}>
+          <meshStandardMaterial color="#fff0d5" />
+        </RoundedBox>
+        <Suspense fallback={null}><PicnicPrint image={corner.image} /></Suspense>
+      </group>
     </group>}
     {memory && <group position={[corner.image ? 0.99 : 0, 0, -0.69]}>
       <RoundedBox args={[0.87, 0.79, 0.1]} radius={0.045} position={[0, 1.26, 0]}>
@@ -152,6 +163,33 @@ export function TogetherCornerSet() {
       <Label at={[0, 1.72, 0.12]}>Pinned memory</Label>
     </group>}
     <Label at={[0, 1.93, 0]}>Together Corner</Label>
+  </group>;
+}
+
+export function PipGardenReply() {
+  const nearby = useVillageMotion((s) => Math.hypot(s.position.x - PIP_REPLY_SPOT.x, s.position.z - PIP_REPLY_SPOT.z) < 2.3);
+  const [reading, setReading] = useState(false);
+  useEffect(() => { if (!nearby) setReading(false); }, [nearby]);
+  return <group position={[PIP_REPLY_SPOT.x + 0.22, 0, PIP_REPLY_SPOT.z + 0.58]} rotation={[0, -0.14, 0]}>
+    <Bench color="#b8c59c" />
+    <RoundedBox args={[0.32, 0.028, 0.23]} position={[-0.17, 0.435, 0.044]} radius={0.013} rotation={[0, 0.16, 0]}>
+      <meshStandardMaterial color="#fff2d7" />
+    </RoundedBox>
+    {[0, 1, 2].map((line) => <mesh key={line} position={[-0.17, 0.454, 0.022 + line * 0.032]}>
+      <boxGeometry args={[line === 2 ? 0.097 : 0.17, 0.003, 0.007]} />
+      <meshStandardMaterial color="#b18787" />
+    </mesh>)}
+    <group position={[0.47, 0, 0.24]} scale={0.69}>
+      <FlowerPot color="#f0c279" variety="daisies" />
+    </group>
+    {nearby && <SceneHtml center position={[0, 1.14, 0.15]} zIndexRange={[5, 1]}>
+      <div className="pip-garden-note">
+        <button type="button" aria-expanded={reading} onClick={() => setReading(!reading)}>
+          {reading ? "Close Pip’s note" : "Read Pip’s note"}
+        </button>
+        {reading && <p>Thank you for leaving me a picnic treat. I grew you a flower for your next visit. ♡ Pip</p>}
+      </div>
+    </SceneHtml>}
   </group>;
 }
 
